@@ -153,7 +153,8 @@ export default function CajaPage() {
 
   return (
     <div className={`caja-page caja-bg-${color} tema-vivo`}>
-      {/* Burbujas decorativas de fondo */}
+      {/* Aurora y burbujas decorativas de fondo */}
+      <div className="gv-aurora" aria-hidden="true"><b /><b /><b /></div>
       <div className="gv-burbujas" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
       {/* Caja en uso por otra persona / equipo: se bloquea todo */}
       {bloqueoCaja && (
@@ -210,7 +211,7 @@ export default function CajaPage() {
       {/* Área principal */}
       <main className="caja-main">
         {/* Turno actual de esta caja */}
-        <div className={`card turno-card ${flash ? 'flash' : ''} ${novedadAbierta ? 'turno-card--novedad' : ''}`}>
+        <div data-tilt className={`card turno-card ${flash ? 'flash' : ''} ${novedadAbierta ? 'turno-card--novedad' : ''}`}>
           {flash && <span className="turno-ok" aria-hidden="true">✔ Turno llamado</span>}
           {/* Confeti al llamar un turno */}
           {flash && (
@@ -275,6 +276,7 @@ export default function CajaPage() {
           )}
 
           <button
+            data-magnetico
             className={`btn btn-${color} btn-llamar ${cargando ? 'btn--cargando' : ''}`}
             onClick={ejecutarLlamado}
             disabled={!connected || sinInternet || cargando || !estaActiva || !!bloqueoCaja || !!novedadAbierta}

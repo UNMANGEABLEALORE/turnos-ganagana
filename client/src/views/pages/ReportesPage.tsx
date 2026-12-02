@@ -205,12 +205,13 @@ export default function ReportesPage() {
         </div>
 
         {error && <p className="rp-error" role="alert">⚠️ {error}</p>}
+        {!datos && !error && <div className="rp-esqueleto" aria-label="Cargando reporte"><i /><i /><i /><i /><i /><i /></div>}
 
         {datos && r && g && (
           <div key={`${periodo}-${fecha}`} className="rp-cuerpo">
             {/* ── Indicadores ── */}
             <section className="rp-kpis">
-              <div className="rp-kpi rp-kpi--verde">
+              <div data-tilt className="rp-kpi rp-kpi--verde">
                 <span className="rp-kpi-icono">🎟️</span>
                 <span className="rp-kpi-label">Turnos atendidos</span>
                 <strong className="rp-kpi-valor"><Contador valor={r.turnos} /></strong>
@@ -218,25 +219,25 @@ export default function ReportesPage() {
                   {r.variacion == null ? `sin datos de ${ant}` : `${r.variacion >= 0 ? '▲' : '▼'} ${Math.abs(r.variacion)} % vs ${ant}`}
                 </span>
               </div>
-              <div className="rp-kpi rp-kpi--amarillo">
+              <div data-tilt className="rp-kpi rp-kpi--amarillo">
                 <span className="rp-kpi-icono">⏰</span>
                 <span className="rp-kpi-label">Hora pico</span>
                 <strong className="rp-kpi-valor">{r.horaPico ? hora12(r.horaPico.hora) : '—'}</strong>
                 <span className="rp-kpi-var">{r.horaPico ? `${r.horaPico.n} turnos en esa hora` : 'sin turnos'}</span>
               </div>
-              <div className="rp-kpi rp-kpi--turquesa">
+              <div data-tilt className="rp-kpi rp-kpi--turquesa">
                 <span className="rp-kpi-icono">🏆</span>
                 <span className="rp-kpi-label">Caja con más turnos</span>
                 <strong className="rp-kpi-valor">{r.cajaTop ? `Caja ${r.cajaTop.caja}` : '—'}</strong>
                 <span className="rp-kpi-var">{r.cajaTop ? `${r.cajaTop.turnos} turnos` : 'sin turnos'}</span>
               </div>
-              <div className="rp-kpi rp-kpi--lima">
+              <div data-tilt className="rp-kpi rp-kpi--lima">
                 <span className="rp-kpi-icono">⚡</span>
                 <span className="rp-kpi-label">Minutos entre llamados</span>
                 <strong className="rp-kpi-valor">{r.minutosEntreLlamados != null ? <Contador valor={r.minutosEntreLlamados} decimales={1} /> : '—'}</strong>
                 <span className="rp-kpi-var">{periodo === 'dia' ? 'promedio del día' : `promedio · ${r.promedioDiario} turnos por día`}</span>
               </div>
-              <div className="rp-kpi rp-kpi--naranja">
+              <div data-tilt className="rp-kpi rp-kpi--naranja">
                 <span className="rp-kpi-icono">📝</span>
                 <span className="rp-kpi-label">Novedades</span>
                 <strong className="rp-kpi-valor"><Contador valor={r.novedades} /></strong>

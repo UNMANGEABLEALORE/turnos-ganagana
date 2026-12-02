@@ -14,8 +14,9 @@ export default function SelectorPage() {
 
   return (
     <div className="selector-page anim-inicio">
+      <div className="gv-aurora" aria-hidden="true"><b /><b /><b /></div>
       <div className="gv-burbujas" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
-      <div className="selector-card card">
+      <div className="selector-card card" data-tilt>
         <div className="selector-logo">🎟️</div>
         <h1>Sistema de Turnos</h1>
         <p className="selector-sub">Selecciona tu caja para comenzar</p>

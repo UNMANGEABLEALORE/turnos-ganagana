@@ -1,0 +1,128 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   ANIMACIONES PRO — cajas, pantalla pública, inicio y reportes.
+   Todo va dentro de .tema-vivo / .anim-inicio / .rp-pagina / .gv-ruta-anim:
+   el panel administrativo no las usa.
+══════════════════════════════════════════════════════════════════════════ */
+
+/* ─────────── Transición entre páginas ─────────── */
+.gv-ruta-anim { animation: gv-ruta .55s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes gv-ruta { from { opacity: 0; transform: translateY(1.2rem) scale(.985); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* ─────────── Onda al hacer clic ─────────── */
+.gv-ripple-host { position: relative; overflow: hidden; isolation: isolate; }
+.gv-ripple {
+  position: absolute; border-radius: 50%; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle, rgba(255, 255, 255, .75) 0%, rgba(255, 255, 255, .35) 40%, transparent 70%);
+  transform: scale(0); opacity: 1; animation: gv-ripple .75s cubic-bezier(.22, 1, .36, 1) forwards;
+}
+@keyframes gv-ripple { to { transform: scale(1); opacity: 0; } }
+
+/* ─────────── Inclinación 3D + brillo que sigue al mouse ─────────── */
+[data-tilt] { transition: rotate .25s cubic-bezier(.22, 1, .36, 1); transform-style: preserve-3d; }
+[data-tilt].gv-tilt-activo { transition: rotate .08s linear; }
+[data-tilt]:not(.rp-kpi)::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 45%);
+  opacity: 0; transition: opacity .3s; mix-blend-mode: soft-light;
+}
+[data-tilt].gv-tilt-activo:not(.rp-kpi)::after { opacity: 1; }
+.tema-vivo .caja-main, .anim-inicio, .rp-kpis { perspective: 1100px; }
+[data-magnetico] { transition: translate .25s cubic-bezier(.34, 1.56, .64, 1); }
+
+/* ─────────── Aurora de colores (fondo) ─────────── */
+.gv-aurora { position: absolute; inset: -10%; pointer-events: none; z-index: 0; overflow: hidden; }
+.tema-vivo.caja-page > .gv-aurora, .anim-inicio > .gv-aurora { position: fixed; }
+.gv-aurora b {
+  position: absolute; width: 55vmax; height: 55vmax; border-radius: 50%; filter: blur(70px); opacity: .5; mix-blend-mode: multiply;
+  animation: gv-aurora 24s ease-in-out infinite alternate;
+}
+.gv-aurora b:nth-child(1) { background: #7FE0A8; top: -20%; left: -15%; }
+.gv-aurora b:nth-child(2) { background: #FFE98A; top: 10%; right: -20%; animation-duration: 30s; animation-delay: -6s; }
+.gv-aurora b:nth-child(3) { background: #8EE3D8; bottom: -30%; left: 25%; animation-duration: 27s; animation-delay: -12s; }
+@keyframes gv-aurora {
+  0%   { transform: translate(0, 0) scale(1) rotate(0deg); }
+  33%  { transform: translate(12vmax, 6vmax) scale(1.2) rotate(40deg); }
+  66%  { transform: translate(-6vmax, 12vmax) scale(.85) rotate(-30deg); }
+  100% { transform: translate(8vmax, -8vmax) scale(1.1) rotate(20deg); }
+}
+
+/* ─────────── Brillo que cruza los encabezados ─────────── */
+.tema-vivo .dp-header, .tema-vivo .caja-header, .rp-header { overflow: hidden; }
+.tema-vivo .dp-header::after, .tema-vivo .caja-header::after, .rp-header::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -30%; width: 22%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .35), transparent);
+  transform: skewX(-20deg); animation: gv-cruce 7s ease-in-out 2s infinite;
+}
+.tema-vivo .dp-header { position: relative; }
+@keyframes gv-cruce { 0%, 70% { left: -30%; } 100% { left: 130%; } }
+
+/* ═════════════════════════════ PANTALLA PÚBLICA ═════════════════════════════ */
+/* Haz de luz giratorio detrás del número ACTUAL */
+.tema-vivo .dp-current-wrap { isolation: isolate; overflow: hidden; }
+.tema-vivo .dp-current-wrap::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; z-index: -1; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(0, 166, 80, .10) 0deg 10deg, rgba(255, 229, 0, .12) 10deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 0%, transparent 62%); mask: radial-gradient(circle, #000 0%, transparent 62%);
+  transform: translate(-50%, -50%); animation: gv-giro 40s linear infinite;
+}
+@keyframes gv-giro { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+/* Gran entrada a pantalla completa cuando sale un turno nuevo */
+.gv-takeover {
+  position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, #0E7A42 0%, #0B3B28 75%);
+  animation: gv-take-fondo 2.6s cubic-bezier(.22, 1, .36, 1) both;
+}
+.gv-take-rayos {
+  position: absolute; left: 50%; top: 50%; width: 200vmax; height: 200vmax; transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, rgba(255, 229, 0, .22) 0deg 6deg, transparent 6deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 0%, transparent 45%); mask: radial-gradient(circle, #000 0%, transparent 45%);
+  animation: gv-take-rayos 2.6s linear both;
+}
+.gv-take-contenido { position: relative; text-align: center; color: #fff; }
+.gv-take-titulo { font-size: clamp(1.2rem, 4vmin, 3.5rem); font-weight: 900; letter-spacing: .4em; color: #FFE500; animation: gv-take-titulo 2.6s ease both; }
+.gv-take-num { display: block; text-align: center; white-space: nowrap; font-size: min(42vmin, 30vw); font-weight: 900; line-height: 1; text-shadow: 0 0 4rem rgba(255, 229, 0, .7), 0 .6rem 0 rgba(0, 0, 0, .25); }
+.gv-take-num span { display: inline-block; animation: gv-take-letra 2.6s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(var(--i) * 90ms); }
+.gv-take-caja {
+  display: inline-block; margin-top: 2vmin; padding: 1.5vmin 5vmin; border-radius: 99rem; font-size: clamp(1.2rem, 6vmin, 5rem); font-weight: 900;
+  background: var(--c, #00A650); color: var(--t, #fff); box-shadow: 0 0 0 .5vmin #FFE500, 0 1rem 3rem rgba(0, 0, 0, .35);
+  animation: gv-take-caja 2.6s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+@keyframes gv-take-fondo { 0% { opacity: 0; } 10% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes gv-take-rayos { from { transform: translate(-50%, -50%) rotate(0) scale(.6); } to { transform: translate(-50%, -50%) rotate(90deg) scale(1.15); } }
+@keyframes gv-take-titulo { 0%, 8% { opacity: 0; transform: translateY(-2rem); } 20%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes gv-take-letra {
+  0%, 6% { opacity: 0; transform: translateY(40%) scale(.3) rotateX(80deg); }
+  22% { opacity: 1; transform: translateY(-4%) scale(1.12) rotateX(0); }
+  30%, 78% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: scale(.6) translateY(-20%); }
+}
+@keyframes gv-take-caja { 0%, 20% { opacity: 0; transform: scale(.4); } 34% { opacity: 1; transform: scale(1.1); } 42%, 80% { transform: none; opacity: 1; } 100% { opacity: 0; transform: scale(.8); } }
+
+/* Números de DESPUÉS / ANTES: las letras voltean como un tablero de aeropuerto */
+.gv-flip { display: inline-block; perspective: 600px; white-space: nowrap; }   /* inline-block: el número se lee junto ("A02") */
+.gv-flip span { display: inline-block; transform-origin: 50% 50% -.3em; animation: gv-flip .7s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(var(--i) * 80ms + 150ms); }
+@keyframes gv-flip { from { opacity: 0; transform: rotateX(-100deg); } to { opacity: 1; transform: none; } }
+
+/* ═════════════════════════════ CAJAS / INICIO / REPORTES ═════════════════════════════ */
+.tema-vivo .turno-card, .anim-inicio .selector-card, .rp-kpi { position: relative; }
+.anim-inicio .selector-card h1 {
+  background: linear-gradient(90deg, #0B6B3A, #00A650, #00968A, #7DC242, #0B6B3A); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: gv-sube-inicio .6s ease-out .15s both, gv-titulo-color 6s linear infinite;
+}
+@keyframes gv-titulo-color { to { background-position: 300% 0; } }
+
+/* Esqueleto brillante mientras cargan los reportes */
+.rp-esqueleto { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
+.rp-esqueleto i { height: 8.5rem; border-radius: 1.2rem; background: linear-gradient(100deg, #E8F5EC 20%, #F7FFF9 40%, #E8F5EC 60%); background-size: 250% 100%; animation: rp-esq 1.2s linear infinite; }
+.rp-esqueleto i:nth-child(6) { grid-column: 1 / -1; height: 20rem; }
+@keyframes rp-esq { to { background-position: -150% 0; } }
+
+/* ═════════════ Movimiento reducido ═════════════ */
+@media (prefers-reduced-motion: reduce) {
+  .gv-aurora, .gv-takeover, .gv-ripple { display: none !important; }
+  .gv-ruta-anim, .gv-flip span, .tema-vivo .dp-current-wrap::before,
+  .tema-vivo .dp-header::after, .tema-vivo .caja-header::after, .rp-header::after, .anim-inicio .selector-card h1 { animation: none !important; }
+  [data-tilt], [data-magnetico] { rotate: none !important; translate: none !important; }
+}

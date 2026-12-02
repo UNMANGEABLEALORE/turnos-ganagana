@@ -4,6 +4,7 @@ import { formatTurno, formatoHora12 } from '../../models/formato';
 import { encolarLlamado, cancelarLlamado, alIniciarSerie, infoVoz, listarVoces, elegirVozManual, avisarSiSeBloquea } from '../../controllers/voz';
 import type { TurnoLlamado } from '../../models/types';
 import { hexCajaVivo, textoCajaVivo } from '../../models/cajas';
+import { letras } from '../../controllers/efectos';
 import './DisplayPage.css';
 import '../styles/tema-vivo.css';   // tema vivo GanaGana (solo cajas y pantalla pública)
 import '../styles/animaciones.css';  // animaciones extra (burbujas, confeti, ondas…)
@@ -170,6 +171,7 @@ export default function DisplayPage() {
   return (
     <div className="dp-screen tema-vivo">
       {/* Burbujas decorativas de fondo */}
+      <div className="gv-aurora" aria-hidden="true"><b /><b /><b /></div>
       <div className="gv-burbujas" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
       {sinVoz && (
         <div className="dp-voz-bloqueada dp-sin-voz" role="status">
@@ -183,6 +185,21 @@ export default function DisplayPage() {
       )}
       {/* Aviso visual para personas con dificultad auditiva: parpadea cada vez que se llama un turno */}
       {animKey > 0 && <div key={`flash-${animKey}`} className="dp-llamada-flash" aria-hidden="true" />}
+      {/* Gran entrada a pantalla completa con cada turno nuevo (dura 2,6 s y desaparece sola) */}
+      {animKey > 1 && actual && (
+        <div key={`take-${animKey}`} className="gv-takeover" aria-hidden="true">
+          <div className="gv-take-rayos" />
+          <div className="gv-take-contenido">
+            <div className="gv-take-titulo">TURNO</div>
+            <div className="gv-take-num">
+              {letras(formatTurno(actual.turno)).map(l => <span key={l.i} style={{ '--i': l.i } as React.CSSProperties}>{l.ch}</span>)}
+            </div>
+            <div className="gv-take-caja" style={{ '--c': hexCajaVivo(actual.caja), '--t': textoCajaVivo(actual.caja) } as React.CSSProperties}>
+              CAJA {actual.caja}
+            </div>
+          </div>
+        </div>
+      )}
       {/* ── Header ─────────────────────────────────────────────────── */}
       <header className="dp-header">
         <img className="dp-header-logo dp-logo-gg" src="/logo-ganagana.png" alt="GanaGana" width="1024" height="410" />
@@ -239,8 +256,8 @@ export default function DisplayPage() {
         <div className="dp-side">
           <div className="dp-next-card dp-next-card--sig dp-card-futuro" key={`futuro-${futuro ?? 'x'}`}>
             <span className="dp-next-label">Después</span>
-            <span className="dp-next-num">
-              {futuro != null ? formatTurno(futuro) : '---'}
+            <span className="dp-next-num gv-flip">
+              {letras(futuro != null ? formatTurno(futuro) : '---').map(l => <span key={l.i} style={{ '--i': l.i } as React.CSSProperties}>{l.ch}</span>)}
             </span>
             <span className="dp-next-caja">Próximo en ser llamado</span>
           </div>
@@ -248,8 +265,8 @@ export default function DisplayPage() {
           <div className="dp-next-card dp-next-card--des dp-card-pasado" key={`pasado-${pasado?.turno}-${pasado?.caja}`}
             style={pasado ? { borderLeftColor: hexCajaVivo(pasado.caja) } : undefined}>
             <span className="dp-next-label">Antes</span>
-            <span className="dp-next-num dp-next-num--small">
-              {pasado ? formatTurno(pasado.turno) : '---'}
+            <span className="dp-next-num dp-next-num--small gv-flip">
+              {letras(pasado ? formatTurno(pasado.turno) : '---').map(l => <span key={l.i} style={{ '--i': l.i } as React.CSSProperties}>{l.ch}</span>)}
             </span>
             {pasado && (
               <span className="dp-next-caja">Caja {pasado.caja}</span>
