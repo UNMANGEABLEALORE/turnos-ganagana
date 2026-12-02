@@ -95,26 +95,26 @@ async function main() {
     const escribir = (sel, val) => ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false;
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, ${JSON.stringify(val)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
 
-    console.log('\n▶ Pantalla principal: PASADO / PRESENTE / FUTURO, logo oficial y sin "Probar voz"');
+    console.log('\n▶ Pantalla principal: ANTES / ACTUAL / DESPUÉS, logo oficial, sin "Probar voz" ni selector de voz');
     await cdp('Page.navigate', { url: `${BASE}/caja/1` });
     await esperarTexto(/Conectada/);
     for (let i = 0; i < 2; i++) { await tecla('F9', 'F9', 120); await dormir(1000); }     // llama A00 y A01
     await cdp('Page.navigate', { url: `${BASE}/pantalla?auto=1` });
-    await esperarTexto(/PRESENTE/, 6000);
+    await esperarTexto(/ACTUAL/, 6000);
     await dormir(900);
     const tv = await ev(`(() => {
       const cards = [...document.querySelectorAll('.dp-side .dp-next-card')];
       const logo = document.querySelector('.dp-header img.dp-logo-gg');
-      return { probar: [...document.querySelectorAll('button')].some(b => /probar voz/i.test(b.innerText)),
+      return { probar: [...document.querySelectorAll('button')].some(b => /probar voz/i.test(b.innerText)), selectorVoz: !!document.querySelector('select'),
         ticket: document.body.innerText.includes('🎟'),
         logo: logo ? { src: logo.getAttribute('src'), ok: logo.complete && logo.naturalWidth === 1024 && logo.naturalHeight === 410, prop: +(logo.clientWidth / logo.clientHeight).toFixed(2) } : null,
         presente: document.querySelector('.dp-label-top')?.innerText + ' ' + document.querySelector('.dp-current-num')?.innerText,
         derecha: cards.map(c => c.querySelector('.dp-next-label').innerText + ' ' + c.querySelector('.dp-next-num').innerText) }; })()`);
-    chk('el botón "Probar voz" ya no aparece en la pantalla pública', tv.probar === false);
+    chk('el botón "Probar voz" y el selector de voz ya no aparecen en la pantalla pública', tv.probar === false && tv.selectorVoz === false, JSON.stringify(tv));
     chk('el ícono de ticket se reemplazó por el logo oficial de GanaGana (nítido, 1024×410, proporción original)', !tv.ticket && tv.logo?.ok && tv.logo.src === '/logo-ganagana.png' && Math.abs(tv.logo.prop - 2.5) < 0.05, JSON.stringify(tv.logo));
-    chk('PRESENTE muestra el turno en atención (A01)', /PRESENTE A01/i.test(tv.presente), tv.presente);
-    chk('primera tarjeta de la derecha: FUTURO = el próximo número (A02)', /^FUTURO A02$/i.test(tv.derecha[0] || ''), JSON.stringify(tv.derecha));
-    chk('SEGUNDA tarjeta de la derecha: PASADO = el turno anterior (A00)', /^PASADO A00$/i.test(tv.derecha[1] || ''), JSON.stringify(tv.derecha));
+    chk('ACTUAL muestra el turno en atención (A01)', /ACTUAL A01/i.test(tv.presente), tv.presente);
+    chk('primera tarjeta de la derecha: DESPUÉS = el próximo número (A02)', /^DESPUÉS A02$/i.test(tv.derecha[0] || ''), JSON.stringify(tv.derecha));
+    chk('SEGUNDA tarjeta de la derecha: ANTES = el turno anterior (A00)', /^ANTES A00$/i.test(tv.derecha[1] || ''), JSON.stringify(tv.derecha));
 
     console.log('\n▶ Reportar novedad desde la caja');
     for (const c of [2, 3, 4]) {

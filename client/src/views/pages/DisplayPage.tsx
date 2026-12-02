@@ -30,9 +30,9 @@ export default function DisplayPage() {
 
   // Estado de pantalla
   const ultimos  = estado?.ultimos || [];
-  const actual   = ultimos[0] || null;                  // PRESENTE: el turno que se está atendiendo (último llamado)
-  const pasado   = ultimos[1] || null;                  // PASADO: el turno llamado justo antes
-  const futuro   = typeof estado?.contador === 'number' ? estado.contador : null;   // FUTURO: el próximo número que se llamará
+  const actual   = ultimos[0] || null;                  // ACTUAL: el turno que se está atendiendo (último llamado)
+  const pasado   = ultimos[1] || null;                  // ANTES: el turno llamado justo antes
+  const futuro   = typeof estado?.contador === 'number' ? estado.contador : null;   // DESPUÉS: el próximo número que se llamará
 
   // Reloj
   const [hora, setHora] = useState('');
@@ -191,13 +191,6 @@ export default function DisplayPage() {
             {connected ? 'En línea' : 'Sin conexión'}
           </span>
           {silencio && <span className="dp-muted">🔇</span>}
-          {voces.length > 0 && (
-            <select className="dp-test-voz" value={vozSel} aria-label="Elegir voz"
-              onChange={e => { setVozSel(e.target.value); elegirVozManual(e.target.value); }}>
-              <option value="">Voz automática (la más clara)</option>
-              {voces.map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
-          )}
         </div>
       </header>
 
@@ -206,7 +199,7 @@ export default function DisplayPage() {
 
         {/* Turno actual — GRANDE */}
         <div className="dp-current-wrap">
-          <p className="dp-label-top">PRESENTE</p>
+          <p className="dp-label-top">ACTUAL</p>
 
           <div
             key={animKey}
@@ -233,7 +226,7 @@ export default function DisplayPage() {
         {/* Panel lateral: FUTURO (próximo número a llamar) y PASADO (turno anterior) */}
         <div className="dp-side">
           <div className="dp-next-card dp-next-card--sig dp-card-futuro" key={`futuro-${futuro ?? 'x'}`}>
-            <span className="dp-next-label">Futuro</span>
+            <span className="dp-next-label">Después</span>
             <span className="dp-next-num">
               {futuro != null ? formatTurno(futuro) : '---'}
             </span>
@@ -242,7 +235,7 @@ export default function DisplayPage() {
 
           <div className="dp-next-card dp-next-card--des dp-card-pasado" key={`pasado-${pasado?.turno}-${pasado?.caja}`}
             style={pasado ? { borderLeftColor: hexCajaVivo(pasado.caja) } : undefined}>
-            <span className="dp-next-label">Pasado</span>
+            <span className="dp-next-label">Antes</span>
             <span className="dp-next-num dp-next-num--small">
               {pasado ? formatTurno(pasado.turno) : '---'}
             </span>
