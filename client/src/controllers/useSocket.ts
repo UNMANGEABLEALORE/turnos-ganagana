@@ -24,7 +24,17 @@ interface OpcionesSocket {
   tipo?: TipoCliente; caja?: number | null;
   /** Se llama por CADA turno que llega (aunque lleguen dos seguidos). La pantalla pública lo usa para anunciar en orden. */
   alNuevoTurno?: (t: { turno: number; caja: number }) => void;
+  /** La asesora deshizo su último turno: la pantalla debe dejar de anunciarlo. */
+  alTurnoDevuelto?: (t: { turno: number; caja: number }) => void;
+  /** El administrador eliminó esta sesión de admin. */
+  alSesionCerrada?: (motivo: string) => void;
+  /** Caja: el administrador resolvió la novedad y liberó el turno. */
+  alNovedadResuelta?: (d: { caja: number; turno: number; solucion: string; resueltoPor?: string }) => void;
+  /** Panel admin: llegó una novedad nueva o cambió alguna. */
+  alNovedades?: (d: { nueva?: { id: number; turno: number; caja: number }; pendientes?: number }) => void;
 }
+
+type AckNovedad = AckSocket & { novedad?: { id: number; turno: number; caja: number } };
 
 interface NuevoTurnoEvento { turno: number; caja: number; estado?: EstadoSistema; }
 
@@ -34,9 +44,17 @@ interface NuevoTurnoEvento { turno: number; caja: number; estado?: EstadoSistema
  *   caja: 1-4 (solo cuando tipo='caja')
  * bloqueoCaja: texto con el motivo si la caja está en uso por otro equipo (o se perdió).
  */
-export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno }: OpcionesSocket = {}) {
+export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno, alTurnoDevuelto, alSesionCerrada, alNovedadResuelta, alNovedades }: OpcionesSocket = {}) {
   const turnoRef = useRef(alNuevoTurno);
   turnoRef.current = alNuevoTurno;
+  const devueltoRef = useRef(alTurnoDevuelto);
+  devueltoRef.current = alTurnoDevuelto;
+  const sesionRef = useRef(alSesionCerrada);
+  sesionRef.current = alSesionCerrada;
+  const resueltaRef = useRef(alNovedadResuelta);
+  resueltaRef.current = alNovedadResuelta;
+  const novedadesRef = useRef(alNovedades);
+  novedadesRef.current = alNovedades;
   const [connected,   setConnected]   = useState<boolean>(socket.connected);
   const [estado,      setEstado]      = useState<EstadoSistema | null>(null);
   const [config,      setConfig]      = useState<ConfigSistema | null>(null);
@@ -98,6 +116,19 @@ export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno }: Opciones
       }
     }
 
+    function onDevuelto(data: NuevoTurnoEvento) {
+      if (typeof data.turno === 'number' && typeof data.caja === 'number') devueltoRef.current?.({ turno: data.turno, caja: data.caja });
+      if (data.estado) setEstado(data.estado);
+    }
+    function onSesionCerrada(data: { motivo?: string }) { sesionRef.current?.(data?.motivo || 'Tu sesión fue cerrada.'); }
+    function onNovedadResuelta(d: { caja: number; turno: number; solucion: string; resueltoPor?: string }) {
+      if (tipo === 'caja' && d?.caja === caja) resueltaRef.current?.(d);
+    }
+    function onNovedadNueva(d: { id: number; turno: number; caja: number; pendientes?: number }) {
+      if (tipo === 'admin') novedadesRef.current?.({ nueva: d, pendientes: d?.pendientes });
+    }
+    function onNovedadesAct(d: { pendientes?: number }) { if (tipo === 'admin') novedadesRef.current?.({ pendientes: d?.pendientes }); }
+
     socket.on('connect',               onConnect);
     socket.on('disconnect',            onDisconnect);
     socket.on('estado_actualizado',    onEstado);
@@ -106,8 +137,14 @@ export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno }: Opciones
     socket.on('presencia_actualizada', onPresencia);
     socket.on('caja_estado_cambiado',  onCajaEstado);
     socket.on('caja_desplazada',       onDesplazada);
+    socket.on('turno_devuelto',        onDevuelto);
+    socket.on('sesion_cerrada',        onSesionCerrada);
+    socket.on('novedad_resuelta',      onNovedadResuelta);
+    socket.on('novedad_nueva',         onNovedadNueva);
+    socket.on('novedades_actualizadas', onNovedadesAct);
 
-    if (socket.connected) arrancar();   // ya conectado al montar
+    // Ya conectado al montar (en red rápida el evento "connect" llega antes de escucharlo): marcarlo también
+    if (socket.connected) { setConnected(true); arrancar(); }
 
     return () => {
       clearInterval(hbRef.current);
@@ -121,6 +158,11 @@ export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno }: Opciones
       socket.off('presencia_actualizada', onPresencia);
       socket.off('caja_estado_cambiado',  onCajaEstado);
       socket.off('caja_desplazada',       onDesplazada);
+      socket.off('turno_devuelto',        onDevuelto);
+      socket.off('sesion_cerrada',        onSesionCerrada);
+      socket.off('novedad_resuelta',      onNovedadResuelta);
+      socket.off('novedad_nueva',         onNovedadNueva);
+      socket.off('novedades_actualizadas', onNovedadesAct);
     };
   }, [tipo, caja, identificar]);
 
@@ -137,8 +179,35 @@ export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno }: Opciones
     });
   }
 
+  /** Deshace el último turno de esta caja (el servidor valida que sea el último de todos). */
+  function devolverTurno(numCaja: number): Promise<AckSocket> {
+    return new Promise((resolve, reject) => {
+      const errCaja = validarCaja(numCaja, MAX_CAJAS);
+      if (errCaja) { reject(new Error(errCaja)); return; }
+      if (!socket.connected) { reject(new Error('Sin conexión con el servidor')); return; }
+      socket.emit('devolver_turno', { caja: numCaja }, (resp?: AckSocket) => {
+        if (resp?.ok) resolve(resp);
+        else reject(new Error(resp?.error || 'No se pudo devolver el turno'));
+      });
+    });
+  }
+
+  /** La asesora reporta una novedad del turno en atención (el servidor decide caja y turno). */
+  function reportarNovedad(numCaja: number, descripcion: string): Promise<AckNovedad> {
+    return new Promise((resolve, reject) => {
+      const errCaja = validarCaja(numCaja, MAX_CAJAS);
+      if (errCaja) { reject(new Error(errCaja)); return; }
+      if (!socket.connected) { reject(new Error('Sin conexión con el servidor')); return; }
+      socket.timeout(10000).emit('reportar_novedad', { caja: numCaja, descripcion }, (err: unknown, resp?: AckNovedad) => {
+        if (err) reject(new Error('El servidor no respondió. Revisa la conexión e inténtalo de nuevo.'));
+        else if (resp?.ok) resolve(resp);
+        else reject(new Error(resp?.error || 'No se pudo enviar el reporte'));
+      });
+    });
+  }
+
   // Reintentar tomar la caja (botón "Reintentar" cuando estaba ocupada)
   function reintentarCaja() { desplazadaRef.current = false; if (socket.connected) identificar(); }
 
-  return { connected, sinInternet, estado, config, presencia, cajasEstado, llamarTurno, bloqueoCaja, reintentarCaja };
+  return { connected, sinInternet, estado, config, presencia, cajasEstado, llamarTurno, devolverTurno, reportarNovedad, bloqueoCaja, reintentarCaja };
 }

@@ -66,12 +66,30 @@ const ESQUEMA = [
      ip         VARCHAR(64)
    )`,
   `CREATE INDEX IF NOT EXISTS idx_actividad_cuando ON actividad (cuando DESC)`,
+  // Novedades que reportan las asesoras (tabla nueva: no modifica nada existente)
+  `CREATE TABLE IF NOT EXISTS novedades (
+     id              BIGSERIAL PRIMARY KEY,
+     turno           INTEGER      NOT NULL,
+     turno_id        BIGINT,
+     caja            INTEGER      NOT NULL,
+     descripcion     TEXT         NOT NULL,
+     estado          VARCHAR(20)  NOT NULL DEFAULT 'pendiente',
+     creado_en       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+     actualizado_en  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+     solucion        TEXT         NOT NULL DEFAULT '',
+     revisado_por    VARCHAR(24),
+     resuelto_en     TIMESTAMPTZ,
+     resuelto_por    VARCHAR(24),
+     resuelto_nombre VARCHAR(60)
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_novedades_estado ON novedades (estado, caja)`,
   // Seguridad por filas: sin políticas = la API pública de Supabase no puede tocar estas tablas
   `ALTER TABLE administradores ENABLE ROW LEVEL SECURITY`,
   `ALTER TABLE contador        ENABLE ROW LEVEL SECURITY`,
   `ALTER TABLE turnos          ENABLE ROW LEVEL SECURITY`,
   `ALTER TABLE configuracion   ENABLE ROW LEVEL SECURITY`,
-  `ALTER TABLE actividad       ENABLE ROW LEVEL SECURITY`
+  `ALTER TABLE actividad       ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE novedades       ENABLE ROW LEVEL SECURITY`
 ];
 
 /** Ejecuta una consulta parametrizada. Devuelve { rows, rowCount }. */

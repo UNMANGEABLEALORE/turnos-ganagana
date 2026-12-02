@@ -236,3 +236,9 @@ kbd {
 
 /* Sin internet en el equipo de la cajera */
 .caja-warn--internet { background: #fde8e8; color: #9b1c1c; border: 2px solid #f4b4b4; font-size: 0.95rem; line-height: 1.5; animation: flash-in .3s ease both; }
+
+/* Devolver turno y contador de hoy */
+.btn-devolver { background: #fff; color: #7a2e00; border: 2px solid #f0b27a; border-radius: 12px; padding: .6rem 1.2rem; font-weight: 700; cursor: pointer; }
+.btn-devolver:disabled { opacity: .45; cursor: not-allowed; }
+.caja-warn--ok { background: #dff5e6; color: #0d4a24; }
+.caja-hoy { margin-top: .5rem; font-size: .95rem; color: #2A5747; }

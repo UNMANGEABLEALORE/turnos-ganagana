@@ -29,7 +29,7 @@ PROJEC GANAGANA/
 │
 ├── client/                      ← React 18 + TypeScript + Vite
 │   └── src/
-│       ├── models/                  · M — tipos, formato de turno (A00–Z99), validaciones
+│       ├── models/                  · M — tipos, formato de turno (A00–E99), validaciones
 │       ├── controllers/             · C — api.ts, socket.ts, useSocket, useCaptcha, voz
 │       ├── views/                   · V — lo que ve el usuario
 │       │   ├── pages/                   Selector, Caja, Pantalla pública, Admin

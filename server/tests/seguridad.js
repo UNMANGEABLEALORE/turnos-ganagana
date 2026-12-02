@@ -56,7 +56,9 @@ async function main() {
 
   const arrancar = () => {
     const p = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
-      env: { ...process.env, PORT: String(PORT), STORE_PATH: STORE, CREDENCIALES_DIR: CRED, NODE_ENV: 'production', GRACIA_MS: '1000' },
+      env: { ...process.env, PORT: String(PORT), STORE_PATH: STORE, CREDENCIALES_DIR: CRED, NODE_ENV: 'production', GRACIA_MS: '1000',
+    // Producción exige claves de hCaptcha: aquí se pasan las claves de PRUEBA públicas de hCaptcha
+    HCAPTCHA_SITEKEY: '10000000-ffff-ffff-ffff-000000000001', HCAPTCHA_SECRET: '0x0000000000000000000000000000000000000000' },
       stdio: ['ignore', 'pipe', 'pipe']
     });
     p.log = ''; p.stdout.on('data', d => p.log += d); p.stderr.on('data', d => p.log += d);
@@ -270,6 +272,23 @@ async function main() {
     // 4) apagado ordenado
     const cerrado = await new Promise(res => { srv.on('exit', c => res(c)); srv.kill('SIGTERM'); setTimeout(() => res('colgado'), 5000); });
     check('SIGTERM (apagado de Render) cierra ordenadamente', cerrado === 0 || cerrado === null || cerrado === 143, `código ${cerrado}`);
+
+    // 5) hCaptcha: en producción SIN claves reales nunca se usan las claves de prueba
+    const P2 = PORT + 7, B2 = `http://localhost:${P2}`;
+    const sinClaves = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
+      env: { ...process.env, PORT: String(P2), STORE_PATH: STORE + '.sc', CREDENCIALES_DIR: CRED, NODE_ENV: 'production', HCAPTCHA_SITEKEY: '', HCAPTCHA_SECRET: '' },
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    let logSC = ''; sinClaves.stdout.on('data', d => logSC += d); sinClaves.stderr.on('data', d => logSC += d);
+    try {
+      for (let i = 0; i < 40; i++) { try { await fetch(`${B2}/api/salud`); break; } catch { await dormir(250); } }
+      const cfgSC = await (await fetch(`${B2}/api/auth/config`)).json();
+      check('producción sin claves de hCaptcha: se informa "no disponible" y no hay sitekey de prueba', cfgSC.hcaptchaDisponible === false && !cfgSC.hcaptchaSitekey && cfgSC.hcaptchaPrueba === false, JSON.stringify(cfgSC));
+      const lgSC = await fetch(`${B2}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario: 'Ganaadmin', clave: CLAVE, captcha: CAP, consentimiento: true }) });
+      check('producción sin claves: el login se rechaza (503) aunque el token sea el de prueba', lgSC.status === 503 && !(lgSC.headers.get('set-cookie') || '').includes('gg_sid'), `status ${lgSC.status}`);
+      check('el servidor avisa en su log que falta configurar hCaptcha', /hCaptcha NO configurado/.test(logSC), logSC.slice(0, 200));
+    } finally { try { sinClaves.kill('SIGKILL'); } catch {} }
   } finally {
     try { srv.kill('SIGKILL'); } catch {}
     try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}

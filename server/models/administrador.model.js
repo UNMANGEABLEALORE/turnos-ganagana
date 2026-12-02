@@ -20,12 +20,17 @@ const cred  = require('../config/credenciales');
 const { hashPassword } = require('../utils/sesion');
 const { validarNombreReal, formatearNombre } = require('../utils/validaciones');
 
+// El nombre completo del dueño no se muestra: solo sus iniciales (se corrige también lo ya guardado).
+const NOMBRE_COMPLETO = 'Juan David Porras';
+const INICIALES = 'J.D.P.';
+const esIniciales = n => /^([A-ZÁÉÍÓÚÑ]\.){2,4}$/.test(String(n || '').trim());
+
 const AVATARES = ['👨‍💼', '👩‍💼', '🧑‍💼'];
 
 // Super administrador fijo (decisión del dueño, para poder entrar también en Render sin configurar variables).
 // Se guarda SOLO el hash cifrado (scrypt), no la contraseña.
 const SUPER_ADMIN = {
-  usuario: 'JUAN-PORRAS', nombre: 'Juan David Porras', rol: 'Super Administrador',
+  usuario: 'JUAN-PORRAS', nombre: 'J.D.P.', rol: 'Super Administrador',
   saludo: 'Tienes el control total del sistema de turnos.', avatar: '👨‍💼', principal: true,
   hash: '66afd5eb7e277ba2c60a51ba71959c7b:f8ca8938f1eaa943aa8279ea4a09c9fbf084a28e6fce1b0d8264beb3d3c2e05018ebfcd2b883d8c14dce89b079d72b0f1a62cbdaf680cb66e2a8e0e4cf305f91'
 };
@@ -43,7 +48,7 @@ function semilla() {
     entradas = [{
       usuario: process.env.ADMIN_PRINCIPAL_USER || 'Ganaadmin',
       clave,
-      nombre: process.env.ADMIN_PRINCIPAL_NAME || 'Juan David Porras',
+      nombre: process.env.ADMIN_PRINCIPAL_NAME || 'J.D.P.',
       rol: 'Administrador Principal',
       saludo: 'Todo el sistema de turnos está listo para la jornada.',
       email: process.env.ADMIN_PRINCIPAL_EMAIL || '',
@@ -59,10 +64,10 @@ function semilla() {
   }
 
   return entradas.map((e, i) => {
-    const err = validarNombreReal(e.nombre);
+    const err = esIniciales(e.nombre) ? null : validarNombreReal(e.nombre);
     if (err) console.warn(`⚠️  Administrador "${e.usuario}": ${err}`);
     return {
-      id: i + 1, usuario: String(e.usuario), nombre: formatearNombre(String(e.nombre || e.usuario)),
+      id: i + 1, usuario: String(e.usuario), nombre: esIniciales(e.nombre) ? String(e.nombre).trim() : formatearNombre(String(e.nombre || e.usuario)),
       rol: e.rol || 'Administrador', saludo: e.saludo || 'Tu acceso al panel está listo.',
       avatar: e.avatar || AVATARES[i % AVATARES.length],
       hash: hashPassword(String(e.clave)), principal: !!e.principal || i === 0,
@@ -113,6 +118,8 @@ async function iniciar() {
   if (db.configurado()) {
     try {
       await db.conectar();
+      await db.consulta('UPDATE administradores SET nombre = $1 WHERE nombre = $2', [INICIALES, NOMBRE_COMPLETO]);
+      await db.consulta('UPDATE actividad SET nombre = $1 WHERE nombre = $2', [INICIALES, NOMBRE_COMPLETO]).catch(() => {});
       let lista = await leerTodos();
       if (lista.length === 0) {
         // Primera vez con la base de datos: se migran los administradores que ya existían en el archivo JSON
@@ -145,7 +152,9 @@ function listar() {
   // Modo archivo: la lista vive dentro de store.json
   let lista = store.datos.admins;
   if (!lista) { lista = semilla(); store.datos.admins = lista; store.guardar(); }
-  if (conSuperAdmin(lista)) store.guardar();
+  let cambio = conSuperAdmin(lista);
+  for (const a of lista) if (a.nombre === NOMBRE_COMPLETO) { a.nombre = INICIALES; cambio = true; }
+  if (cambio) store.guardar();
   cache = lista;
   return cache;
 }

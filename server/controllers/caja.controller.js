@@ -52,7 +52,7 @@ async function cambiarCantidad(req, res) {
     configModel.setNumCajas(total + 1);
   } else if (accion === 'quitar') {
     if (total <= 1) return error(409, 'Debe quedar al menos una caja.');
-    if (tiempoReal.cajaEnUso(total)) return error(409, `La Caja ${total} está en uso. Libérala primero desde su tarjeta.`);
+    tiempoReal.liberarCaja(total, 'El administrador eliminó esta caja.');   // si alguien la usa, se le cierra al instante
     configModel.setNumCajas(total - 1);
   } else {
     return error(400, 'Acción inválida.');

@@ -80,6 +80,7 @@ server.on('error', e => {
   const dondeTurnos = await store.iniciar();
   require('./services/jornada.service').iniciar();
   await adminModel.iniciar();
+  await require('./models/novedad.model').iniciar();  // novedades reportadas por las asesoras
   actividad.depurar();                                // el reporte de actividad guarda 90 días
   setInterval(() => actividad.depurar(), 3_600_000).unref();
   server.listen(PUERTO, '0.0.0.0', () => {

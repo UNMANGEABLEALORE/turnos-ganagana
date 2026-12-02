@@ -11,6 +11,20 @@ export interface EstadoSistema {
   cajas: Record<number, InfoCaja | null>;
   cajasEstado: Record<number, EstadoCaja>;
   ultimos: TurnoLlamado[];
+  /** Turnos llamados hoy (día de Colombia) en total y por caja. La numeración A/B/C no se reinicia. */
+  turnosHoy?: number;
+  hoyPorCaja?: Record<number, number>;
+  /** Cajas retenidas por una novedad sin liberar (sin la descripción, que solo ve el administrador). */
+  novedades?: Record<number, NovedadResumen>;
+}
+
+export type EstadoNovedad = 'pendiente' | 'en_revision' | 'solucionado' | 'liberado';
+export interface NovedadResumen { id: number; turno: number; estado: EstadoNovedad; }
+/** Novedad completa (panel administrativo). */
+export interface Novedad {
+  id: number; turno: number; turnoId: number | null; caja: number; descripcion: string; estado: EstadoNovedad;
+  creadoEn: string; actualizadoEn: string; solucion: string; revisadoPor: string;
+  resueltoEn: string | null; resueltoPor: string; resueltoNombre: string;
 }
 
 export interface ConfigSistema {
@@ -61,6 +75,8 @@ export interface Administrador {
 export interface ConfigAuth {
   hcaptchaSitekey: string;
   hcaptchaPrueba: boolean;
+  /** false = en producción sin HCAPTCHA_SITEKEY/HCAPTCHA_SECRET: el login está bloqueado. */
+  hcaptchaDisponible?: boolean;
   google: boolean;
   github: boolean;
 }

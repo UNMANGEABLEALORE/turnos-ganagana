@@ -685,3 +685,41 @@
 .act-alerta { background: #fff0f0; }
 .act-alerta td { color: #9b1c1c; }
 .btn:disabled, .btn-gg-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.ts-hoy { font-size: .9rem; color: #2A5747; margin-bottom: .4rem; }
+
+/* ══ Gestión de novedades (clases nuevas nv-*: no cambian estilos existentes del panel) ══ */
+.nv-alerta {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  background: linear-gradient(135deg, #fff4e0, #ffe9c7); border: 2px solid #ffb347; border-radius: var(--radius);
+  padding: 0.9rem 1.2rem; margin-bottom: 1.25rem; color: #7a3a00; box-shadow: 0 0.4rem 1.2rem rgba(255, 150, 40, 0.25);
+  animation: nv-entra 0.4s ease both;
+}
+.nv-alerta-txt { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.95rem; }
+.nv-alerta-txt strong { font-size: 1.05rem; }
+.nv-alerta-lista { font-weight: 700; color: #9a4a00; }
+@keyframes nv-entra { from { opacity: 0; transform: translateY(-0.5rem); } to { opacity: 1; transform: none; } }
+
+.nv-badge { display: inline-block; padding: 0.2rem 0.65rem; border-radius: 2rem; font-size: 0.75rem; font-weight: 800; white-space: nowrap; }
+.nv-badge--pendiente   { background: #ffe1c2; color: #8a3b00; border: 1px solid #ffb066; }
+.nv-badge--en_revision { background: #dbeafe; color: #1e3a8a; border: 1px solid #93c5fd; }
+.nv-badge--solucionado { background: #d4f5e9; color: #0f5132; border: 1px solid #8fd9b6; }
+.nv-badge--liberado    { background: #ececf3; color: #4a4a5e; border: 1px solid #cfcfdc; }
+
+.nv-tabla .nv-turno { font-size: 1.1rem; color: #016630; letter-spacing: 0.04em; }
+.nv-tabla .nv-desc { max-width: 28rem; white-space: pre-wrap; word-break: break-word; }
+.nv-fila--pendiente { background: #fff8ef; }
+.nv-fila--activa { outline: 2px solid #016630; outline-offset: -2px; }
+.nv-btn-abrir { padding: 0.35rem 0.8rem; font-size: 0.8rem; white-space: nowrap; }
+
+.nv-detalle { margin-top: 1rem; border: 2px solid #d7e6c8; border-radius: var(--radius); padding: 1rem 1.2rem; background: #fbfdf7; animation: nv-entra 0.3s ease both; }
+.nv-detalle-cab { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+.nv-detalle-cab h3 { color: #016630; margin: 0; }
+.nv-cerrar { margin-left: auto; background: none; border: none; font-size: 1.1rem; cursor: pointer; color: #555; }
+.nv-label { display: block; font-weight: 700; color: #016630; margin: 0.75rem 0 0.35rem; font-size: 0.9rem; }
+.nv-cita { margin: 0; padding: 0.7rem 1rem; background: #fff; border-left: 4px solid #ffb347; border-radius: 0.4rem; white-space: pre-wrap; word-break: break-word; }
+.nv-solucion { width: 100%; padding: 0.65rem 0.8rem; border: 1.5px solid #d7e6c8; border-radius: 0.6rem; font-family: inherit; resize: vertical; }
+.nv-solucion:focus { outline: none; border-color: #016630; }
+.nv-btn-liberar { font-weight: 900; letter-spacing: 0.03em; }
+.nv-tag-tarjeta { font-size: 0.82rem; font-weight: 800; color: #8a3b00; background: #ffe1c2; border-radius: 0.5rem; padding: 0.25rem 0.5rem; margin-bottom: 0.4rem; }
+@media (prefers-reduced-motion: reduce) { .nv-alerta, .nv-detalle { animation: none; } }

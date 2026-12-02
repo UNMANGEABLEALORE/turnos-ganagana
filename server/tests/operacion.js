@@ -118,16 +118,16 @@ async function main() {
     const getD = async r => (await fetch(`${BASE}${r}`, { headers: { cookie: ckD } })).json();
 
     check('sin sesión no se puede fijar el número ni cambiar cajas (401)',
-      (await fetch(`${BASE}/api/contador`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"turno":"F23"}' })).status === 401 &&
+      (await fetch(`${BASE}/api/contador`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"turno":"C23"}' })).status === 401 &&
       (await fetch(`${BASE}/api/cajas`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"accion":"agregar"}' })).status === 401);
     let malos = 0;
-    for (const m of ['F2', 'FF23', '23F', '', 'Ñ23', 'F23X', "F2'; DROP TABLE contador;--", 5, null, { $ne: 1 }]) if ((await postD('/api/contador', { turno: m })).status !== 400) malos++;
-    check('turnos mal escritos (F2, 23F, SQL, objetos…) → 400 y el número no cambia', malos === 0 && (await estado()).contador === 50);
-    const fj = await postD('/api/contador', { turno: 'f23' });
-    check('fijar "f23" → el próximo turno es F23 (contador 523)', fj.status === 200 && (await estado()).contador === 523);
-    check('se pueden fijar los extremos Z99 y A00', (await postD('/api/contador', { turno: 'Z99' })).status === 200 && (await estado()).contador === 2599 &&
+    for (const m of ['F23', 'Z99', 'C2', 'CC23', '23C', '', 'Ñ23', 'C23X', "C2'; DROP TABLE contador;--", 5, null, { $ne: 1 }]) if ((await postD('/api/contador', { turno: m })).status !== 400) malos++;
+    check('turnos mal escritos o con letras fuera de A–E (F23, Z99, C2, SQL, objetos…) → 400 y el número no cambia', malos === 0 && (await estado()).contador === 50);
+    const fj = await postD('/api/contador', { turno: 'c23' });
+    check('fijar "c23" → el próximo turno es C23 (contador 223)', fj.status === 200 && (await estado()).contador === 223);
+    check('se pueden fijar los extremos E99 y A00', (await postD('/api/contador', { turno: 'E99' })).status === 200 && (await estado()).contador === 499 &&
       (await postD('/api/contador', { turno: 'A00' })).status === 200 && (await estado()).contador === 0);
-    await postD('/api/contador', { turno: 'F23' });
+    await postD('/api/contador', { turno: 'C23' });
 
     check('al inicio hay 4 cajas', (await (await fetch(`${BASE}/api/config`)).json()).numCajas === 4);
     const ag = await postD('/api/cajas', { accion: 'agregar' }); const agj = await ag.json();
@@ -139,14 +139,38 @@ async function main() {
     await new Promise(r => s5.on('connect', r));
     const id5 = await new Promise(r => s5.emit('identificar', { tipo: 'caja', caja: 5, clientId: 'eq-5' }, r));
     const ll5 = await new Promise(r => s5.emit('llamar_turno', { caja: 5 }, r));
-    check('una asesora puede abrir la Caja 5 y llamar turnos desde ella', id5.ok === true && ll5.ok === true && ll5.turno === 523, JSON.stringify([id5, ll5]));
+    check('una asesora puede abrir la Caja 5 y llamar turnos desde ella', id5.ok === true && ll5.ok === true && ll5.turno === 223, JSON.stringify([id5, ll5]));
     const id6 = await new Promise(r => s5.emit('identificar', { tipo: 'caja', caja: 6, clientId: 'eq-6' }, r));
     check('la Caja 6 todavía no existe: se rechaza con un mensaje claro', id6.ok === false && /no existe/.test(id6.error), JSON.stringify(id6));
     await new Promise(r => s5.emit('identificar', { tipo: 'caja', caja: 5, clientId: 'eq-5' }, r));
-    check('no se puede quitar la Caja 5 mientras alguien la usa (409)', (await postD('/api/cajas', { accion: 'quitar' })).status === 409);
-    s5.close(); await dormir(500);
+    // Devolver turno (F8): deshace el último turno de esa caja
+    const eh0 = await estado();
+    await dormir(450);
+    const dv = await new Promise(r => s5.emit('devolver_turno', { caja: 5 }, r));
+    const eh1 = await estado();
+    check('devolver turno: la asesora deshace su último (contador baja 1 y el turno vuelve a quedar libre)', dv.ok === true && dv.turno === 223 && eh1.contador === 223 && eh0.contador === 224, JSON.stringify([dv, eh0.contador, eh1.contador]));
+    check('devolver turno: la caja ya no muestra ese turno y "hoy" baja en 1', eh1.cajas[5] === null && eh1.turnosHoy === eh0.turnosHoy - 1 && !eh1.hoyPorCaja[5], JSON.stringify([eh1.cajas[5], eh0.turnosHoy, eh1.turnosHoy]));
+    await dormir(450);
+    const dv2 = await new Promise(r => s5.emit('devolver_turno', { caja: 5 }, r));
+    check('devolver turno: no se puede devolver un turno ajeno / sin turno propio', dv2.ok === false, JSON.stringify(dv2));
+    const sx = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false });
+    await new Promise(r => sx.on('connect', r));
+    const dvx = await new Promise(r => sx.emit('devolver_turno', { caja: 5 }, r));
+    check('devolver turno: un equipo que no tiene la caja es rechazado', dvx.ok === false && /no tiene asignada/.test(dvx.error), JSON.stringify(dvx));
+    sx.close();
+    await dormir(450);
+    const ll5b = await new Promise(r => s5.emit('llamar_turno', { caja: 5 }, r));
+    check('tras devolver, el siguiente llamado repite el mismo número (C23)', ll5b.ok === true && ll5b.turno === 223, JSON.stringify(ll5b));
+
+    // Quitar una caja en uso: se le cierra a la asesora al instante
+    const despl = new Promise(r => s5.once('caja_desplazada', r));
     const qt = await postD('/api/cajas', { accion: 'quitar' });
-    check('cuando queda libre, se puede quitar (vuelven a ser 4)', qt.status === 200 && (await qt.json()).numCajas === 4);
+    const motivo = await Promise.race([despl, dormir(1500).then(() => null)]);
+    check('quitar la Caja 5 en uso: se elimina y a la asesora le llega el aviso de cierre', qt.status === 200 && (await qt.json()).numCajas === 4 && motivo && /eliminó esta caja/.test(motivo.motivo), JSON.stringify(motivo));
+    await dormir(450);
+    const llx = await new Promise(r => s5.emit('llamar_turno', { caja: 5 }, r));
+    check('la asesora de una caja eliminada ya no puede llamar turnos', llx.ok === false, JSON.stringify(llx));
+    s5.close(); await dormir(300);
     let ultimo = 0;
     for (let i = 0; i < 9; i++) ultimo = (await postD('/api/cajas', { accion: 'agregar' })).status;
     check('el máximo es 12 cajas: la 13 se rechaza (409)', ultimo === 409 && (await (await fetch(`${BASE}/api/config`)).json()).numCajas === 12);
@@ -164,13 +188,24 @@ async function main() {
       ['Inicio de sesión', 'Fijó el número actual', 'Agregó una caja', 'Quitó una caja', 'Reinició el contador', 'Cambió la configuración', 'Creó un administrador'].every(a => acc.includes(a)), acc.join(' | '));
     check('un intento con clave equivocada queda marcado como "Intento de acceso fallido"', acc.includes('Intento de acceso fallido'));
     const fila = act.filas.find(f => f.accion === 'Fijó el número actual');
-    check('cada fila dice quién, cuándo y el detalle ("de … a F23")', fila && fila.usuario === 'Ganaadmin' && /F23/.test(fila.detalle) && !isNaN(Date.parse(fila.cuando)), JSON.stringify(fila));
+    check('cada fila dice quién, cuándo y el detalle ("de … a C23")', fila && fila.usuario === 'Ganaadmin' && /C23/.test(fila.detalle) && !isNaN(Date.parse(fila.cuando)), JSON.stringify(fila));
     check('el resumen por administrador cuenta sus acciones', act.resumen.length >= 1 && act.resumen[0].usuario === 'Ganaadmin' && act.resumen[0].acciones >= 10);
     check('el reporte NO guarda contraseñas', !JSON.stringify(act).includes('ClavePrueba9x') && !JSON.stringify(act).includes('Clave2026') && !JSON.stringify(act).includes('clave-mala'));
     const lgC = await login('camila.t', 'Clave2026');
     const ckC = (lgC.headers.get('set-cookie') || '').split(';')[0];
     const actC = await (await fetch(`${BASE}/api/actividad`, { headers: { cookie: ckC } })).json();
     check('una administradora que NO es principal solo ve sus propias acciones', nuevoD.status === 200 && actC.filas.length >= 1 && actC.filas.every(f => f.usuario === 'camila.t') && actC.soloPropia === true, JSON.stringify(actC.filas.map(f => f.usuario)));
+    // Eliminar a un administrador conectado: su sesión se cierra al instante
+    const idCamila = (await nuevoD.json()).admin.id;
+    const sAd = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false, extraHeaders: { cookie: ckC } });
+    await new Promise(r => sAd.on('connect', r));
+    const idAd = await new Promise(r => sAd.emit('identificar', { tipo: 'admin' }, r));
+    const cierre = new Promise(r => sAd.once('sesion_cerrada', r));
+    const del = await fetch(`${BASE}/api/auth/admins/${idCamila}`, { method: 'DELETE', headers: HD });
+    const msgCierre = await Promise.race([cierre, dormir(1500).then(() => null)]);
+    check('eliminar a un administrador conectado: se le cierra la sesión al instante', idAd.ok === true && del.status === 200 && msgCierre && /eliminado/.test(msgCierre.motivo), JSON.stringify([idAd, del.status, msgCierre]));
+    check('y con su cookie ya no puede entrar a nada (401)', (await fetch(`${BASE}/api/actividad`, { headers: { cookie: ckC } })).status === 401);
+    sAd.close();
     const filtrado = await getD(`/api/actividad?admin=${act.filas.find(f => f.accion === 'Inicio de sesión').adminId}&limite=3`);
     check('el principal puede filtrar por administrador y limitar la cantidad', filtrado.filas.length <= 3 && filtrado.filas.every(f => f.usuario === 'Ganaadmin'));
     check('/api/actividad sin sesión → 401', (await fetch(`${BASE}/api/actividad`)).status === 401);
@@ -194,6 +229,68 @@ async function main() {
     const nuevo = await fetch(`${BASE}/api/auth/admins`, { method: 'POST', headers: { cookie: cookie2, 'Content-Type': 'application/json' },
       body: JSON.stringify({ nombre: 'Andrés Rodríguez', usuario: 'andres.rod', clave: 'Clave2026', rol: 'Supervisor' }) });
     check('se llaman 3 turnos y se crea un administrador (control)', (await estado()).contador === 3 && nuevo.status === 200);
+
+    // ── Novedades: la asesora reporta, el panel recibe la alerta y la caja queda retenida ──
+    const HA = { cookie: cookie2, 'Content-Type': 'application/json' };
+    const sAdm = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false, extraHeaders: { cookie: cookie2 } });
+    const sTv  = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false });
+    const sC1  = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false });
+    const sC2  = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false });
+    await Promise.all([sAdm, sTv, sC1, sC2].map(x => new Promise(r => x.on('connect', r))));
+    await new Promise(r => sAdm.emit('identificar', { tipo: 'admin' }, r));
+    await new Promise(r => sTv.emit('identificar', { tipo: 'pantalla' }, r));
+    await new Promise(r => sC1.emit('identificar', { tipo: 'caja', caja: 1, clientId: 'eq-op' }, r));
+    await new Promise(r => sC2.emit('identificar', { tipo: 'caja', caja: 2, clientId: 'eq-op2' }, r));
+    const repSinTurno = await new Promise(r => sC2.emit('reportar_novedad', { caja: 2, descripcion: 'El usuario no se presentó.' }, r));
+    check('novedad: una caja que no ha llamado turno no puede reportar', repSinTurno.ok === false && /no ha llamado/.test(repSinTurno.error), JSON.stringify(repSinTurno));
+    const repCorto = await new Promise(r => sC1.emit('reportar_novedad', { caja: 1, descripcion: '  ab ' }, r));
+    check('novedad: descripción vacía o muy corta → rechazada', repCorto.ok === false && /mínimo 5/.test(repCorto.error), JSON.stringify(repCorto));
+    const repAjeno = await new Promise(r => sC2.emit('reportar_novedad', { caja: 1, descripcion: 'Intento desde otra caja.' }, r));
+    check('novedad: otra caja NO puede reportar por la Caja 1', repAjeno.ok === false && /no tiene asignada/.test(repAjeno.error), JSON.stringify(repAjeno));
+
+    const antesNov = await estado();
+    const alertaAdm = new Promise(r => sAdm.once('novedad_nueva', r));
+    const alertaTv  = new Promise(r => { sTv.once('novedad_nueva', () => r('LLEGÓ')); setTimeout(() => r('no'), 1500); });
+    await dormir(1600);                                   // anti-rebote del reporte
+    // Doble clic: dos envíos casi a la vez → se guarda UNA sola novedad
+    const [rep1, rep2] = await Promise.all([
+      new Promise(r => sC1.emit('reportar_novedad', { caja: 1, descripcion: 'El usuario tiene un inconveniente con sus documentos <b>x</b>' }, r)),
+      new Promise(r => sC1.emit('reportar_novedad', { caja: 1, descripcion: 'El usuario tiene un inconveniente con sus documentos <b>x</b>' }, r))
+    ]);
+    const okRep = [rep1, rep2].filter(x => x.ok);
+    check('novedad: la asesora recibe confirmación con su turno (A02) y caja', okRep.length === 1 && okRep[0].novedad.turno === 2 && okRep[0].novedad.caja === 1 && okRep[0].novedad.estado === 'pendiente', JSON.stringify([rep1, rep2]));
+    check('novedad: el doble envío no la duplica', [rep1, rep2].filter(x => !x.ok).length === 1);
+    const alerta = await Promise.race([alertaAdm, dormir(2000).then(() => null)]);
+    check('novedad: el panel admin recibe la alerta AL INSTANTE (sin recargar), sin la descripción', alerta && alerta.caja === 1 && alerta.turno === 2 && alerta.pendientes === 1 && !('descripcion' in alerta), JSON.stringify(alerta));
+    check('novedad: la pantalla pública NO recibe los avisos de administración', (await alertaTv) === 'no');
+    const eNov = await estado();
+    check('novedad: el estado público marca la Caja 1 (turno A02) sin revelar la descripción', eNov.novedades?.[1]?.turno === 2 && eNov.novedades[1].estado === 'pendiente' && !JSON.stringify(eNov).includes('documentos'), JSON.stringify(eNov.novedades));
+    check('novedad: el reporte NO cambia el contador ni el historial (no desaparece ni se duplica el turno)', eNov.contador === antesNov.contador && JSON.stringify(eNov.ultimos) === JSON.stringify(antesNov.ultimos) && eNov.cajas[1].turno === 2);
+    await dormir(450);
+    const llRet = await new Promise(r => sC1.emit('llamar_turno', { caja: 1 }, r));
+    const dvRet = await new Promise(r => sC1.emit('devolver_turno', { caja: 1 }, r));
+    check('novedad: con la novedad pendiente la asesora NO puede llamar otro turno (F9) ni devolverlo (F8)', llRet.ok === false && llRet.novedad === true && dvRet.ok === false && dvRet.novedad === true && (await estado()).contador === 3, JSON.stringify([llRet, dvRet]));
+    check('novedad: las demás cajas siguen atendiendo normalmente', (await new Promise(r => sC2.emit('llamar_turno', { caja: 2 }, r))).ok === true && (await estado()).contador === 4);
+    await dormir(450);
+    await new Promise(r => sC2.emit('devolver_turno', { caja: 2 }, r));   // deja el contador como estaba (A03) para las pruebas siguientes
+    const rep3 = await new Promise(r => setTimeout(() => sC1.emit('reportar_novedad', { caja: 1, descripcion: 'Otra novedad del mismo turno.' }, r), 1600));
+    check('novedad: mientras esté abierta no se puede registrar otra de la misma caja', rep3.ok === false && /Ya hay una novedad abierta/.test(rep3.error), JSON.stringify(rep3));
+
+    check('novedad: GET /api/novedades sin sesión → 401', (await fetch(`${BASE}/api/novedades`)).status === 401);
+    check('novedad: cambiar estado o liberar sin sesión → 401', (await fetch(`${BASE}/api/novedades/1`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"estado":"en_revision"}' })).status === 401 &&
+      (await fetch(`${BASE}/api/novedades/1/liberar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"solucion":"x"}' })).status === 401);
+    const lsNov = await (await fetch(`${BASE}/api/novedades?estado=abiertas`, { headers: { cookie: cookie2 } })).json();
+    const nov = lsNov.novedades?.[0];
+    check('novedad: el admin consulta turno, caja, fecha, descripción y estado', lsNov.novedades.length === 1 && nov.turno === 2 && nov.caja === 1 && nov.estado === 'pendiente' &&
+      nov.descripcion === 'El usuario tiene un inconveniente con sus documentos <b>x</b>' && !isNaN(Date.parse(nov.creadoEn)), JSON.stringify(nov));
+    const enRev = await fetch(`${BASE}/api/novedades/${nov.id}`, { method: 'POST', headers: HA, body: JSON.stringify({ estado: 'en_revision', solucion: 'Revisando con la asesora.' }) });
+    check('novedad: el admin la pasa a "En revisión" con un comentario (la caja sigue retenida)', enRev.status === 200 && (await enRev.json()).novedad.estado === 'en_revision' && (await estado()).novedades[1].estado === 'en_revision');
+    check('novedad: estado inválido o "liberado" por la vía normal → 400', (await fetch(`${BASE}/api/novedades/${nov.id}`, { method: 'POST', headers: HA, body: '{"estado":"liberado"}' })).status === 400 &&
+      (await fetch(`${BASE}/api/novedades/${nov.id}`, { method: 'POST', headers: HA, body: '{"estado":"borrar"}' })).status === 400);
+    check('novedad: id raro o inexistente → 400 / 404', (await fetch(`${BASE}/api/novedades/abc`, { method: 'POST', headers: HA, body: '{"estado":"en_revision"}' })).status === 400 &&
+      (await fetch(`${BASE}/api/novedades/99999/liberar`, { method: 'POST', headers: HA, body: '{"solucion":"ok ok"}' })).status === 404);
+    check('novedad: no se puede liberar sin escribir la solución', (await fetch(`${BASE}/api/novedades/${nov.id}/liberar`, { method: 'POST', headers: HA, body: '{"solucion":" "}' })).status === 400);
+    [sAdm, sTv, sC1, sC2].forEach(x => x.close());
     await dormir(800);   // deja terminar la escritura en la base de datos
 
     // Render reinicia: proceso muerto de golpe + disco nuevo (sin store.json ni copias)
@@ -208,14 +305,58 @@ async function main() {
     check('el administrador creado desde el panel sigue existiendo y entra', (await login('andres.rod', 'Clave2026')).status === 200);
     const sigue = await fetch(`${BASE}/api/historial`, { headers: { cookie: cookie2 } });
     check('la sesión abierta antes del reinicio sigue válida (no hay que volver a entrar)', sigue.status === 200, `HTTP ${sigue.status}`);
+
+    // ── Novedades tras el reinicio: siguen guardadas en la base de datos y la caja sigue retenida ──
+    const eR = await estado();
+    check('novedad: tras el reinicio la novedad sigue abierta y la Caja 1 sigue retenida', eR.novedades?.[1]?.estado === 'en_revision' && eR.novedades[1].turno === 2, JSON.stringify(eR.novedades));
+    const c1b = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false });
+    const admB = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false, extraHeaders: { cookie: cookie2 } });
+    await Promise.all([c1b, admB].map(x => new Promise(r => x.on('connect', r))));
+    await new Promise(r => c1b.emit('identificar', { tipo: 'caja', caja: 1, clientId: 'eq-op' }, r));
+    await new Promise(r => admB.emit('identificar', { tipo: 'admin' }, r));
+    check('novedad: tras el reinicio sigue sin poder llamar otro turno', (await new Promise(r => c1b.emit('llamar_turno', { caja: 1 }, r))).ok === false);
+    const listaR = await (await fetch(`${BASE}/api/novedades?estado=abiertas`, { headers: { cookie: cookie2 } })).json();
+    const idNov = listaR.novedades[0].id;
+    const contAntes = eR.contador, histAntes = (await (await fetch(`${BASE}/api/historial?limit=100`, { headers: { cookie: cookie2 } })).json()).length;
+    const avisoCaja = new Promise(r => c1b.once('novedad_resuelta', r));
+    const avisoAdm  = new Promise(r => admB.once('novedades_actualizadas', r));
+    const lib = await fetch(`${BASE}/api/novedades/${idNov}/liberar`, { method: 'POST', headers: { cookie: cookie2, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ solucion: 'Se verificaron los documentos. Continúa la atención.' }) });
+    const libJ = await lib.json();
+    check('novedad: RESOLVER Y LIBERAR → queda "liberado" con la solución, la fecha y quién autorizó', lib.status === 200 && libJ.novedad.estado === 'liberado' &&
+      libJ.novedad.solucion === 'Se verificaron los documentos. Continúa la atención.' && !isNaN(Date.parse(libJ.novedad.resueltoEn)) && libJ.novedad.resueltoPor === 'Ganaadmin', JSON.stringify(libJ));
+    const avC = await Promise.race([avisoCaja, dormir(2000).then(() => null)]);
+    check('novedad: la asesora de la Caja 1 recibe la confirmación visual con la solución', avC && avC.caja === 1 && avC.turno === 2 && /documentos/.test(avC.solucion), JSON.stringify(avC));
+    check('novedad: el panel se actualiza solo (0 pendientes)', (await Promise.race([avisoAdm, dormir(2000).then(() => null)]))?.pendientes === 0);
+    const eL = await estado();
+    check('novedad: liberar conserva el MISMO número (A02 sigue en la Caja 1) y no crea ni llama otro turno',
+      !eL.novedades?.[1] && eL.cajas[1].turno === 2 && eL.contador === contAntes &&
+      (await (await fetch(`${BASE}/api/historial?limit=100`, { headers: { cookie: cookie2 } })).json()).length === histAntes, JSON.stringify([eL.cajas[1], eL.contador, contAntes]));
+    await dormir(450);
+    const llLib = await new Promise(r => c1b.emit('llamar_turno', { caja: 1 }, r));
+    check('novedad: después de liberar, la caja continúa el flujo normal (llama el siguiente número sin saltos)', llLib.ok === true && llLib.turno === contAntes, JSON.stringify(llLib));
+    await dormir(450);
+    const dvLib = await new Promise(r => c1b.emit('devolver_turno', { caja: 1 }, r));
+    check('novedad: después de liberar, F8 (devolver) también vuelve a funcionar', dvLib.ok === true && (await estado()).contador === contAntes, JSON.stringify(dvLib));
+    await dormir(800);   // deja terminar la escritura en la base de datos
+    check('novedad: no se puede liberar dos veces (409)', (await fetch(`${BASE}/api/novedades/${idNov}/liberar`, { method: 'POST', headers: { cookie: cookie2, 'Content-Type': 'application/json' }, body: '{"solucion":"otra vez"}' })).status === 409);
+    const hist = await (await fetch(`${BASE}/api/novedades`, { headers: { cookie: cookie2 } })).json();
+    check('novedad: el historial conserva la novedad resuelta (no se borra)', hist.novedades.some(n => n.id === idNov && n.estado === 'liberado' && n.descripcion.includes('documentos')));
+    const actN = (await (await fetch(`${BASE}/api/actividad?limite=50`, { headers: { cookie: cookie2 } })).json()).filas.map(f => f.accion);
+    check('novedad: el reporte de actividad anota la gestión y la liberación', actN.includes('Gestionó una novedad') && actN.includes('Resolvió y liberó un turno'), actN.join(' | '));
+    c1b.close(); admB.close();
     await parar(srv);
 
     // ───────────────────────────────────────────────────────────────────────
     seccion('C) Número que continúa al otro día y depuración de 7 días');
     const pg = new PGlite(DB_DIR); await pg.waitReady;
     const tablas = (await pg.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")).rows.map(r => r.tablename);
-    check('existen las tablas administradores, contador, turnos, configuracion y actividad',
-      ['administradores', 'contador', 'turnos', 'configuracion', 'actividad'].every(x => tablas.includes(x)), tablas.join(','));
+    check('existen las tablas administradores, contador, turnos, configuracion, actividad y novedades',
+      ['administradores', 'contador', 'turnos', 'configuracion', 'actividad', 'novedades'].every(x => tablas.includes(x)), tablas.join(','));
+    const filaNov = (await pg.query('SELECT turno, caja, estado, solucion, resuelto_por FROM novedades')).rows;
+    check('la novedad quedó guardada en la tabla "novedades" con su solución', filaNov.length === 1 && filaNov[0].estado === 'liberado' && filaNov[0].resuelto_por === 'Ganaadmin' && /documentos/.test(filaNov[0].solucion), JSON.stringify(filaNov));
+    const rlsNov = (await pg.query("SELECT relrowsecurity FROM pg_class WHERE relname = 'novedades'")).rows[0];
+    check('la tabla "novedades" tiene seguridad por filas (RLS) como las demás', rlsNov?.relrowsecurity === true);
     const rls = (await pg.query("SELECT bool_and(relrowsecurity) AS ok FROM pg_class WHERE relname IN ('administradores','contador','turnos','configuracion','actividad')")).rows[0].ok;
     check('todas tienen seguridad por filas (RLS): la API pública de Supabase no puede leerlas', rls === true);
     check('la clave del administrador está cifrada en la tabla (nunca en texto plano)',

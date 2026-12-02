@@ -24,13 +24,13 @@ async function reiniciar(req, res) {
 }
 
 /**
- * POST /api/contador (admin) — { turno: "F23" }
+ * POST /api/contador (admin) — { turno: "C23" }  (letras A–E)
  * Fija el PRÓXIMO turno que se llamará. Sirve para que el sistema coincida con el rollo de papel.
  */
 async function fijar(req, res) {
   const n = parseTurno(req.body?.turno);
   if (n === null) {
-    return res.status(400).json({ ok: false, error: 'Escribe el turno con una letra y dos números, por ejemplo F23.' });
+    return res.status(400).json({ ok: false, error: 'Escribe el turno con una letra de la A a la E y dos números, por ejemplo C23.' });
   }
   const antes = configModel.getConfig('contador');
   turnoModel.fijarContador(n);

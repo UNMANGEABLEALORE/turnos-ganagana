@@ -17,11 +17,11 @@ import {
 // ── Tarjeta de estado ─────────────────────────────────────────────────────────
 interface TarjetaProps {
   titulo: string; icono: string; color: string; conectada: boolean; falla: boolean; detalle: string;
-  estadoAdmin: EstadoCaja; turno: number | null; onToggle?: () => void; onLiberar?: () => void; esPanel?: boolean;
+  estadoAdmin: EstadoCaja; turno: number | null; hoy?: number; novedad?: string; onToggle?: () => void; onLiberar?: () => void; esPanel?: boolean;
 }
 
 export default function TarjetaEstado({ titulo, icono, color, conectada, falla, detalle,
-                          estadoAdmin, turno, onToggle, onLiberar, esPanel = false }: TarjetaProps) {
+                          estadoAdmin, turno, hoy, novedad, onToggle, onLiberar, esPanel = false }: TarjetaProps) {
   let label: string, cls: string;
   if (estadoAdmin === 'inactiva') { label = 'DESACTIVADA'; cls = 'ts-inactiva'; }
   else if (falla)                  { label = 'FALLA';        cls = 'ts-falla';    }
@@ -56,6 +56,10 @@ export default function TarjetaEstado({ titulo, icono, color, conectada, falla, 
             <span className="ts-turno-label">Último turno</span>
             <span className="ts-turno-num">{formatTurno(turno)}</span>
           </div>
+        )}
+        {novedad && <div className="nv-tag-tarjeta">⚠️ {novedad}</div>}
+        {hoy != null && (
+          <div className="ts-hoy">Hoy: <strong>{hoy}</strong> {hoy === 1 ? 'turno' : 'turnos'}</div>
         )}
         <div className="ts-conn-dot-wrap">
           <span className={`ts-conn-dot ${conectada ? 'ts-conn-dot--on' : 'ts-conn-dot--off'}`} />

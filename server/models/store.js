@@ -134,7 +134,15 @@ async function subir() {
        ON CONFLICT (id) DO NOTHING`, [r.id, r.turno, r.caja, r.ts, r.llamado_en]);
     subidoHasta = Math.max(subidoHasta, r.id);
   }
+  for (const id of [...porBorrar]) {                  // turnos devueltos por la asesora
+    await db.consulta('DELETE FROM turnos WHERE id = $1', [id]);
+    porBorrar.delete(id);
+  }
 }
+
+/** Marca un turno para borrarlo también de Postgres (devolver turno). */
+const porBorrar = new Set();
+function quitarTurno(id) { porBorrar.add(id); }
 
 /** Sube el estado a Postgres. Las escrituras seguidas se agrupan; si falla, reintenta cada 3 s (sin acumular). */
 function subirADb() {
@@ -227,4 +235,4 @@ async function vaciar(maxMs = 5000) {
 
 const dondeGuarda = () => (enDb ? 'postgres' : 'archivo');
 
-module.exports = { datos, guardar, iniciar, vaciar, depurar, dondeGuarda, STORE_PATH, RETENER_DIAS };
+module.exports = { datos, guardar, quitarTurno, iniciar, vaciar, depurar, dondeGuarda, STORE_PATH, RETENER_DIAS };

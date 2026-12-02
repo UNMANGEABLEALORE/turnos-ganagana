@@ -68,6 +68,27 @@ ALTER TABLE configuracion   ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE actividad       ENABLE ROW LEVEL SECURITY;
 
+-- Novedades que reportan las asesoras sobre un turno (el servidor la crea sola al arrancar)
+CREATE TABLE IF NOT EXISTS novedades (
+id              BIGSERIAL PRIMARY KEY,
+turno           INTEGER      NOT NULL,
+turno_id        BIGINT,
+caja            INTEGER      NOT NULL,
+descripcion     TEXT         NOT NULL,
+estado          VARCHAR(20)  NOT NULL DEFAULT 'pendiente',   -- pendiente | en_revision | solucionado | liberado
+creado_en       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+actualizado_en  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+solucion        TEXT         NOT NULL DEFAULT '',
+revisado_por    VARCHAR(24),
+resuelto_en     TIMESTAMPTZ,
+resuelto_por    VARCHAR(24),
+resuelto_nombre VARCHAR(60)
+);
+
+CREATE INDEX IF NOT EXISTS idx_novedades_estado ON novedades (estado, caja);
+
+ALTER TABLE novedades       ENABLE ROW LEVEL SECURITY;
+
 -- Ver lo guardado:
 -- SELECT valor FROM contador;                         -- número actual (nunca se depura)
 -- SELECT count(*) FROM turnos;                        -- historial (se depura a los 7 días)

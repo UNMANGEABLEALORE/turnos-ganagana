@@ -1,16 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSocket } from '../../controllers/useSocket';
-import { formatTurno } from '../../models/formato';
-import { encolarLlamado, alIniciarSerie, infoVoz, listarVoces, elegirVozManual, avisarSiSeBloquea } from '../../controllers/voz';
+import { formatTurno, formatoHora12 } from '../../models/formato';
+import { encolarLlamado, cancelarLlamado, alIniciarSerie, infoVoz, listarVoces, elegirVozManual, avisarSiSeBloquea } from '../../controllers/voz';
 import type { TurnoLlamado } from '../../models/types';
-import { hexCaja } from '../../models/cajas';
+import { hexCajaVivo, textoCajaVivo } from '../../models/cajas';
 import './DisplayPage.css';
+import '../styles/tema-vivo.css';   // tema vivo GanaGana (solo cajas y pantalla pública)
 
 export default function DisplayPage() {
   // Cada turno que llega se pone en la fila de anuncios (aunque lleguen dos seguidos). Lo que ya estaba en pantalla al abrir NO se anuncia.
   const { connected, estado, config } = useSocket({
     tipo: 'pantalla',
-    alNuevoTurno: t => { if (activadoRef.current) anunciar(t); }
+    alNuevoTurno: t => { if (activadoRef.current) anunciar(t); },
+    alTurnoDevuelto: t => cancelarLlamado(t.turno, t.caja)      // la asesora se equivocó: deja de anunciarse
   });
 
   // Audio
@@ -28,19 +30,15 @@ export default function DisplayPage() {
 
   // Estado de pantalla
   const ultimos  = estado?.ultimos || [];
-  const actual   = ultimos[0] || null;
-  const siguiente = ultimos[1] || null;
-  const despues  = ultimos[2] || null;
+  const actual   = ultimos[0] || null;                  // PRESENTE: el turno que se está atendiendo (último llamado)
+  const pasado   = ultimos[1] || null;                  // PASADO: el turno llamado justo antes
+  const futuro   = typeof estado?.contador === 'number' ? estado.contador : null;   // FUTURO: el próximo número que se llamará
 
   // Reloj
   const [hora, setHora] = useState('');
   useEffect(() => {
     const tick = () => {
-      const d = new Date();
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      const ss = String(d.getSeconds()).padStart(2, '0');
-      setHora(`${hh}:${mm}:${ss}`);
+      setHora(formatoHora12(new Date()));      // 5:54:09 PM (no hora militar)
     };
     tick();
     const t = setInterval(tick, 1000);
@@ -152,9 +150,9 @@ export default function DisplayPage() {
 
   if (!activado) {
     return (
-      <div className="dp-overlay">
+      <div className="dp-overlay tema-vivo">
         <div className="dp-activate-box">
-          <div className="dp-activate-icon">🎟️</div>
+          <img className="dp-activate-logo dp-logo-gg" src="/logo-ganagana.png" alt="GanaGana" width="1024" height="410" />
           <h1>Sistema de Turnos</h1>
           <p>{config?.establecimiento || 'GanaGana'}</p>
           <button className="dp-activate-btn" onClick={activar}>
@@ -169,7 +167,7 @@ export default function DisplayPage() {
   }
 
   return (
-    <div className="dp-screen">
+    <div className="dp-screen tema-vivo">
       {sinVoz && (
         <div className="dp-voz-bloqueada dp-sin-voz" role="status">
           🔈 El navegador de este televisor no tiene voz: los turnos se anunciarán solo con la campanilla y en pantalla.
@@ -184,7 +182,7 @@ export default function DisplayPage() {
       {animKey > 0 && <div key={`flash-${animKey}`} className="dp-llamada-flash" aria-hidden="true" />}
       {/* ── Header ─────────────────────────────────────────────────── */}
       <header className="dp-header">
-        <div className="dp-header-logo">🎟️</div>
+        <img className="dp-header-logo dp-logo-gg" src="/logo-ganagana.png" alt="GanaGana" width="1024" height="410" />
         <div className="dp-header-name">{config?.establecimiento || 'GanaGana'}</div>
         <div className="dp-header-right">
           <span className="dp-clock">{hora}</span>
@@ -200,8 +198,6 @@ export default function DisplayPage() {
               {voces.map(n => <option key={n} value={n}>{n}</option>)}
             </select>
           )}
-          <button className="dp-test-voz" onClick={() => anunciar({ turno: 22, caja: 2 })}
-            title={vozTxt.texto}>🔊 Probar voz</button>
         </div>
       </header>
 
@@ -210,20 +206,20 @@ export default function DisplayPage() {
 
         {/* Turno actual — GRANDE */}
         <div className="dp-current-wrap">
-          <p className="dp-label-top">TURNO EN ATENCIÓN</p>
+          <p className="dp-label-top">PRESENTE</p>
 
           <div
             key={animKey}
-            className="dp-current-num"
-            style={actual ? { color: '#2A2A3A' } : { color: '#ccc' }}
+            className={`dp-current-num ${actual ? '' : 'dp-current-num--vacio'}`}
           >
             {actual ? formatTurno(actual.turno) : '---'}
           </div>
 
           {actual ? (
             <div
+              key={`pill-${animKey}`}
               className="dp-caja-pill"
-              style={{ background: hexCaja(actual.caja) }}
+              style={{ background: hexCajaVivo(actual.caja), color: textoCajaVivo(actual.caja) }}
             >
               DIRÍJASE A LA CAJA {actual.caja}
             </div>
@@ -234,25 +230,24 @@ export default function DisplayPage() {
           )}
         </div>
 
-        {/* Panel lateral: siguiente y después */}
+        {/* Panel lateral: FUTURO (próximo número a llamar) y PASADO (turno anterior) */}
         <div className="dp-side">
-          <div className="dp-next-card dp-next-card--sig">
-            <span className="dp-next-label">Siguiente</span>
+          <div className="dp-next-card dp-next-card--sig dp-card-futuro" key={`futuro-${futuro ?? 'x'}`}>
+            <span className="dp-next-label">Futuro</span>
             <span className="dp-next-num">
-              {siguiente ? formatTurno(siguiente.turno) : '---'}
+              {futuro != null ? formatTurno(futuro) : '---'}
             </span>
-            {siguiente && (
-              <span className="dp-next-caja">Caja {siguiente.caja}</span>
-            )}
+            <span className="dp-next-caja">Próximo en ser llamado</span>
           </div>
 
-          <div className="dp-next-card dp-next-card--des">
-            <span className="dp-next-label">Después</span>
+          <div className="dp-next-card dp-next-card--des dp-card-pasado" key={`pasado-${pasado?.turno}-${pasado?.caja}`}
+            style={pasado ? { borderLeftColor: hexCajaVivo(pasado.caja) } : undefined}>
+            <span className="dp-next-label">Pasado</span>
             <span className="dp-next-num dp-next-num--small">
-              {despues ? formatTurno(despues.turno) : '---'}
+              {pasado ? formatTurno(pasado.turno) : '---'}
             </span>
-            {despues && (
-              <span className="dp-next-caja">Caja {despues.caja}</span>
+            {pasado && (
+              <span className="dp-next-caja">Caja {pasado.caja}</span>
             )}
           </div>
         </div>

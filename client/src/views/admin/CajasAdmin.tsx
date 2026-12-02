@@ -12,7 +12,7 @@ export default function CajasAdmin({ numCajas }: { numCajas: number }) {
   const [ocupado, setOcupado] = useState(false);
 
   async function cambiar(accion: 'agregar' | 'quitar') {
-    if (accion === 'quitar' && !window.confirm(`¿Quitar la Caja ${numCajas}? Su enlace dejará de funcionar.`)) return;
+    if (accion === 'quitar' && !window.confirm(`¿Quitar la Caja ${numCajas}? Su enlace dejará de funcionar y, si alguien la está usando, se le cerrará al instante.`)) return;
     setOcupado(true); setCopiado(false); setEnlace('');
     const r = await api<Respuesta>('/api/cajas', { method: 'POST', body: { accion } });
     setOcupado(false);
@@ -34,7 +34,7 @@ export default function CajasAdmin({ numCajas }: { numCajas: number }) {
       <h2>Cajas <span className="historial-count">({numCajas} de máximo {MAX_CAJAS})</span></h2>
       <p className="admin-warn-txt">
         Agrega una caja y el sistema crea su enlace (Caja 5, 6, 7…). Ábrelo en el computador de esa asesora.
-        Solo se puede quitar la última caja, y únicamente si nadie la está usando.
+        Solo se puede quitar la última caja. Si una asesora la está usando, se le cierra al instante.
       </p>
       <div className="fn-fila">
         <button className="btn-gg-primary" disabled={ocupado || numCajas >= MAX_CAJAS} onClick={() => cambiar('agregar')}>

@@ -17,6 +17,15 @@ function setIo(instancia) { io = instancia; }
 function getIo() { return io; }
 
 function emitir(evento, datos) { if (io) io.emit(evento, datos); }
+
+/** Solo a los paneles de administración conectados (sala "admins"). */
+function emitirAdmins(evento, datos) { if (io) io.to('admins').emit(evento, datos); }
+
+/** Solo al equipo que está usando una caja. */
+function emitirACaja(caja, evento, datos) {
+  const occ = ocupacion[caja];
+  if (occ) io?.sockets.sockets.get(occ.socketId)?.emit(evento, datos);
+}
 function emitirPresencia() { emitir('presencia_actualizada', calcularPresencia(configModel.getNumCajas())); }
 
 const socketVivo = id => !!id && !!io && io.sockets.sockets.has(id);
@@ -56,16 +65,27 @@ function liberarSocket(socketId) {
 }
 
 /** El administrador libera una caja a la fuerza. Devuelve true si estaba ocupada. */
-function liberarCaja(caja) {
+function liberarCaja(caja, motivo = 'El administrador liberó esta caja.') {
   const occ = ocupacion[caja];
   if (!occ) return false;
-  io?.sockets.sockets.get(occ.socketId)?.emit('caja_desplazada', {
-    caja, motivo: 'El administrador liberó esta caja.'
-  });
+  io?.sockets.sockets.get(occ.socketId)?.emit('caja_desplazada', { caja, motivo });
   delete presencia[occ.socketId];
   delete ocupacion[caja];
   emitirPresencia();
   return true;
 }
 
-module.exports = { cajaEnUso, setIo, getIo, emitir, emitirPresencia, intentarOcupar, liberarSocket, liberarCaja };
+/** Cierra al instante las sesiones abiertas de un administrador (cuando lo eliminan). */
+function cerrarSesionesDeAdmin(adminId, motivo = 'Tu usuario fue eliminado por el administrador principal.') {
+  for (const [socketId, p] of Object.entries(presencia)) {
+    if (p.tipo === 'admin' && p.adminId === adminId) {
+      const s = io?.sockets.sockets.get(socketId);
+      s?.leave('admins');                               // deja de recibir avisos de administración
+      s?.emit('sesion_cerrada', { motivo });
+      delete presencia[socketId];
+    }
+  }
+  emitirPresencia();
+}
+
+module.exports = { emitirAdmins, emitirACaja, cerrarSesionesDeAdmin, cajaEnUso, setIo, getIo, emitir, emitirPresencia, intentarOcupar, liberarSocket, liberarCaja };

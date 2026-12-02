@@ -62,6 +62,117 @@ async function main() {
     const btn2 = (await cdp('Runtime.evaluate', { expression: `[...document.querySelectorAll('button')].find(b=>/Llamar siguiente/.test(b.innerText))?.disabled`, returnByValue: true })).result.result.value;
     chk('el botón vuelve a estar activo', btn2 === false);
 
+    console.log('\n▶ Devolver turno con F8 (con confirmación)');
+    const tecla = async (key, code, vk) => { for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk }); };
+    await tecla('F9', 'F9', 120);
+    t = await esperarTexto(/Turno en atención\s*\n?\s*A\d\d/i, 5000);
+    chk('F9 llama un turno y se ve en la caja', /A\d\d/.test(t), t.slice(0, 160));
+    await tecla('F8', 'F8', 119);
+    t = await esperarTexto(/¿Devolver el turno/, 3000);
+    chk('F8 abre la ventana "¿Devolver el turno …?"', /¿Devolver el turno A\d\d\?/.test(t), t.slice(0, 200));
+    await tecla('Escape', 'Escape', 27);
+    await dormir(400);
+    t = await texto();
+    chk('Esc cancela: la ventana se cierra y el turno sigue', !/¿Devolver el turno/.test(t) && /A\d\d/.test(t));
+    await dormir(900);
+    await tecla('F8', 'F8', 119);
+    await esperarTexto(/¿Devolver el turno/, 3000);
+    await tecla('Enter', 'Enter', 13);
+    t = await esperarTexto(/devuelto/i, 4000);
+    chk('Enter confirma: el turno se devuelve y sale el mensaje de éxito', /Turno A\d\d devuelto/.test(t), t.slice(0, 200));
+    chk('la caja vuelve a mostrar "---" y el contador de hoy queda en 0', /Hoy has atendido\s*0/.test(t) && /---/.test(t), t.slice(0, 300));
+
+    console.log('\n▶ Pantalla de la TV: hora en formato AM/PM');
+    await cdp('Page.navigate', { url: `${BASE}/pantalla?auto=1` });
+    t = await esperarTexto(/\d{1,2}:\d{2}:\d{2}\s?(AM|PM)/, 6000);
+    chk('el reloj de la pantalla usa AM/PM (no hora militar)', /\d{1,2}:\d{2}:\d{2}\s?(AM|PM)/.test(t), t.slice(0, 200));
+
+    // Errores de JavaScript en la página desde aquí en adelante
+    const erroresJs = [];
+    ws.on('message', m => { const d = JSON.parse(m); if (d.method === 'Runtime.exceptionThrown') erroresJs.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); });
+    const ev = async expr => (await cdp('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result.result.value;
+    const clic = txt => ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => b.innerText.includes(${JSON.stringify(txt)})); if (!b || b.disabled) return false; b.click(); return true; })()`);
+    const escribir = (sel, val) => ev(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false;
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, ${JSON.stringify(val)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+
+    console.log('\n▶ Pantalla principal: PASADO / PRESENTE / FUTURO, logo oficial y sin "Probar voz"');
+    await cdp('Page.navigate', { url: `${BASE}/caja/1` });
+    await esperarTexto(/Conectada/);
+    for (let i = 0; i < 2; i++) { await tecla('F9', 'F9', 120); await dormir(1000); }     // llama A00 y A01
+    await cdp('Page.navigate', { url: `${BASE}/pantalla?auto=1` });
+    await esperarTexto(/PRESENTE/, 6000);
+    await dormir(900);
+    const tv = await ev(`(() => {
+      const cards = [...document.querySelectorAll('.dp-side .dp-next-card')];
+      const logo = document.querySelector('.dp-header img.dp-logo-gg');
+      return { probar: [...document.querySelectorAll('button')].some(b => /probar voz/i.test(b.innerText)),
+        ticket: document.body.innerText.includes('🎟'),
+        logo: logo ? { src: logo.getAttribute('src'), ok: logo.complete && logo.naturalWidth === 1024 && logo.naturalHeight === 410, prop: +(logo.clientWidth / logo.clientHeight).toFixed(2) } : null,
+        presente: document.querySelector('.dp-label-top')?.innerText + ' ' + document.querySelector('.dp-current-num')?.innerText,
+        derecha: cards.map(c => c.querySelector('.dp-next-label').innerText + ' ' + c.querySelector('.dp-next-num').innerText) }; })()`);
+    chk('el botón "Probar voz" ya no aparece en la pantalla pública', tv.probar === false);
+    chk('el ícono de ticket se reemplazó por el logo oficial de GanaGana (nítido, 1024×410, proporción original)', !tv.ticket && tv.logo?.ok && tv.logo.src === '/logo-ganagana.png' && Math.abs(tv.logo.prop - 2.5) < 0.05, JSON.stringify(tv.logo));
+    chk('PRESENTE muestra el turno en atención (A01)', /PRESENTE A01/i.test(tv.presente), tv.presente);
+    chk('primera tarjeta de la derecha: FUTURO = el próximo número (A02)', /^FUTURO A02$/i.test(tv.derecha[0] || ''), JSON.stringify(tv.derecha));
+    chk('SEGUNDA tarjeta de la derecha: PASADO = el turno anterior (A00)', /^PASADO A00$/i.test(tv.derecha[1] || ''), JSON.stringify(tv.derecha));
+
+    console.log('\n▶ Reportar novedad desde la caja');
+    for (const c of [2, 3, 4]) {
+      await cdp('Page.navigate', { url: `${BASE}/caja/${c}` });
+      await esperarTexto(/Conectada/);
+      chk(`la Caja ${c} tiene el botón "Reportar novedad"`, await ev(`[...document.querySelectorAll('button')].some(b => b.innerText.includes('Reportar novedad'))`));
+    }
+    await cdp('Page.navigate', { url: `${BASE}/caja/1` });
+    await esperarTexto(/Conectada/);
+    await dormir(800);
+    chk('la Caja 1 tiene el botón "Reportar novedad" (activo porque ya atiende un turno)', await clic('Reportar novedad'));
+    t = await esperarTexto(/¿Qué sucedió\?/, 3000);
+    chk('la ventana muestra el turno (A01) y la caja (1) tomados de la sesión', /Turno\s*A01/i.test(t) && /Caja\s*1\b/i.test(t), t.slice(0, 300));
+    await clic('Enviar reporte');
+    chk('sin descripción no se envía (pide describir lo sucedido)', /mínimo 5/.test(await esperarTexto(/mínimo 5/, 2000)));
+    await escribir('#nov-texto', 'El usuario tiene un inconveniente con sus documentos.');
+    await clic('Enviar reporte');
+    t = await esperarTexto(/enviada al administrador/, 5000);
+    chk('la asesora recibe la confirmación "enviada al administrador"', /Novedad del turno A01 enviada al administrador/.test(t), t.slice(0, 300));
+    t = await esperarTexto(/con novedad/, 3000);
+    chk('el turno queda marcado "con novedad" y la caja no puede llamar otro', /Turno A01 con novedad pendiente de revisión/.test(t) &&
+      await ev(`[...document.querySelectorAll('button')].find(b => b.innerText.includes('Llamar siguiente')).disabled === true`), t.slice(0, 300));
+    await tecla('F9', 'F9', 120); await dormir(800);
+    chk('F9 tampoco llama otro turno (el número se conserva)', /Turno en atención\s*\n?\s*A01/i.test(await texto()));
+
+    console.log('\n▶ Panel administrativo: alerta, gestión y "Resolver y liberar turno"');
+    const lgAdm = await ev(`fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:'Ganaadmin',clave:'ClavePrueba9x',captcha:'10000000-aaaa-bbbb-cccc-000000000001',consentimiento:true})}).then(r=>r.status)`);
+    await cdp('Page.navigate', { url: `${BASE}/admin` });
+    t = await esperarTexto(/novedad sin liberar/i, 8000);
+    chk('el panel admin queda "En línea" (tiempo real conectado, sin aviso de "Sin conexión")',
+      /En línea/.test(await ev(`document.querySelector('.admin-header .badge-conn')?.innerText || ''`)) && !(await ev(`!!document.querySelector('.admin-offline-badge')`)));
+    chk('al entrar, el panel muestra la alerta de novedad sin liberar', lgAdm === 200 && /Hay 1 novedad sin liberar/.test(t) && /Caja 1: A01/.test(t), t.slice(0, 400));
+    t = await esperarTexto(/inconveniente con sus documentos/, 5000);
+    chk('la sección "Gestión de novedades" lista turno, caja, descripción y estado', /A01/.test(t) && /inconveniente con sus documentos/.test(t) && /Pendiente de revisión/.test(t));
+    await clic('Gestionar');
+    await dormir(400);
+    await escribir('#nv-solucion', 'Se revisaron los documentos con el usuario.');
+    await ev('window.confirm = () => true');
+    await clic('RESOLVER Y LIBERAR TURNO');
+    t = await esperarTexto(/liberado\. La asesora/, 5000);
+    chk('"RESOLVER Y LIBERAR TURNO" confirma la liberación', /Turno A01 liberado/.test(t), t.slice(-400));
+    t = await esperarTexto(/No hay novedades abiertas/, 5000);
+    chk('la alerta desaparece sola y la lista de abiertas queda vacía', /No hay novedades abiertas/.test(t) && !/novedad sin liberar/.test(t));
+    await ev(`(() => { const s = document.querySelector('#gestion-novedades select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ''); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    t = await esperarTexto(/Liberado/, 4000);
+    chk('el historial completo conserva la novedad como "Liberado"', /Liberado/.test(t) && /inconveniente con sus documentos/.test(t));
+
+    console.log('\n▶ La caja vuelve a atender con el mismo número');
+    await cdp('Page.navigate', { url: `${BASE}/caja/1` });
+    t = await esperarTexto(/Conectada/);
+    await dormir(800); t = await texto();
+    chk('la Caja 1 sigue con A01 (no se creó otro número) y ya puede llamar', /Turno en atención\s*\n?\s*A01/i.test(t) && !/con novedad/.test(t) &&
+      await ev(`[...document.querySelectorAll('button')].find(b => b.innerText.includes('Llamar siguiente')).disabled === false`), t.slice(0, 300));
+    await tecla('F9', 'F9', 120);
+    t = await esperarTexto(/Turno en atención\s*\n?\s*A02/i, 6000);   // ojo: "Próximo disponible: A02" ya aparece antes de llamar
+    chk('F9 llama el siguiente número sin saltos (A02)', /Turno en atención\s*\n?\s*A02/i.test(t), t.slice(0, 500));
+    chk('sin errores de JavaScript en pantalla, cajas y panel', erroresJs.length === 0, erroresJs.join(' | '));
+
     console.log('\n▶ Rutas inexistentes en el navegador');
     await cdp('Page.navigate', { url: `${BASE}/esta-pagina-no-existe` });
     await dormir(1500);

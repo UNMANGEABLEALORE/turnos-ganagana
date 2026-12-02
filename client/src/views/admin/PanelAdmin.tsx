@@ -20,13 +20,26 @@ import EstadoSistema from './EstadoSistema';
 import FijarNumero from './FijarNumero';
 import CajasAdmin from './CajasAdmin';
 import Actividad from './Actividad';
+import Novedades from './Novedades';
 import { listaCajas, colorGG } from '../../models/cajas';
 
 // ── PANEL PRINCIPAL ────────────────────────────────────────────────────────────
 export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngresado }: {
-  admin: Administrador; onLogout: () => void; onActualizar: (a: Administrador) => void; recienIngresado: boolean;
+  admin: Administrador; onLogout: (aviso?: string) => void; onActualizar: (a: Administrador) => void; recienIngresado: boolean;
 }) {
-  const { connected, estado, config, presencia, cajasEstado } = useSocket({ tipo: 'admin' });
+  const [recargaNov, setRecargaNov] = useState(0);              // sube con cada aviso de novedades
+  const [alertaNov,  setAlertaNov]  = useState('');             // aviso de la novedad recién llegada
+  const { connected, estado, config, presencia, cajasEstado } = useSocket({
+    tipo: 'admin',
+    alSesionCerrada: motivo => onLogout(motivo),      // el administrador principal eliminó este usuario
+    alNovedades: d => {
+      setRecargaNov(k => k + 1);
+      if (d.nueva) setAlertaNov(`La Caja ${d.nueva.caja} reportó una novedad con el turno ${formatTurno(d.nueva.turno)}.`);
+    }
+  });
+  // Novedades sin liberar (llega en vivo con el estado general)
+  const novAbiertas = Object.entries(estado?.novedades || {});
+  const verNovedades = () => document.getElementById('gestion-novedades')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const [historial,    setHistorial]    = useState<RegistroHistorial[]>([]);
   const [nombre,       setNombre]       = useState('');
   const [volumen,      setVolumen]      = useState(1);
@@ -149,7 +162,7 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
             {connected ? 'En línea' : 'Desconectado'}
           </div>
           <button className="admin-logout-btn"
-            onClick={onLogout}>
+            onClick={() => onLogout()}>
             🚪 Salir
           </button>
         </div>
@@ -166,6 +179,22 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
                 <strong>{e.tipo}</strong>: {e.detalle}
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Alerta de novedades: aparece sola, sin recargar */}
+        {(novAbiertas.length > 0 || alertaNov) && (
+          <div className="nv-alerta" role="alert">
+            <div className="nv-alerta-txt">
+              <strong>🔔 {novAbiertas.length === 1 ? 'Hay 1 novedad sin liberar' : `Hay ${novAbiertas.length} novedades sin liberar`}</strong>
+              {alertaNov && <span>{alertaNov}</span>}
+              {novAbiertas.length > 0 && (
+                <span className="nv-alerta-lista">
+                  {novAbiertas.map(([caja, n]) => `Caja ${caja}: ${formatTurno(n.turno)}`).join(' · ')}
+                </span>
+              )}
+            </div>
+            <button className="btn-gg-primary" onClick={() => { setAlertaNov(''); verNovedades(); }}>Ver novedades</button>
           </div>
         )}
 
@@ -188,6 +217,8 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
                 detalle={presencia?.cajas?.[num]?.detalle ?? ''}
                 estadoAdmin={cajasEstado[num] || 'activa'}
                 turno={estado?.cajas?.[num]?.turno ?? null}
+                hoy={estado?.hoyPorCaja?.[num] ?? 0}
+                novedad={estado?.novedades?.[num] ? `Novedad: ${formatTurno(estado.novedades[num].turno)}` : ''}
                 onToggle={() => toggleCaja(num)}
                 onLiberar={() => liberarCaja(num)}
               />
@@ -201,6 +232,7 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
               detalle={presencia?.pantalla?.detalle ?? ''}
               estadoAdmin="activa"
               turno={estado?.ultimos?.[0]?.turno ?? null}
+              hoy={estado?.turnosHoy ?? 0}
               esPanel
             />
             <div className="ts-card ts-card--gg-summary">
@@ -212,14 +244,18 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
                 </div>
               </div>
               <div className="ts-turno-actual" style={{ padding: '0 16px 16px' }}>
-                <span className="ts-turno-label">Próximo turno</span>
+                <span className="ts-turno-label">Turnos de hoy</span>
                 <span className="ts-turno-num" style={{ fontSize: '3rem' }}>
-                  {formatTurno(estado?.contador)}
+                  {estado?.turnosHoy ?? 0}
                 </span>
+                <span className="ts-turno-label" style={{ marginTop: 8 }}>Próximo turno: <strong>{formatTurno(estado?.contador)}</strong></span>
               </div>
             </div>
           </div>
         </section>
+
+        {/* GESTIÓN DE NOVEDADES */}
+        <Novedades recargar={recargaNov + novAbiertas.length} onPendientes={() => {}} onSesionVencida={() => onLogout()} />
 
         {/* Botón ROJO reset */}
         <section className="card admin-section admin-reset-section">

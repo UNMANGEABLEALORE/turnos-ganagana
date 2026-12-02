@@ -13,7 +13,15 @@ const { adminDeCookie } = require('../middlewares/autenticacion');
 const { formatTurno } = require('../utils/turno');
 const { esCajaValida } = require('../utils/validaciones');
 
+const novedadModel = require('../models/novedad.model');
+
 const ANTIREBOTE_MS = 400;
+
+/** Mensaje si la caja está retenida por una novedad sin resolver (o null si puede seguir). */
+function bloqueoPorNovedad(caja) {
+  const n = novedadModel.abiertaDeCaja(caja);
+  return n ? `El turno ${formatTurno(n.turno)} tiene una novedad pendiente de revisión. Espera a que el administrador la resuelva y libere el turno.` : null;
+}
 
 function registrar(io) {
   io.on('connection', (socket) => {
@@ -37,7 +45,8 @@ function registrar(io) {
         const clientId = typeof datos?.clientId === 'string' ? datos.clientId.slice(0, 64) : '';
 
         if (!['caja', 'pantalla', 'admin'].includes(tipo)) return responder({ ok: false, error: 'Tipo inválido' });
-        if (tipo === 'admin' && !adminDeCookie(socket.handshake.headers.cookie)) {
+        const admin = tipo === 'admin' ? adminDeCookie(socket.handshake.headers.cookie) : null;
+        if (tipo === 'admin' && !admin) {
           return responder({ ok: false, error: 'Sesión de administrador requerida' });
         }
         tiempoReal.liberarSocket(socket.id);   // si antes tenía otra caja, la suelta
@@ -48,7 +57,8 @@ function registrar(io) {
           const r = tiempoReal.intentarOcupar(socket, caja, clientId);
           if (!r.ok) return responder(r);
         }
-        presencia[socket.id] = { tipo, caja: tipo === 'caja' ? caja : null, lastHB: Date.now() };
+        presencia[socket.id] = { tipo, caja: tipo === 'caja' ? caja : null, lastHB: Date.now(), adminId: admin ? admin.id : null };
+        if (tipo === 'admin') socket.join('admins'); else socket.leave('admins');   // avisos de novedades: solo administradores
         tiempoReal.emitirPresencia();
         responder({ ok: true });
       } catch (err) {
@@ -76,6 +86,8 @@ function registrar(io) {
         if (!occ || occ.socketId !== socket.id) {
           return responder({ ok: false, error: `Este equipo no tiene asignada la Caja ${caja}.` });
         }
+        const retenida = bloqueoPorNovedad(caja);
+        if (retenida) return responder({ ok: false, error: retenida, novedad: true });
         // Anti-rebote en el servidor (además del cliente)
         const ahora = Date.now();
         if (ahora - ultimoLlamado < ANTIREBOTE_MS) return responder({ ok: false, error: 'Espera un momento antes de llamar otro turno.' });
@@ -88,6 +100,62 @@ function registrar(io) {
       } catch (err) {
         console.error('Error al asignar turno:', err.message);
         responder({ ok: false, error: err.message });
+      }
+    });
+
+    // La asesora deshace su último turno (el cliente ya pidió confirmación)
+    socket.on('devolver_turno', (payload, callback) => {
+      const responder = typeof callback === 'function' ? callback : () => {};
+      try {
+        const caja = parseInt(payload?.caja);
+        if (!esCajaValida(caja, configModel.getNumCajas())) return responder({ ok: false, error: `Esa caja no existe: hay ${configModel.getNumCajas()} cajas.` });
+        const occ = ocupacion[caja];
+        if (!occ || occ.socketId !== socket.id) {
+          return responder({ ok: false, error: `Este equipo no tiene asignada la Caja ${caja}.` });
+        }
+        const retenida = bloqueoPorNovedad(caja);
+        if (retenida) return responder({ ok: false, error: retenida, novedad: true });
+        const ahora = Date.now();
+        if (ahora - ultimoLlamado < ANTIREBOTE_MS) return responder({ ok: false, error: 'Espera un momento.' });
+        ultimoLlamado = ahora;
+
+        const { turno } = turnoModel.devolverTurno(caja);
+        const estado = turnoModel.getEstado();
+        io.emit('turno_devuelto', { turno, caja, estado });
+        io.emit('estado_actualizado', estado);
+        responder({ ok: true, turno, caja });
+        console.log(`Turno ${formatTurno(turno)} devuelto por Caja ${caja}`);
+      } catch (err) {
+        responder({ ok: false, error: err.message });
+      }
+    });
+
+    // La asesora reporta una novedad del turno que tiene en atención. Caja y turno los decide el SERVIDOR.
+    let ultimoReporte = 0;
+    socket.on('reportar_novedad', async (payload, callback) => {
+      const responder = typeof callback === 'function' ? callback : () => {};
+      try {
+        const caja = parseInt(payload?.caja);
+        if (!esCajaValida(caja, configModel.getNumCajas())) return responder({ ok: false, error: `Esa caja no existe: hay ${configModel.getNumCajas()} cajas.` });
+        const occ = ocupacion[caja];
+        if (!occ || occ.socketId !== socket.id) return responder({ ok: false, error: `Este equipo no tiene asignada la Caja ${caja}.` });
+        if (typeof payload?.descripcion !== 'string') return responder({ ok: false, error: 'Describe qué sucedió.' });
+        const ahora = Date.now();
+        if (ahora - ultimoReporte < 1500) return responder({ ok: false, error: 'El reporte ya se está enviando.' });
+        ultimoReporte = ahora;
+
+        const actual = turnoModel.turnoActualDeCaja(caja);
+        if (!actual) return responder({ ok: false, error: 'Esta caja todavía no ha llamado ningún turno.' });
+
+        const n = await novedadModel.crear({ caja, turno: actual.turno, turnoId: actual.id, descripcion: payload.descripcion });
+        responder({ ok: true, novedad: { id: n.id, turno: n.turno, caja: n.caja, estado: n.estado, creadoEn: n.creadoEn } });
+        // Aviso inmediato al panel (sin la descripción: el panel la pide con su sesión)
+        tiempoReal.emitirAdmins('novedad_nueva', { id: n.id, turno: n.turno, caja: n.caja, pendientes: novedadModel.pendientes() });
+        tiempoReal.emitir('estado_actualizado', turnoModel.getEstado());
+        console.log(`📝 Novedad #${n.id}: turno ${formatTurno(n.turno)} · Caja ${caja}`);
+      } catch (err) {
+        if (!['VALIDACION', 'DUPLICADO', 'BD'].includes(err.code)) console.error('Error al reportar novedad:', err.message);
+        responder({ ok: false, error: err.code ? err.message : 'No se pudo enviar el reporte.' });
       }
     });
 

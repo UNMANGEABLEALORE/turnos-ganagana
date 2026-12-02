@@ -18,7 +18,7 @@ Desde otro equipo de la misma red, cambia `localhost` por la IP del computador q
 2. Abre la direcciÃ³n que necesites. En producciÃ³n (Render) no hay que encender nada.
 
 ## 3. NumeraciÃ³n de turnos
-El turno es **una letra + dos nÃºmeros**: `A00` â€¦ `A99`, luego `B00` â€¦ `B99`, y asÃ­ hasta `Z99`; despuÃ©s vuelve a `A00`.
+El turno es **una letra + dos nÃºmeros**: `A00` â€¦ `A99`, luego `B00` â€¦ `B99`, y asÃ­ hasta `E99` (solo se usan las letras A, B, C, D y E); despuÃ©s vuelve a `A00`.
 Son 2 600 turnos por ciclo. El botÃ³n rojo del admin reinicia a `A00`.
 
 ## 4. Cajeras (cada caja)
@@ -152,8 +152,8 @@ Las tablas se crean solas al arrancar y tienen **RLS activado**: la API pÃºblica
   y en grande. Para tener voz, conecta al TV un dispositivo con Chrome (Chromecast con Google TV, Fire TV, mini-PC o portÃ¡til por HDMI).
 - Desactiva en el televisor el **ahorro de energÃ­a / apagado automÃ¡tico** para que no se apague durante la jornada.
 
-## 13. Panel de administración: número, cajas y actividad
-- **Fijar número actual:** si el rollo de papel y el sistema no coinciden, escribe el próximo turno (por ejemplo F23). La numeración **no se reinicia sola** al otro día; el contador se guarda en Supabase.
-- **Cajas:** *Agregar Caja N* crea la siguiente caja (hasta 12) y muestra su enlace (/caja/5, /caja/6…) con botón *Copiar*. Solo se quita la última, y solo si nadie la usa.
-- **Actividad de los administradores:** tabla con fecha, quién, qué hizo y detalle (ingresos, intentos fallidos, número fijado, cajas, configuración, administradores). El administrador principal ve a todos y puede filtrar; los demás solo ven lo suyo. Se guarda 90 días.
-- **Turnos:** el historial se depura solo a los 7 días; el contador y la actividad (90 días) no se tocan antes.
+## 13. Panel de administraciï¿½n: nï¿½mero, cajas y actividad
+- **Fijar nï¿½mero actual:** si el rollo de papel y el sistema no coinciden, escribe el prï¿½ximo turno (por ejemplo C23; letras A a E). La numeraciï¿½n **no se reinicia sola** al otro dï¿½a; el contador se guarda en Supabase.
+- **Cajas:** *Agregar Caja N* crea la siguiente caja (hasta 12) y muestra su enlace (/caja/5, /caja/6ï¿½) con botï¿½n *Copiar*. Solo se quita la ï¿½ltima, y solo si nadie la usa.
+- **Actividad de los administradores:** tabla con fecha, quiï¿½n, quï¿½ hizo y detalle (ingresos, intentos fallidos, nï¿½mero fijado, cajas, configuraciï¿½n, administradores). El administrador principal ve a todos y puede filtrar; los demï¿½s solo ven lo suyo. Se guarda 90 dï¿½as.
+- **Turnos:** el historial se depura solo a los 7 dï¿½as; el contador y la actividad (90 dï¿½as) no se tocan antes.

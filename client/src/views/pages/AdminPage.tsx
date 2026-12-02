@@ -10,6 +10,7 @@ export default function AdminPage() {
   const [admin, setAdmin]   = useState<Administrador | null>(null);
   const [listo, setListo]   = useState(false);
   const [nuevo, setNuevo]   = useState(false);
+  const [aviso, setAviso]   = useState('');
 
   useEffect(() => {
     api<{ admin: Administrador }>('/api/auth/me').then(r => {
@@ -28,13 +29,14 @@ export default function AdminPage() {
               : 'Acceso Administradores · GanaGana';
   }, [admin, listo]);
 
-  async function salir() {
+  async function salir(motivo?: string) {
     await api('/api/auth/logout', { method: 'POST' });
+    setAviso(typeof motivo === 'string' ? motivo : '');
     setAdmin(null);
   }
 
   if (!listo) return <div className="al-page"><span className="al-spinner al-spinner--big" /></div>;
-  if (!admin) return <LoginAdmin onOk={a => { setNuevo(true); setAdmin(a); }} />;
+  if (!admin) return <LoginAdmin aviso={aviso} onOk={a => { setAviso(''); setNuevo(true); setAdmin(a); }} />;
   return <PanelAdmin admin={admin} onLogout={salir} onActualizar={setAdmin} recienIngresado={nuevo} />;
 }
 

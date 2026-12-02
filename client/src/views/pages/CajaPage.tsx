@@ -5,6 +5,8 @@ import { formatTurno } from '../../models/formato';
 import { validarCaja } from '../../models/validaciones';
 import { colorCaja, listaCajas, MAX_CAJAS } from '../../models/cajas';
 import './CajaPage.css';
+import '../styles/tema-vivo.css';   // tema vivo GanaGana (solo cajas y pantalla pública)
+import ReportarNovedad from '../components/ReportarNovedad';
 
 export default function CajaPage() {
   const { id } = useParams();
@@ -17,29 +19,42 @@ export default function CajaPage() {
     return null;
   }
 
-  const { connected, sinInternet, estado, config, cajasEstado, llamarTurno, bloqueoCaja, reintentarCaja } = useSocket({ tipo: 'caja', caja: cajaNum });
+  const [resuelta, setResuelta] = useState<{ turno: number; solucion: string } | null>(null);   // aviso "el admin liberó el turno"
+  const { connected, sinInternet, estado, config, cajasEstado, llamarTurno, devolverTurno, reportarNovedad, bloqueoCaja: bloqueoServidor, reintentarCaja } = useSocket({
+    tipo: 'caja', caja: cajaNum,
+    alNovedadResuelta: d => setResuelta({ turno: d.turno, solucion: d.solucion })
+  });
+  // Novedad sin liberar en esta caja: el turno queda retenido (no se puede llamar otro ni devolverlo)
+  const novedadAbierta = estado?.novedades?.[cajaNum] ?? null;
+  // Si el administrador quitó esta caja, la pantalla se bloquea aunque el aviso en vivo no haya llegado
+  const cajaEliminada = config?.numCajas != null && cajaNum > config.numCajas;
+  const bloqueoCaja = bloqueoServidor || (cajaEliminada ? 'El administrador eliminó esta caja.' : '');
   const estaActiva = cajasEstado?.[cajaNum] !== 'inactiva';
 
   const [ultimoTurno, setUltimoTurno] = useState<number | null>(null);
   const [flash, setFlash]     = useState(false);
   const [error, setError]     = useState('');
   const [cargando, setCargando] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);   // ventana "¿devolver el turno?"
+  const [aviso, setAviso]     = useState('');
+  const [reportando, setReportando] = useState(false);   // ventana "Reportar novedad"
 
   // Anti-rebote: evitar múltiples pulsaciones de F9
   const bloqueado = useRef(false);
   const timerFlash = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const timerAviso = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Inicializar desde estado del servidor
   useEffect(() => {
-    if (estado?.cajas?.[cajaNum]) {
-      setUltimoTurno(estado.cajas[cajaNum]!.turno);
-    }
+    setUltimoTurno(estado?.cajas?.[cajaNum]?.turno ?? null);   // si se devolvió el turno, vuelve a "---"
   }, [estado, cajaNum]);
 
   const ejecutarLlamado = useCallback(async () => {
-    if (bloqueado.current || cargando || !connected || sinInternet || !estaActiva || bloqueoCaja) return;
+    if (bloqueado.current || cargando || !connected || sinInternet || !estaActiva || bloqueoCaja || reportando) return;
+    if (novedadAbierta) { setError(`El turno ${formatTurno(novedadAbierta.turno)} tiene una novedad pendiente: espera a que el administrador la resuelva.`); return; }
 
     bloqueado.current = true;
+    setResuelta(null);
     setCargando(true);
     setError('');
 
@@ -58,11 +73,61 @@ export default function CajaPage() {
       // Desbloquear después de 800 ms para evitar rebote
       setTimeout(() => { bloqueado.current = false; }, 800);
     }
-  }, [cajaNum, cargando, connected, sinInternet, llamarTurno, bloqueoCaja]);
+  }, [cajaNum, cargando, connected, sinInternet, llamarTurno, bloqueoCaja, novedadAbierta, reportando]);
+
+  // Enviar la novedad (el servidor toma la caja y el turno de esta sesión)
+  async function enviarNovedad(descripcion: string) {
+    const resp = await reportarNovedad(cajaNum, descripcion);   // si falla, la ventana muestra el error
+    setReportando(false);
+    setError(''); setResuelta(null);
+    setAviso(`✅ Novedad del turno ${formatTurno(resp.novedad?.turno ?? ultimoTurno)} enviada al administrador. Queda pendiente de revisión.`);
+    clearTimeout(timerAviso.current);
+    timerAviso.current = setTimeout(() => setAviso(''), 8000);
+  }
+
+  // Devolver el último turno (el cliente ya confirmó en la ventana)
+  const ejecutarDevolver = useCallback(async () => {
+    setConfirmando(false);
+    if (bloqueado.current || !connected || sinInternet || bloqueoCaja || novedadAbierta) return;
+    bloqueado.current = true;
+    setError(''); setAviso('');
+    try {
+      const resp = await devolverTurno(cajaNum);
+      setAviso(`↩️ Turno ${formatTurno(resp.turno)} devuelto. El siguiente llamado será ${formatTurno(resp.turno)}.`);
+      clearTimeout(timerAviso.current);
+      timerAviso.current = setTimeout(() => setAviso(''), 5000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo devolver el turno');
+    } finally {
+      setTimeout(() => { bloqueado.current = false; }, 800);
+    }
+  }, [cajaNum, connected, sinInternet, devolverTurno, bloqueoCaja, novedadAbierta]);
+
+  // F8 abre la confirmación. Con la ventana abierta: Enter = sí, Esc = no.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (reportando) return;                         // la ventana de novedad maneja sus teclas
+      if (confirmando) {
+        if (e.key === 'Enter')  { e.preventDefault(); ejecutarDevolver(); }
+        if (e.key === 'Escape') { e.preventDefault(); setConfirmando(false); }
+        return;
+      }
+      if (e.key === 'F8') {
+        const tag = document.activeElement?.tagName?.toLowerCase() ?? '';
+        if (['input', 'select', 'textarea'].includes(tag)) return;
+        e.preventDefault();
+        if (novedadAbierta) { setError(`El turno ${formatTurno(novedadAbierta.turno)} tiene una novedad pendiente: no se puede devolver.`); return; }
+        if (ultimoTurno != null && !bloqueoCaja) setConfirmando(true);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmando, ejecutarDevolver, ultimoTurno, bloqueoCaja, novedadAbierta, reportando]);
 
   // Tecla F9 — solo cuando el foco NO está en un input/select/textarea
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (confirmando || reportando) return;
       if (e.key === 'F9') {
         const tag = document.activeElement?.tagName?.toLowerCase() ?? '';
         if (['input', 'select', 'textarea'].includes(tag)) return;
@@ -72,7 +137,7 @@ export default function CajaPage() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [ejecutarLlamado]);
+  }, [ejecutarLlamado, confirmando, reportando]);
 
   const color = colorCaja(cajaNum);
 
@@ -81,7 +146,7 @@ export default function CajaPage() {
   const contador = estado?.contador ?? '?';
 
   return (
-    <div className={`caja-page caja-bg-${color}`}>
+    <div className={`caja-page caja-bg-${color} tema-vivo`}>
       {/* Caja en uso por otra persona / equipo: se bloquea todo */}
       {bloqueoCaja && (
         <div className="caja-bloqueo" role="alertdialog" aria-live="assertive">
@@ -98,6 +163,24 @@ export default function CajaPage() {
             </div>
           </div>
         </div>
+      )}
+      {/* Confirmación para devolver el turno */}
+      {confirmando && (
+        <div className="caja-bloqueo" role="alertdialog" aria-live="assertive">
+          <div className="caja-bloqueo-box">
+            <div className="caja-bloqueo-icono">↩️</div>
+            <h2>¿Devolver el turno {ultimoTurno != null ? formatTurno(ultimoTurno) : ''}?</h2>
+            <p>El número se anula y el siguiente llamado volverá a ser el mismo.</p>
+            <div className="caja-bloqueo-btns">
+              <button className="btn btn-sky" autoFocus onClick={ejecutarDevolver}>Sí, devolver (Enter)</button>
+              <button className="btn btn-peach" onClick={() => setConfirmando(false)}>No, cancelar (Esc)</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Ventana "Reportar novedad" */}
+      {reportando && ultimoTurno != null && (
+        <ReportarNovedad caja={cajaNum} turno={ultimoTurno} onEnviar={enviarNovedad} onCerrar={() => setReportando(false)} />
       )}
       {/* Header */}
       <header className="caja-header">
@@ -119,9 +202,12 @@ export default function CajaPage() {
       {/* Área principal */}
       <main className="caja-main">
         {/* Turno actual de esta caja */}
-        <div className={`card turno-card ${flash ? 'flash' : ''}`}>
+        <div className={`card turno-card ${flash ? 'flash' : ''} ${novedadAbierta ? 'turno-card--novedad' : ''}`}>
+          {flash && <span className="turno-ok" aria-hidden="true">✔ Turno llamado</span>}
+          {novedadAbierta && <span className="turno-novedad-tag">⚠️ Con novedad</span>}
           <p className="turno-label">Turno en atención</p>
-          <div className="turno-numero">
+          {/* La key hace que el número se anime cada vez que cambia */}
+          <div className={`turno-numero ${ultimoTurno == null ? 'turno-numero--vacio' : ''}`} key={ultimoTurno ?? 'vacio'}>
             {ultimoTurno != null ? formatTurno(ultimoTurno) : '---'}
           </div>
           {ultimoTurno != null && (
@@ -133,6 +219,27 @@ export default function CajaPage() {
         <div className="caja-accion">
           {error && (
             <div className="caja-error">⚠️ {error}</div>
+          )}
+          {aviso && (
+            <div className="caja-warn caja-warn--ok" role="status">{aviso}</div>
+          )}
+
+          {/* Turno retenido por una novedad sin resolver */}
+          {novedadAbierta && (
+            <div className="caja-novedad" role="status">
+              <strong>⚠️ Turno {formatTurno(novedadAbierta.turno)} con novedad {novedadAbierta.estado === 'en_revision' ? 'en revisión' : novedadAbierta.estado === 'solucionado' ? 'solucionada (falta liberar)' : 'pendiente de revisión'}.</strong>
+              <span>No puedes llamar otro turno ni devolverlo hasta que el administrador lo resuelva y lo libere.</span>
+            </div>
+          )}
+
+          {/* El administrador liberó el turno */}
+          {resuelta && !novedadAbierta && (
+            <div className="caja-resuelta" role="status">
+              <strong>✅ El administrador resolvió la novedad y liberó el turno {formatTurno(resuelta.turno)}.</strong>
+              <span>Solución: {resuelta.solucion}</span>
+              <span>Puedes continuar con la atención.</span>
+              <button className="caja-resuelta-cerrar" onClick={() => setResuelta(null)} aria-label="Cerrar aviso">✕</button>
+            </div>
           )}
 
           {sinInternet && (
@@ -154,16 +261,34 @@ export default function CajaPage() {
           )}
 
           <button
-            className={`btn btn-${color} btn-llamar`}
+            className={`btn btn-${color} btn-llamar ${cargando ? 'btn--cargando' : ''}`}
             onClick={ejecutarLlamado}
-            disabled={!connected || sinInternet || cargando || !estaActiva || !!bloqueoCaja}
+            disabled={!connected || sinInternet || cargando || !estaActiva || !!bloqueoCaja || !!novedadAbierta}
           >
             {cargando ? '⏳ Asignando...' : '📣 Llamar siguiente turno'}
           </button>
 
+          <button
+            className="btn btn-devolver"
+            onClick={() => setConfirmando(true)}
+            disabled={!connected || sinInternet || ultimoTurno == null || !!bloqueoCaja || !!novedadAbierta}
+          >
+            ↩️ Devolver turno
+          </button>
+
+          <button
+            className="btn btn-novedad"
+            onClick={() => { setError(''); setReportando(true); }}
+            disabled={!connected || sinInternet || ultimoTurno == null || !!bloqueoCaja || !!novedadAbierta}
+            title={ultimoTurno == null ? 'Primero llama un turno' : novedadAbierta ? 'Ya hay una novedad abierta para este turno' : 'Informar un inconveniente con el turno en atención'}
+          >
+            📝 Reportar novedad
+          </button>
+
           <div className="tecla-hint">
-            También puedes presionar <kbd>F9</kbd>
+            Llamar: <kbd>F9</kbd> · Devolver el último turno: <kbd>F8</kbd>
           </div>
+          <div className="caja-hoy">Hoy has atendido <strong>{estado?.hoyPorCaja?.[cajaNum] ?? 0}</strong> {(estado?.hoyPorCaja?.[cajaNum] ?? 0) === 1 ? 'turno' : 'turnos'}</div>
         </div>
 
         {/* Estado general */}
@@ -184,7 +309,7 @@ export default function CajaPage() {
             })}
           </div>
           <p className="estado-contador">
-            Próximo disponible: <strong>{formatTurno(contador)}</strong>
+            Turnos de hoy: <strong>{estado?.turnosHoy ?? 0}</strong> · Próximo disponible: <strong>{formatTurno(contador)}</strong>
           </p>
         </div>
       </main>

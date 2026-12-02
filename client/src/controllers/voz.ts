@@ -8,11 +8,9 @@
  *
  * Ejemplo (turno A01, caja 2):  "Turno A cero uno. Diríjase a la caja número dos."
  */
-const NOMBRE_LETRA: Record<string, string> = {
-  A: 'A', B: 'Be', C: 'Ce', D: 'De', E: 'E', F: 'Efe', G: 'Ge', H: 'Hache', I: 'I', J: 'Jota',
-  K: 'Ka', L: 'Ele', M: 'Eme', N: 'Ene', O: 'O', P: 'Pe', Q: 'Cu', R: 'Erre', S: 'Ese', T: 'Te',
-  U: 'U', V: 'Ve', W: 'Doble ve', X: 'Equis', Y: 'Ye', Z: 'Zeta'
-};
+// Solo se usan las letras A–E (misma regla que models/formato.ts; las pruebas verifican que coincidan)
+const NOMBRE_LETRA: Record<string, string> = { A: 'A', B: 'Be', C: 'Ce', D: 'De', E: 'E' };
+const letraTurno = (num: number): string => 'ABCDE'[Math.floor(num / 100) % 5];
 const UNIDADES = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
 const ESPECIALES = ['diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve'];
 const VEINTES = ['veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
@@ -30,7 +28,7 @@ export function numeroEnPalabras(n: number): string {
 /** La frase del llamado (una sola). */
 export function partesVoz(turno: number | string, caja: number | string): string[] {
   const num = parseInt(String(turno), 10);
-  const letra = String.fromCharCode(65 + (Math.floor(num / 100) % 26));
+  const letra = letraTurno(num);                       // A–E, igual que en pantalla
   const numTxt = numeroEnPalabras(num % 100);
   const c = Number(caja);
   const cajaTxt = c >= 10 && c < 100 ? numeroEnPalabras(c) : (UNIDADES[c] ?? String(caja));
@@ -96,6 +94,9 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
 // Las frases en curso se guardan aquí: Chrome/Edge a veces "olvidan" una frase si nadie la referencia.
 const enCurso: SpeechSynthesisUtterance[] = [];
 
+/** Corta la frase que se está diciendo ahora (si la hay). */
+let abortarActual: (() => void) | null = null;
+
 /** Se llama cuando el navegador bloquea la voz (falta un toque del usuario en la página). */
 let alBloqueo: (() => void) | null = null;
 export function avisarSiSeBloquea(fn: (() => void) | null): void { alBloqueo = fn; }
@@ -134,7 +135,8 @@ function decirTurno(turno: number | string, caja: number | string, fin: () => vo
   let voz = vozElegida;
   let terminado = false;
   const tope = setTimeout(() => { window.speechSynthesis.cancel(); cerrar(); }, 20000);
-  const cerrar = () => { if (terminado) return; terminado = true; clearTimeout(tope); fin(); };
+  const cerrar = () => { if (terminado) return; terminado = true; clearTimeout(tope); abortarActual = null; fin(); };
+  abortarActual = () => { window.speechSynthesis.cancel(); cerrar(); };   // lo usa cancelarLlamado
 
   const intentar = () => {
     if (voz) probadas.add(voz.name);
@@ -180,10 +182,14 @@ export function alIniciarSerie(fn: (() => void | Promise<void>) | null): void { 
 /** true si hay un anuncio en curso o esperando. */
 export const hayAnunciosPendientes = (): boolean => hablando || cola.length > 0;
 
+let enHabla: Anuncio | null = null;
+
 function siguienteDeLaFila(): void {
   const a = cola.shift();
+  enHabla = a ?? null;
   if (!a) { hablando = false; return; }
   decirTurno(a.turno, a.caja, () => {
+    enHabla = null;
     a.veces -= 1;
     if (a.veces > 0) cola.push(a);                       // su repetición va al final de la fila
     setTimeout(siguienteDeLaFila, PAUSA_ENTRE_MS);
@@ -209,6 +215,13 @@ export function encolarLlamado(turno: number | string, caja: number | string, ve
     Promise.resolve(antesDeSerie ? antesDeSerie() : undefined).catch(() => {}).then(siguienteDeLaFila);
   }
   return true;
+}
+
+/** La asesora devolvió el turno: se quita de la fila y, si se estaba diciendo, se corta. */
+export function cancelarLlamado(turno: number | string, caja: number | string): void {
+  const mismo = (x: Anuncio) => String(x.turno) === String(turno) && String(x.caja) === String(caja);
+  for (let i = cola.length - 1; i >= 0; i--) if (mismo(cola[i])) cola.splice(i, 1);
+  if (enHabla && mismo(enHabla)) { enHabla.veces = 0; abortarActual?.(); }
 }
 
 /** Anuncio suelto (botón "Probar voz"). Usa la misma fila. */

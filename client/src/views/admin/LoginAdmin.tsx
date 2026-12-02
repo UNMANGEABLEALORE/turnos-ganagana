@@ -15,12 +15,12 @@ import {
 
 
 // ── LOGIN ─────────────────────────────────────────────────────────────────────
-export default function LoginAdmin({ onOk }: { onOk: (a: Administrador) => void }) {
+export default function LoginAdmin({ onOk, aviso = '' }: { onOk: (a: Administrador) => void; aviso?: string }) {
   const [cfg,        setCfg]        = useState<ConfigAuth | null>(null);
   const [usuario,    setUsuario]    = useState('');
   const [pwd,        setPwd]        = useState('');
   const [consent,    setConsent]    = useState(false);
-  const [err,        setErr]        = useState('');
+  const [err,        setErr]        = useState(aviso);
   const [shake,      setShake]      = useState(false);
   const [loading,    setLoading]    = useState(false);
   const [mostrarPwd, setMostrarPwd] = useState(false);
@@ -121,6 +121,9 @@ export default function LoginAdmin({ onOk }: { onOk: (a: Administrador) => void 
             <div className="al-captcha-wrap">
               <div ref={captcha.ref} />
               {cfg?.hcaptchaPrueba && <p className="al-captcha-hint">CAPTCHA en modo de prueba</p>}
+              {cfg?.hcaptchaDisponible === false && (
+                <p className="al-captcha-hint" role="alert">CAPTCHA no configurado en el servidor: el acceso está bloqueado.</p>
+              )}
             </div>
 
             {err && <div className="al-err" role="alert"><span>⚠️</span> {err}</div>}

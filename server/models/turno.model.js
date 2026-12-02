@@ -47,7 +47,46 @@ function getEstado() {
   }
   const ultimos = [...historial].slice(-3).reverse().map(r => ({ turno: r.turno, caja: r.caja }));
 
-  return { contador: config.contador, cajas, cajasEstado: config.cajas_estado, ultimos };
+  // Turnos atendidos HOY (día de Colombia). La numeración A/B/C no se reinicia; esto sí cambia cada día.
+  const hoyBogota = diaBogota(Date.now());
+  const hoyPorCaja = {};
+  let turnosHoy = 0;
+  for (const r of historial) {
+    if (r.ts && diaBogota(r.ts) === hoyBogota) {
+      turnosHoy++;
+      hoyPorCaja[r.caja] = (hoyPorCaja[r.caja] || 0) + 1;
+    }
+  }
+
+  // Cajas con una novedad abierta (solo turno y estado; la descripción la ve únicamente el administrador)
+  const novedades = require('./novedad.model').resumenCajas();
+
+  return { contador: config.contador, cajas, cajasEstado: config.cajas_estado, ultimos, turnosHoy, hoyPorCaja, novedades };
+}
+
+/** Turno que está atendiendo una caja ahora (el último que llamó), con su id del historial; o null. */
+function turnoActualDeCaja(caja) {
+  const h = store.datos.historial;
+  for (let i = h.length - 1; i >= 0; i--) if (h[i].caja === caja) return { turno: h[i].turno, id: h[i].id };
+  return null;
+}
+
+const diaBogota = ts => new Date(ts).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+
+/**
+ * Deshace el último turno de una caja, solo si es el último de todos (si otra caja ya llamó, no se puede).
+ * Devuelve { turno } o lanza Error con el motivo.
+ */
+function devolverTurno(caja) {
+  const { historial, config } = store.datos;
+  const ultimo = historial[historial.length - 1];
+  if (!ultimo || ultimo.caja !== caja) throw new Error('Solo puedes devolver tu último turno si nadie más ha llamado después.');
+  if (ultimo.turno !== config.contador - 1) throw new Error('El número fue cambiado por el administrador; no se puede devolver.');
+  historial.pop();
+  config.contador = ultimo.turno;
+  store.quitarTurno(ultimo.id);
+  store.guardar();
+  return { turno: ultimo.turno };
 }
 
 /** Fija el PRÓXIMO turno que se va a llamar (para coincidir con el rollo de papel). */
@@ -56,4 +95,4 @@ function fijarContador(n) {
   store.guardar();
 }
 
-module.exports = { fijarContador, asignarTurno, getHistorial, resetContador, getEstado };
+module.exports = { turnoActualDeCaja, devolverTurno, fijarContador, asignarTurno, getHistorial, resetContador, getEstado };

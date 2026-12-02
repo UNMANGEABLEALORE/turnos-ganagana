@@ -56,15 +56,18 @@ async function main() {
   // ── 1. Formato de turnos ───────────────────────────────────────────────────
   seccion('Formato de turnos (letra + 2 dígitos)');
   const casos = [[0,'A00'],[5,'A05'],[22,'A22'],[99,'A99'],[100,'B00'],[199,'B99'],[200,'C00'],
-                 [2500,'Z00'],[2599,'Z99'],[2600,'A00'],[2699,'A99'],[2700,'B00']];
+                 [400,'E00'],[499,'E99'],[500,'A00'],[599,'A99'],[600,'B00'],[2599,'A99']];
   casos.forEach(([n, e]) => check(`servidor: ${n} → ${e}`, formatTurno(n) === e, `(dio ${formatTurno(n)})`));
   // Secuencia completa: cada letra tiene exactamente 100 turnos 00..99
   let secOk = true;
-  for (let n = 0; n < 2600; n++) {
-    const esperado = String.fromCharCode(65 + Math.floor(n / 100)) + String(n % 100).padStart(2, '0');
+  for (let n = 0; n < 500; n++) {
+    const esperado = 'ABCDE'[Math.floor(n / 100)] + String(n % 100).padStart(2, '0');
     if (formatTurno(n) !== esperado) { secOk = false; break; }
   }
-  check('secuencia A00…Z99 completa (2600 turnos) sin saltos', secOk);
+  check('secuencia A00…E99 completa (500 turnos) sin saltos', secOk);
+  let soloAE = true;
+  for (let n = 0; n <= 5000; n++) if (!/^[A-E]\d\d$/.test(formatTurno(n))) { soloAE = false; break; }
+  check('solo aparecen las letras A, B, C, D y E (0–5000)', soloAE);
   check('valores inválidos → ---', ['---'].every(x => formatTurno(-1) === x && formatTurno('abc') === x && formatTurno(null) === x));
 
   // El mismo formato en el servidor y en el cliente React (TypeScript)
@@ -75,11 +78,16 @@ async function main() {
     if (a !== b || a !== c) { iguales = false; console.log('   difiere en', n, a, b, c); break; }
   }
   check('servidor y cliente React (TypeScript) dan el MISMO resultado (0–2700)', iguales);
+  const h = (hh, mm, ss) => clienteFmt.formatoHora12(new Date(2026, 0, 1, hh, mm, ss));
+  check('hora de la TV en 12 h con AM/PM (17:54:09 → 5:54:09 PM, 00:05 → 12:05 AM, 12:00 → 12:00 PM, 09:07 → 9:07 AM)',
+    h(17, 54, 9) === '5:54:09 PM' && h(0, 5, 0) === '12:05:00 AM' && h(12, 0, 0) === '12:00:00 PM' && h(9, 7, 3) === '9:07:03 AM' && h(23, 59, 59) === '11:59:59 PM');
+  check('el nombre del dueño se muestra solo con iniciales (J.D.P.)', !/Juan David/i.test(require('../models/administrador.model').listar().map(a => a.nombre).join('|')));
   let idaVuelta = true;
-  for (let n = 0; n < 2600; n++) if (parseTurno(formatTurno(n)) !== n || clienteFmt.parseTurno(formatTurno(n)) !== n) { idaVuelta = false; break; }
-  check('"F23" ↔ 523: escribir un turno y leerlo da el mismo número en los 2600 casos (servidor y cliente)', idaVuelta);
-  check('parseTurno acepta f23 y rechaza F2, FF23, 23F, F23X, vacío y números',
-    parseTurno('f23') === 523 && ['F2', 'FF23', '23F', 'F23X', '', 5, null, "F2'--"].every(x => parseTurno(x) === null && clienteFmt.parseTurno(x) === null));
+  for (let n = 0; n < 500; n++) if (parseTurno(formatTurno(n)) !== n || clienteFmt.parseTurno(formatTurno(n)) !== n) { idaVuelta = false; break; }
+  check('"C23" ↔ 223: escribir un turno y leerlo da el mismo número en los 500 casos (servidor y cliente)', idaVuelta);
+  check('parseTurno acepta c23 y E99; rechaza F23, Z99, C2, CC23, 23C, C23X, vacío y números',
+    parseTurno('c23') === 223 && parseTurno('E99') === 499 && clienteFmt.parseTurno('e99') === 499 &&
+    ['F23', 'Z99', 'f00', 'C2', 'CC23', '23C', 'C23X', '', 5, null, "C2'--"].every(x => parseTurno(x) === null && clienteFmt.parseTurno(x) === null));
 
   // ── 2. Voz ─────────────────────────────────────────────────────────────────
   seccion('Texto de la voz (lee el turno tal como se ve: A01)');
@@ -91,7 +99,11 @@ async function main() {
   check('A00 → "Turno A cero cero"', voz.textoVoz(0, 1).startsWith('Turno A cero cero.'));
   check('B05 → "Turno Be cero cinco"', voz.textoVoz(105, 3).startsWith('Turno Be cero cinco.'));
   check('C31 → "treinta y uno"', voz.textoVoz(231, 4).includes('Ce treinta y uno'));
-  check('Z99 → "Turno Zeta noventa y nueve"', voz.textoVoz(2599, 1).startsWith('Turno Zeta noventa y nueve.'));
+  check('E99 → "Turno E noventa y nueve"', voz.textoVoz(499, 1).startsWith('Turno E noventa y nueve.'), voz.textoVoz(499, 1));
+  check('D10 → "Turno De diez"', voz.textoVoz(310, 1).startsWith('Turno De diez.'), voz.textoVoz(310, 1));
+  let vozIgual = true;
+  for (let n = 0; n <= 1500; n++) if (!voz.textoVoz(n, 1).startsWith('Turno ' + ({ A: 'A', B: 'Be', C: 'Ce', D: 'De', E: 'E' })[formatTurno(n)[0]] + ' ')) { vozIgual = false; break; }
+  check('la voz dice la MISMA letra que se ve en pantalla (0–1500)', vozIgual);
   check('ya NO dice la palabra de apoyo ("de Ana")', !/ de Ana| de Bogotá/.test(voz.textoVoz(0, 1) + voz.textoVoz(100, 1)));
   check('es una sola frase por llamado', voz.partesVoz(22, 2).length === 1);
   let vozOk = true;
@@ -154,9 +166,9 @@ async function main() {
   check('nombres reales se aceptan', ['Juan David Porras', 'María González', 'Laura Martínez'].every(n => vc.validarNombreReal(n) === null));
 
   // ── 3. Servidor ────────────────────────────────────────────────────────────
-  // Pre-cargar contador en 2598 para probar el cambio Z99 → A00 sin hacer 2600 llamadas
+  // Pre-cargar contador en 498 para probar el cambio E99 → A00 sin hacer 500 llamadas
   fs.writeFileSync(STORE, JSON.stringify({
-    config: { contador: 2598, establecimiento: 'Prueba', volumen: 1, silencio: false,
+    config: { contador: 498, establecimiento: 'Prueba', volumen: 1, silencio: false,
               cajas_estado: { 1: 'activa', 2: 'activa', 3: 'activa', 4: 'activa' } },
     historial: []
   }));
@@ -174,15 +186,15 @@ async function main() {
   const vivo = async () => { try { return (await fetch(`${BASE}/api/estado`)).ok; } catch { return false; } };
 
   try {
-    seccion('Cambio de letra en el servidor (Z98 → Z99 → A00)');
+    seccion('Cambio de letra en el servidor (E98 → E99 → A00)');
     const c1 = await conectar();
     check('caja 1 se identifica', (await ident(c1, 1, 'equipo-A')).ok === true);
     const t1 = await llamar(c1, 1); await dormir(450);
     const t2 = await llamar(c1, 1); await dormir(450);
     const t3 = await llamar(c1, 1); await dormir(450);
-    check('turno 2598 → Z98', t1.ok && formatTurno(t1.turno) === 'Z98', JSON.stringify(t1));
-    check('turno 2599 → Z99', t2.ok && formatTurno(t2.turno) === 'Z99');
-    check('turno 2600 → A00 (vuelve a empezar)', t3.ok && formatTurno(t3.turno) === 'A00');
+    check('turno 498 → E98', t1.ok && formatTurno(t1.turno) === 'E98', JSON.stringify(t1));
+    check('turno 499 → E99', t2.ok && formatTurno(t2.turno) === 'E99');
+    check('turno 500 → A00 (vuelve a empezar, nunca aparece la F)', t3.ok && formatTurno(t3.turno) === 'A00');
 
     seccion('Rutas y vistas');
     const dsp = await fetch(`${BASE}/display`, { redirect: 'manual' });

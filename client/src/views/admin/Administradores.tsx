@@ -63,7 +63,7 @@ export default function Administradores({ admin }: { admin: Administrador }) {
 
       {!admin.principal && (
         <p className="admin-msg-box admin-msg-box--info">
-          ℹ️ Solo el <strong>administrador principal</strong> puede crear administradores. Entra con el usuario <strong>JUAN-PORRAS</strong>.
+          ℹ️ Solo el <strong>administrador principal</strong> puede crear administradores.
         </p>
       )}
 

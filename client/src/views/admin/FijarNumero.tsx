@@ -10,7 +10,7 @@ export default function FijarNumero({ proximo }: { proximo?: number }) {
   async function fijar(e: React.FormEvent) {
     e.preventDefault();
     const n = parseTurno(texto);
-    if (n === null) { setMsg('⚠️ Escribe una letra y dos números, por ejemplo F23.'); return; }
+    if (n === null) { setMsg('⚠️ Escribe una letra de la A a la E y dos números, por ejemplo C23.'); return; }
     if (!window.confirm(`El próximo turno que se llame pasará de ${formatTurno(proximo)} a ${formatTurno(n)}.\n\nSi baja el número, se repetirán turnos ya llamados. ¿Confirmas?`)) return;
     setMsg('⏳ Guardando…');
     const r = await api<{ turno: string }>('/api/contador', { method: 'POST', body: { turno: texto } });
@@ -27,7 +27,7 @@ export default function FijarNumero({ proximo }: { proximo?: number }) {
       </p>
       <form onSubmit={fijar} className="fn-fila">
         <input className="fn-input" value={texto} onChange={e => setTexto(e.target.value.toUpperCase())}
-          placeholder="F23" maxLength={3} aria-label="Próximo turno (letra y dos números)" autoComplete="off" />
+          placeholder="C23" maxLength={3} aria-label="Próximo turno (letra A–E y dos números)" autoComplete="off" />
         <button className="btn-gg-primary" type="submit">📌 Fijar número</button>
       </form>
       {msg && <p className={`admin-msg-box ${msg.startsWith('✅') ? 'admin-msg-box--ok' : msg.startsWith('⏳') ? 'admin-msg-box--info' : 'admin-msg-box--err'}`} role="status">{msg}</p>}

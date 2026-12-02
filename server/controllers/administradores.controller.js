@@ -3,6 +3,7 @@ const sesion = require('../utils/sesion');
 const v      = require('../utils/validaciones');
 const adminModel = require('../models/administrador.model');
 const actividad  = require('../models/actividad.model');
+const tiempoReal = require('../services/tiempoReal.service');
 
 const { publico } = adminModel;
 const error = (res, status, msg) => res.status(status).json({ ok: false, error: msg });
@@ -50,6 +51,7 @@ async function eliminar(req, res) {
   if (!obj || obj.principal) return error(res, 400, 'No se puede eliminar ese administrador.');
   try {
     if (!(await adminModel.eliminar(id))) return error(res, 400, 'No se puede eliminar ese administrador.');
+    tiempoReal.cerrarSesionesDeAdmin(id);
     await actividad.registrar(req.admin, 'Eliminó un administrador', `${obj.nombre} (usuario ${obj.usuario})`, req.ip);
     res.json({ ok: true, guardadoEn: adminModel.dondeSeGuarda() });
   } catch (e) { errorGuardado(res, e); }
