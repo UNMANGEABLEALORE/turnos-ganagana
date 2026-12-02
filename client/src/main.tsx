@@ -6,6 +6,8 @@ import CajaPage     from './views/pages/CajaPage';
 import AdminPage    from './views/pages/AdminPage';
 import DisplayPage  from './views/pages/DisplayPage';
 import CookieBanner from './views/components/CookieBanner';
+// Los reportes (con Chart.js) se descargan solo al abrirlos: las cajas y la TV no cargan esa librería
+const ReportesPage = React.lazy(() => import('./views/pages/ReportesPage'));
 import './views/styles/global.css';
 
 // ── Título dinámico por ruta ──────────────────────────────────────────────────
@@ -42,6 +44,11 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
         <Route path="/caja/:id"  element={<CajaPage />} />
         <Route path="/pantalla"  element={<DisplayPage />} />
         <Route path="/admin"     element={<AdminPage />} />
+        <Route path="/admin/reportes" element={
+          <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>Cargando reportes…</div>}>
+            <ReportesPage />
+          </React.Suspense>
+        } />
         <Route path="*"          element={<Navigate to="/" replace />} />
       </Routes>
       <CookieBanner />

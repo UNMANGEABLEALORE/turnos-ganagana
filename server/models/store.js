@@ -19,7 +19,10 @@ const STORE_PATH = process.env.STORE_PATH            // pruebas / ruta personali
     ? '/tmp/store.json'                              // plataformas con disco temporal
     : path.join(__dirname, '..', 'data', 'store.json'));
 const BAK_PATH = STORE_PATH + '.bak';
+// Memoria / archivo: solo los últimos 7 días (la app sigue liviana).
 const RETENER_DIAS = parseInt(process.env.RETENER_TURNOS_DIAS) || 7;
+// Base de datos (Supabase): 1 año completo, para los reportes por día, mes y año.
+const RETENER_DB_DIAS = parseInt(process.env.RETENER_TURNOS_DB_DIAS) || 365;
 
 function valorInicial() {
   return {
@@ -175,13 +178,13 @@ function depurarMemoria() {
   return true;
 }
 
-/** Depuración: turnos de más de 7 días (memoria y Postgres). El CONTADOR no se toca. */
+/** Depuración: memoria a los 7 días; base de datos al año (para reportes). El CONTADOR no se toca. */
 async function depurar() {
   try {
     if (depurarMemoria()) escribir(datos);
     if (enDb) {
-      const r = await db.consulta('DELETE FROM turnos WHERE llamado_en < now() - make_interval(days => $1)', [RETENER_DIAS]);
-      if (r.rowCount) console.log(`🧹 Depuración: ${r.rowCount} turnos de más de ${RETENER_DIAS} días eliminados.`);
+      const r = await db.consulta('DELETE FROM turnos WHERE llamado_en < now() - make_interval(days => $1)', [RETENER_DB_DIAS]);
+      if (r.rowCount) console.log(`🧹 Depuración: ${r.rowCount} turnos de más de ${RETENER_DB_DIAS} días eliminados.`);
     }
   } catch (e) { console.error('⚠️  Depuración de turnos:', e.code || e.message); }
 }
@@ -235,4 +238,4 @@ async function vaciar(maxMs = 5000) {
 
 const dondeGuarda = () => (enDb ? 'postgres' : 'archivo');
 
-module.exports = { datos, guardar, quitarTurno, iniciar, vaciar, depurar, dondeGuarda, STORE_PATH, RETENER_DIAS };
+module.exports = { datos, guardar, quitarTurno, iniciar, vaciar, depurar, dondeGuarda, enDb: () => enDb, STORE_PATH, RETENER_DIAS, RETENER_DB_DIAS };

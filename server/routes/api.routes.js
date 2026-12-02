@@ -6,6 +6,7 @@ const cajas  = require('../controllers/caja.controller');
 const sistema = require('../controllers/sistema.controller');
 const actividad = require('../controllers/actividad.controller');
 const novedades = require('../controllers/novedad.controller');
+const reportes  = require('../controllers/reporte.controller');
 const { requireAdmin } = require('../middlewares/autenticacion');
 
 const router = Router();
@@ -27,6 +28,7 @@ router.get ('/sistema', requireAdmin, sistema.estado);
 router.post('/contador', requireAdmin, turnos.fijar);
 router.post('/cajas', requireAdmin, cajas.cambiarCantidad);
 router.get ('/actividad', requireAdmin, actividad.listar);
+router.get ('/reportes', requireAdmin, reportes.obtener);
 router.get ('/novedades', requireAdmin, novedades.listar);
 router.post('/novedades/:id', requireAdmin, novedades.actualizar);
 router.post('/novedades/:id/liberar', requireAdmin, novedades.liberar);

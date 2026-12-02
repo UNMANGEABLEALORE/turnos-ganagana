@@ -155,6 +155,27 @@ async function main() {
     t = await esperarTexto(/Liberado/, 4000);
     chk('el historial completo conserva la novedad como "Liberado"', /Liberado/.test(t) && /inconveniente con sus documentos/.test(t));
 
+    console.log('\n▶ Dashboard de reportes (gráficos por día, mes y año)');
+    chk('el panel tiene el botón "📊 Reportes"', await ev(`[...document.querySelectorAll('button')].some(b => b.innerText.includes('Reportes'))`));
+    await clic('Reportes');
+    t = await esperarTexto(/Reporte del día/, 8000);
+    await dormir(1500);
+    const rpDia = await ev(`(() => ({ url: location.pathname, kpis: document.querySelectorAll('.rp-kpi').length,
+      turnos: document.querySelector('.rp-kpi .rp-kpi-valor')?.innerText, graficos: document.querySelectorAll('.rp-lienzo canvas').length,
+      dibujado: [...document.querySelectorAll('.rp-lienzo canvas')].every(c => c.width > 0 && c.height > 0) }))()`);
+    chk('se abre /admin/reportes con el reporte del día: 5 indicadores y gráficos dibujados', rpDia.url === '/admin/reportes' && rpDia.kpis === 5 && rpDia.graficos >= 3 && rpDia.dibujado, JSON.stringify(rpDia));
+    chk('el indicador "Turnos atendidos" cuenta los turnos de hoy (A00, A01)', rpDia.turnos === '2', JSON.stringify(rpDia));
+    await clic('Mes');
+    t = await esperarTexto(/Reporte del mes/, 6000); await dormir(1200);
+    const nMes = await ev(`document.querySelectorAll('.rp-lienzo canvas').length`);
+    chk('al elegir "Mes" cambia a reporte mensual con más gráficos (horas pico y días de la semana)', /Reporte del mes/.test(t) && nMes >= 5, `gráficos=${nMes}`);
+    await clic('Año');
+    t = await esperarTexto(/Reporte del año/, 6000); await dormir(1200);
+    chk('al elegir "Año" muestra el reporte anual', /Reporte del año/.test(t) && /\b20\d\d\b/.test(t));
+    chk('el dashboard tiene botón para imprimir / guardar en PDF', await ev(`[...document.querySelectorAll('button')].some(b => b.innerText.includes('Imprimir'))`));
+    const sinSesion = await ev(`fetch('/api/reportes?periodo=dia', { credentials: 'omit' }).then(r => r.status)`);
+    chk('la API de reportes exige sesión de administrador (401 sin cookie)', sinSesion === 401, String(sinSesion));
+
     console.log('\n▶ La caja vuelve a atender con el mismo número');
     await cdp('Page.navigate', { url: `${BASE}/caja/1` });
     t = await esperarTexto(/Conectada/);

@@ -209,6 +209,9 @@ async function main() {
     const filtrado = await getD(`/api/actividad?admin=${act.filas.find(f => f.accion === 'Inicio de sesión').adminId}&limite=3`);
     check('el principal puede filtrar por administrador y limitar la cantidad', filtrado.filas.length <= 3 && filtrado.filas.every(f => f.usuario === 'Ganaadmin'));
     check('/api/actividad sin sesión → 401', (await fetch(`${BASE}/api/actividad`)).status === 401);
+    const repHoy = await getD('/api/reportes?periodo=dia');
+    check('reportes (sin base de datos): el reporte de hoy sale de la memoria y coincide con "turnos de hoy"',
+      repHoy.ok && repHoy.fuente === 'archivo' && repHoy.resumen.turnos === (await estado()).turnosHoy && repHoy.serie.etiquetas.length === 18, JSON.stringify(repHoy.resumen));
     await parar(srv);
 
     // ───────────────────────────────────────────────────────────────────────
@@ -348,7 +351,7 @@ async function main() {
     await parar(srv);
 
     // ───────────────────────────────────────────────────────────────────────
-    seccion('C) Número que continúa al otro día y depuración de 7 días');
+    seccion('C) Número que continúa al otro día, reportes y depuración al año');
     const pg = new PGlite(DB_DIR); await pg.waitReady;
     const tablas = (await pg.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")).rows.map(r => r.tablename);
     check('existen las tablas administradores, contador, turnos, configuracion, actividad y novedades',
@@ -366,9 +369,13 @@ async function main() {
     check('el reporte de actividad se guardó en la base de datos (inicios de sesión y administrador creado)', acts.includes('Inicio de sesión') && acts.includes('Creó un administrador'), acts.join(','));
     await pg.query("INSERT INTO actividad (cuando, usuario, accion, detalle) VALUES (now() - interval '100 days', 'x', 'vieja', ''), (now() - interval '5 days', 'x', 'reciente', '')");
 
-    // Turnos viejos (10 días) y una fila del contador que debe sobrevivir
-    await pg.query("INSERT INTO turnos (id, turno, caja, llamado_en, llamado_texto) VALUES (9001, 5, 1, now() - interval '10 days', 'viejo'), (9002, 6, 2, now() - interval '8 days', 'viejo')");
-    await pg.query("INSERT INTO turnos (id, turno, caja, llamado_en, llamado_texto) VALUES (9003, 7, 3, now() - interval '2 days', 'reciente')");
+    // Turnos de más de 1 año (se depuran) y recientes de 2 y 40 días (se conservan para los reportes)
+    await pg.query("INSERT INTO turnos (id, turno, caja, llamado_en, llamado_texto) VALUES (9001, 5, 1, now() - interval '400 days', 'viejo'), (9002, 6, 2, now() - interval '370 days', 'viejo')");
+    await pg.query("INSERT INTO turnos (id, turno, caja, llamado_en, llamado_texto) VALUES (9003, 7, 3, now() - interval '2 days', 'reciente'), (9004, 8, 3, now() - interval '40 days', 'del mes pasado')");
+    // Un día conocido (hace 30 días, hora de Colombia) para comprobar el reporte: 2 turnos de la Caja 1 a las 9 a. m. (15 min entre sí) y 1 de la Caja 2 a las 3 p. m.
+    const diaRep = new Date(Date.now() - 30 * 86_400_000 - 5 * 3_600_000).toISOString().slice(0, 10);
+    await pg.query(`INSERT INTO turnos (id, turno, caja, llamado_en, llamado_texto) VALUES
+      (9005, 10, 1, '${diaRep} 09:05:00-05', 'r'), (9006, 11, 1, '${diaRep} 09:20:00-05', 'r'), (9007, 12, 2, '${diaRep} 15:10:00-05', 'r')`);
     const antes = (await pg.query('SELECT valor FROM contador WHERE id = 1')).rows[0].valor;
     await pg.close();
 
@@ -376,12 +383,30 @@ async function main() {
     fs.rmSync(path.dirname(STORE), { recursive: true, force: true });
     srv = arrancar(envDb); await esperar();
     check('al otro día la numeración CONTINÚA (no vuelve a A00)', (await estado()).contador === antes && antes === 3, `contador=${(await estado()).contador}`);
+
+    // ── Reportes (dashboard) con datos de la base de datos ──
+    check('reportes: sin sesión → 401', (await fetch(`${BASE}/api/reportes?periodo=dia`)).status === 401);
+    const ckR = ((await login('Ganaadmin', 'ClavePrueba9x')).headers.get('set-cookie') || '').split(';')[0];
+    const rep = async q => { const r = await fetch(`${BASE}/api/reportes?${q}`, { headers: { cookie: ckR } }); return { status: r.status, j: await r.json() }; };
+    check('reportes: periodo o fecha inválidos → 400', (await rep('periodo=semana')).status === 400 && (await rep('periodo=dia&fecha=2026-02-30')).status === 400 &&
+      (await rep("periodo=dia&fecha=2026-01-01'; DROP TABLE turnos;--")).status === 400);
+    const rd = (await rep(`periodo=dia&fecha=${diaRep}`)).j;
+    check('reportes (día): cuenta los 3 turnos de ese día, desde la base de datos', rd.ok && rd.fuente === 'postgres' && rd.resumen.turnos === 3, JSON.stringify(rd.resumen));
+    check('reportes (día): la serie va de 6 a. m. a 11 p. m. y ubica 2 turnos a las 9 a. m. y 1 a las 3 p. m.',
+      rd.serie.etiquetas.length === 18 && rd.serie.actual[3] === 2 && rd.serie.actual[9] === 1 && rd.serie.actual.reduce((a, b) => a + b, 0) === 3, JSON.stringify(rd.serie));
+    check('reportes (día): hora pico 9 a. m.; caja que más atendió = Caja 1', rd.resumen.horaPico?.hora === 9 && rd.resumen.cajaTop?.caja === 1 && rd.resumen.cajaTop.turnos === 2, JSON.stringify(rd.resumen));
+    check('reportes (día): 15 minutos promedio entre llamados de la Caja 1', rd.porCaja.find(c => c.caja === 1)?.minutosEntreLlamados === 15, JSON.stringify(rd.porCaja));
+    const rm = (await rep(`periodo=mes&fecha=${diaRep.slice(0, 7)}`)).j;
+    check('reportes (mes): una barra por cada día del mes y los turnos de ese día en su barra', rm.ok && rm.serie.etiquetas.length >= 28 && rm.serie.actual[Number(diaRep.slice(8)) - 1] === 3, JSON.stringify(rm.serie.actual));
+    const ra = (await rep(`periodo=anio&fecha=${diaRep.slice(0, 4)}`)).j;
+    check('reportes (año): 12 meses y el mes de ese día tiene sus turnos', ra.ok && ra.serie.etiquetas.length === 12 && ra.serie.actual[Number(diaRep.slice(5, 7)) - 1] >= 3, JSON.stringify(ra.serie.actual));
+    check('reportes: el año guardado es de 365 días', rd.diasGuardados === 365);
     await dormir(500);
     await parar(srv);
     const pg2 = new PGlite(DB_DIR); await pg2.waitReady;
     const ids = (await pg2.query('SELECT id FROM turnos ORDER BY id')).rows.map(r => Number(r.id));
-    check('los turnos de más de 7 días se depuraron solos', !ids.includes(9001) && !ids.includes(9002), ids.join(','));
-    check('los turnos recientes se conservan', ids.includes(9003) && ids.length >= 4, ids.join(','));
+    check('los turnos de más de 1 año (365 días) se depuraron solos', !ids.includes(9001) && !ids.includes(9002), ids.join(','));
+    check('los turnos del último año se conservan para los reportes (2 y 40 días)', ids.includes(9003) && ids.includes(9004) && ids.length >= 5, ids.join(','));
     const acts2 = (await pg2.query('SELECT accion FROM actividad')).rows.map(r => r.accion);
     check('la actividad de más de 90 días se depura sola; la reciente se conserva', !acts2.includes('vieja') && acts2.includes('reciente'), acts2.join(','));
     check('el contador NO se depura: sigue guardado', (await pg2.query('SELECT valor FROM contador WHERE id = 1')).rows[0].valor === 3);

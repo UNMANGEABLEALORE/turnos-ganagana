@@ -27,6 +27,7 @@ import { listaCajas, colorGG } from '../../models/cajas';
 export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngresado }: {
   admin: Administrador; onLogout: (aviso?: string) => void; onActualizar: (a: Administrador) => void; recienIngresado: boolean;
 }) {
+  const navigate = useNavigate();
   const [recargaNov, setRecargaNov] = useState(0);              // sube con cada aviso de novedades
   const [alertaNov,  setAlertaNov]  = useState('');             // aviso de la novedad recién llegada
   const { connected, estado, config, presencia, cajasEstado } = useSocket({
@@ -161,6 +162,9 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
             <span className="dot" />
             {connected ? 'En línea' : 'Desconectado'}
           </div>
+          <button className="admin-logout-btn admin-reportes-btn" onClick={() => navigate('/admin/reportes')}>
+            📊 Reportes
+          </button>
           <button className="admin-logout-btn"
             onClick={() => onLogout()}>
             🚪 Salir

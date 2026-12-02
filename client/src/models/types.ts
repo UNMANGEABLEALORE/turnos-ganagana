@@ -18,6 +18,21 @@ export interface EstadoSistema {
   novedades?: Record<number, NovedadResumen>;
 }
 
+export type PeriodoReporte = 'dia' | 'mes' | 'anio';
+/** Respuesta de GET /api/reportes (dashboard). */
+export interface Reporte {
+  ok: boolean; periodo: PeriodoReporte; fecha: string; etiqueta: string; fuente: 'postgres' | 'archivo'; diasGuardados: number; generadoEn: string;
+  resumen: {
+    turnos: number; anterior: number; variacion: number | null; promedioDiario: number; diasConTurnos: number;
+    horaPico: { hora: number; n: number } | null; cajaTop: { caja: number; turnos: number } | null;
+    minutosEntreLlamados: number | null; novedades: number; novedadesAbiertas: number; resolucionMin: number | null;
+  };
+  serie: { etiquetas: string[]; actual: number[]; anterior: number[] };
+  porHora: number[]; porDiaSemana: number[];
+  porCaja: { caja: number; turnos: number; minutosEntreLlamados: number | null; novedades: number }[];
+  novedades: { porEstado: Record<string, number>; porTipo: { tipo: string; n: number }[] };
+}
+
 export type EstadoNovedad = 'pendiente' | 'en_revision' | 'solucionado' | 'liberado';
 export interface NovedadResumen { id: number; turno: number; estado: EstadoNovedad; }
 /** Novedad completa (panel administrativo). */
