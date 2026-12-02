@@ -723,3 +723,8 @@
 .nv-btn-liberar { font-weight: 900; letter-spacing: 0.03em; }
 .nv-tag-tarjeta { font-size: 0.82rem; font-weight: 800; color: #8a3b00; background: #ffe1c2; border-radius: 0.5rem; padding: 0.25rem 0.5rem; margin-bottom: 0.4rem; }
 @media (prefers-reduced-motion: reduce) { .nv-alerta, .nv-detalle { animation: none; } }
+
+/* Alertas en Telegram (clases nuevas tg-*) */
+.tg-paso { display: flex; flex-direction: column; gap: 0.6rem; margin: 0.5rem 0; }
+.tg-enlace { display: inline-block; width: fit-content; text-decoration: none; }
+.tg-paso code, .admin-msg-box code { background: rgba(0,0,0,.06); padding: 0.1rem 0.35rem; border-radius: 0.3rem; }

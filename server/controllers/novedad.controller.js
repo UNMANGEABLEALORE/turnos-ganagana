@@ -61,6 +61,7 @@ async function liberar(req, res) {
     difundir();
     // Confirmación visual a la asesora de esa caja
     tiempoReal.emitirACaja(n.caja, 'novedad_resuelta', { caja: n.caja, turno: n.turno, solucion: n.solucion, resueltoPor: n.resueltoNombre || n.resueltoPor });
+    require('../services/telegram.service').avisarResuelta(n);
     res.json({ ok: true, novedad: n });
   } catch (e) { fallo(res, e); }
 }

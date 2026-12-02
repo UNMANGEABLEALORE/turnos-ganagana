@@ -83,13 +83,21 @@ const ESQUEMA = [
      resuelto_nombre VARCHAR(60)
    )`,
   `CREATE INDEX IF NOT EXISTS idx_novedades_estado ON novedades (estado, caja)`,
+  // Chats de Telegram que reciben alertas (uno por administrador)
+  `CREATE TABLE IF NOT EXISTS telegram_destinos (
+     admin_id     INTEGER      PRIMARY KEY,
+     chat_id      VARCHAR(32)  NOT NULL,
+     nombre       VARCHAR(80),
+     vinculado_en TIMESTAMPTZ  NOT NULL DEFAULT now()
+   )`,
   // Seguridad por filas: sin políticas = la API pública de Supabase no puede tocar estas tablas
   `ALTER TABLE administradores ENABLE ROW LEVEL SECURITY`,
   `ALTER TABLE contador        ENABLE ROW LEVEL SECURITY`,
   `ALTER TABLE turnos          ENABLE ROW LEVEL SECURITY`,
   `ALTER TABLE configuracion   ENABLE ROW LEVEL SECURITY`,
   `ALTER TABLE actividad       ENABLE ROW LEVEL SECURITY`,
-  `ALTER TABLE novedades       ENABLE ROW LEVEL SECURITY`
+  `ALTER TABLE novedades       ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE telegram_destinos ENABLE ROW LEVEL SECURITY`
 ];
 
 /** Ejecuta una consulta parametrizada. Devuelve { rows, rowCount }. */

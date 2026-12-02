@@ -89,6 +89,16 @@ CREATE INDEX IF NOT EXISTS idx_novedades_estado ON novedades (estado, caja);
 
 ALTER TABLE novedades       ENABLE ROW LEVEL SECURITY;
 
+-- Chats de Telegram que reciben las alertas de novedades (uno por administrador)
+CREATE TABLE IF NOT EXISTS telegram_destinos (
+admin_id     INTEGER      PRIMARY KEY,
+chat_id      VARCHAR(32)  NOT NULL,
+nombre       VARCHAR(80),
+vinculado_en TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+ALTER TABLE telegram_destinos ENABLE ROW LEVEL SECURITY;
+
 -- Ver lo guardado:
 -- SELECT valor FROM contador;                         -- número actual (nunca se depura)
 -- SELECT count(*) FROM turnos;                        -- historial (se depura a los 7 días)

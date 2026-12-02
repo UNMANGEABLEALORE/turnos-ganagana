@@ -21,6 +21,7 @@ import FijarNumero from './FijarNumero';
 import CajasAdmin from './CajasAdmin';
 import Actividad from './Actividad';
 import Novedades from './Novedades';
+import TelegramAlertas from './TelegramAlertas';
 import { listaCajas, colorGG } from '../../models/cajas';
 
 // ── PANEL PRINCIPAL ────────────────────────────────────────────────────────────
@@ -205,6 +206,7 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
         <EstadoSistema numCajas={config?.numCajas} />
 
         <MiCuenta admin={admin} onActualizar={onActualizar} />
+        <TelegramAlertas />
 
         {/* Dashboard */}
         <section className="card admin-section">

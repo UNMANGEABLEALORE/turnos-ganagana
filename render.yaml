@@ -34,4 +34,7 @@ services:
         sync: false
       - key: ADMIN_PRINCIPAL_PASSWORD
         sync: false
+      # Alertas por Telegram (token de @BotFather)
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
     healthCheckPath: /api/salud

@@ -151,6 +151,7 @@ function registrar(io) {
         responder({ ok: true, novedad: { id: n.id, turno: n.turno, caja: n.caja, estado: n.estado, creadoEn: n.creadoEn } });
         // Aviso inmediato al panel (sin la descripción: el panel la pide con su sesión)
         tiempoReal.emitirAdmins('novedad_nueva', { id: n.id, turno: n.turno, caja: n.caja, pendientes: novedadModel.pendientes() });
+        require('../services/telegram.service').alertarNovedad(n);   // al celular de los administradores (si está activo)
         tiempoReal.emitir('estado_actualizado', turnoModel.getEstado());
         console.log(`📝 Novedad #${n.id}: turno ${formatTurno(n.turno)} · Caja ${caja}`);
       } catch (err) {

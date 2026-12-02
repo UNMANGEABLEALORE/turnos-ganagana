@@ -52,6 +52,7 @@ async function eliminar(req, res) {
   try {
     if (!(await adminModel.eliminar(id))) return error(res, 400, 'No se puede eliminar ese administrador.');
     tiempoReal.cerrarSesionesDeAdmin(id);
+    await require('../models/telegram.model').desvincular(id);   // deja de recibir alertas en Telegram
     await actividad.registrar(req.admin, 'Eliminó un administrador', `${obj.nombre} (usuario ${obj.usuario})`, req.ip);
     res.json({ ok: true, guardadoEn: adminModel.dondeSeGuarda() });
   } catch (e) { errorGuardado(res, e); }

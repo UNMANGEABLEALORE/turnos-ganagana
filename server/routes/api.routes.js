@@ -7,6 +7,7 @@ const sistema = require('../controllers/sistema.controller');
 const actividad = require('../controllers/actividad.controller');
 const novedades = require('../controllers/novedad.controller');
 const reportes  = require('../controllers/reporte.controller');
+const telegram  = require('../controllers/telegram.controller');
 const { requireAdmin } = require('../middlewares/autenticacion');
 
 const router = Router();
@@ -29,6 +30,10 @@ router.post('/contador', requireAdmin, turnos.fijar);
 router.post('/cajas', requireAdmin, cajas.cambiarCantidad);
 router.get ('/actividad', requireAdmin, actividad.listar);
 router.get ('/reportes', requireAdmin, reportes.obtener);
+router.get   ('/telegram', requireAdmin, telegram.estado);
+router.post  ('/telegram/codigo', requireAdmin, telegram.codigo);
+router.post  ('/telegram/prueba', requireAdmin, telegram.prueba);
+router.delete('/telegram', requireAdmin, telegram.desvincular);
 router.get ('/novedades', requireAdmin, novedades.listar);
 router.post('/novedades/:id', requireAdmin, novedades.actualizar);
 router.post('/novedades/:id/liberar', requireAdmin, novedades.liberar);
