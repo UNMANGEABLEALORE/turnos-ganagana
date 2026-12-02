@@ -6,6 +6,7 @@ import { validarCaja } from '../../models/validaciones';
 import { colorCaja, listaCajas, MAX_CAJAS } from '../../models/cajas';
 import './CajaPage.css';
 import '../styles/tema-vivo.css';   // tema vivo GanaGana (solo cajas y pantalla pública)
+import '../styles/animaciones.css';  // animaciones extra (burbujas, confeti…)
 import ReportarNovedad from '../components/ReportarNovedad';
 
 // "Devolver turno" (botón y F8) está DESHABILITADO por decisión del dueño. El botón se sigue viendo.
@@ -152,6 +153,8 @@ export default function CajaPage() {
 
   return (
     <div className={`caja-page caja-bg-${color} tema-vivo`}>
+      {/* Burbujas decorativas de fondo */}
+      <div className="gv-burbujas" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
       {/* Caja en uso por otra persona / equipo: se bloquea todo */}
       {bloqueoCaja && (
         <div className="caja-bloqueo" role="alertdialog" aria-live="assertive">
@@ -209,6 +212,12 @@ export default function CajaPage() {
         {/* Turno actual de esta caja */}
         <div className={`card turno-card ${flash ? 'flash' : ''} ${novedadAbierta ? 'turno-card--novedad' : ''}`}>
           {flash && <span className="turno-ok" aria-hidden="true">✔ Turno llamado</span>}
+          {/* Confeti al llamar un turno */}
+          {flash && (
+            <div className="gv-confeti" aria-hidden="true">
+              {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--i': i } as React.CSSProperties} />)}
+            </div>
+          )}
           {novedadAbierta && <span className="turno-novedad-tag">⚠️ Con novedad</span>}
           <p className="turno-label">Turno en atención</p>
           {/* La key hace que el número se anime cada vez que cambia */}
@@ -270,7 +279,7 @@ export default function CajaPage() {
             onClick={ejecutarLlamado}
             disabled={!connected || sinInternet || cargando || !estaActiva || !!bloqueoCaja || !!novedadAbierta}
           >
-            {cargando ? '⏳ Asignando...' : '📣 Llamar siguiente turno'}
+            {cargando ? '⏳ Asignando...' : <><span className="gv-icono-mega" aria-hidden="true">📣</span> Llamar siguiente turno</>}
           </button>
 
           <button
@@ -294,7 +303,7 @@ export default function CajaPage() {
           <div className="tecla-hint">
             Llamar: <kbd>F9</kbd>{DEVOLVER_HABILITADO && <> · Devolver el último turno: <kbd>F8</kbd></>}
           </div>
-          <div className="caja-hoy">Hoy has atendido <strong>{estado?.hoyPorCaja?.[cajaNum] ?? 0}</strong> {(estado?.hoyPorCaja?.[cajaNum] ?? 0) === 1 ? 'turno' : 'turnos'}</div>
+          <div className="caja-hoy">Hoy has atendido <strong key={estado?.hoyPorCaja?.[cajaNum] ?? 0}>{estado?.hoyPorCaja?.[cajaNum] ?? 0}</strong> {(estado?.hoyPorCaja?.[cajaNum] ?? 0) === 1 ? 'turno' : 'turnos'}</div>
         </div>
 
         {/* Estado general */}

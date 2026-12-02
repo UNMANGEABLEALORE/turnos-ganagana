@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { SERVER } from '../../controllers/api';
 import { colorCaja, listaCajas } from '../../models/cajas';
 import './SelectorPage.css';
+import '../styles/animaciones.css';  // animaciones de entrada, burbujas y botones
 
 export default function SelectorPage() {
   const navigate = useNavigate();
@@ -12,7 +13,8 @@ export default function SelectorPage() {
   }, []);
 
   return (
-    <div className="selector-page">
+    <div className="selector-page anim-inicio">
+      <div className="gv-burbujas" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
       <div className="selector-card card">
         <div className="selector-logo">🎟️</div>
         <h1>Sistema de Turnos</h1>

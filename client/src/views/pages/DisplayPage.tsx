@@ -6,6 +6,7 @@ import type { TurnoLlamado } from '../../models/types';
 import { hexCajaVivo, textoCajaVivo } from '../../models/cajas';
 import './DisplayPage.css';
 import '../styles/tema-vivo.css';   // tema vivo GanaGana (solo cajas y pantalla pública)
+import '../styles/animaciones.css';  // animaciones extra (burbujas, confeti, ondas…)
 
 export default function DisplayPage() {
   // Cada turno que llega se pone en la fila de anuncios (aunque lleguen dos seguidos). Lo que ya estaba en pantalla al abrir NO se anuncia.
@@ -168,6 +169,8 @@ export default function DisplayPage() {
 
   return (
     <div className="dp-screen tema-vivo">
+      {/* Burbujas decorativas de fondo */}
+      <div className="gv-burbujas" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
       {sinVoz && (
         <div className="dp-voz-bloqueada dp-sin-voz" role="status">
           🔈 El navegador de este televisor no tiene voz: los turnos se anunciarán solo con la campanilla y en pantalla.
@@ -185,7 +188,9 @@ export default function DisplayPage() {
         <img className="dp-header-logo dp-logo-gg" src="/logo-ganagana.png" alt="GanaGana" width="1024" height="410" />
         <div className="dp-header-name">{config?.establecimiento || 'GanaGana'}</div>
         <div className="dp-header-right">
-          <span className="dp-clock">{hora}</span>
+          <span className="dp-clock">
+            {hora.split(':').map((p, i) => <React.Fragment key={i}>{i > 0 && <span className="gv-dos-puntos">:</span>}{p}</React.Fragment>)}
+          </span>
           <span className={`dp-conn ${connected ? 'dp-conn--on' : 'dp-conn--off'}`}>
             <span className="dp-conn-dot" />
             {connected ? 'En línea' : 'Sin conexión'}
@@ -199,6 +204,12 @@ export default function DisplayPage() {
 
         {/* Turno actual — GRANDE */}
         <div className="dp-current-wrap">
+          {/* Confeti cada vez que sale un turno nuevo */}
+          {animKey > 0 && (
+            <div key={`confeti-${animKey}`} className="gv-confeti gv-confeti--tv" aria-hidden="true">
+              {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--i': i } as React.CSSProperties} />)}
+            </div>
+          )}
           <p className="dp-label-top">ACTUAL</p>
 
           <div
@@ -214,6 +225,7 @@ export default function DisplayPage() {
               className="dp-caja-pill"
               style={{ background: hexCajaVivo(actual.caja), color: textoCajaVivo(actual.caja) }}
             >
+              <span className="gv-onda" aria-hidden="true" /><span className="gv-onda" aria-hidden="true" />
               DIRÍJASE A LA CAJA {actual.caja}
             </div>
           ) : (
@@ -248,7 +260,7 @@ export default function DisplayPage() {
 
       {/* ── Footer ─────────────────────────────────────────────────── */}
       <footer className="dp-footer">
-        <span>🟢 Por favor espere a ser llamado por su número</span>
+        <span><span className="gv-punto-vivo" aria-hidden="true" />Por favor espere a ser llamado por su número</span>
         <span className="dp-footer-brand">{config?.establecimiento || 'Sistema de Turnos'}</span>
       </footer>
     </div>
