@@ -8,6 +8,10 @@ import './CajaPage.css';
 import '../styles/tema-vivo.css';   // tema vivo GanaGana (solo cajas y pantalla pública)
 import ReportarNovedad from '../components/ReportarNovedad';
 
+// "Devolver turno" (botón y F8) está DESHABILITADO por decisión del dueño. El botón se sigue viendo.
+// Para volver a activarlo basta con cambiar esto a true.
+const DEVOLVER_HABILITADO = false;
+
 export default function CajaPage() {
   const { id } = useParams();
   const cajaNum = parseInt(id ?? '', 10);
@@ -113,6 +117,7 @@ export default function CajaPage() {
         return;
       }
       if (e.key === 'F8') {
+        if (!DEVOLVER_HABILITADO) return;             // deshabilitado: F8 no hace nada
         const tag = document.activeElement?.tagName?.toLowerCase() ?? '';
         if (['input', 'select', 'textarea'].includes(tag)) return;
         e.preventDefault();
@@ -270,8 +275,9 @@ export default function CajaPage() {
 
           <button
             className="btn btn-devolver"
-            onClick={() => setConfirmando(true)}
-            disabled={!connected || sinInternet || ultimoTurno == null || !!bloqueoCaja || !!novedadAbierta}
+            onClick={() => { if (DEVOLVER_HABILITADO) setConfirmando(true); }}
+            disabled={!DEVOLVER_HABILITADO || !connected || sinInternet || ultimoTurno == null || !!bloqueoCaja || !!novedadAbierta}
+            title={DEVOLVER_HABILITADO ? undefined : 'Función deshabilitada por el momento'}
           >
             ↩️ Devolver turno
           </button>
@@ -286,7 +292,7 @@ export default function CajaPage() {
           </button>
 
           <div className="tecla-hint">
-            Llamar: <kbd>F9</kbd> · Devolver el último turno: <kbd>F8</kbd>
+            Llamar: <kbd>F9</kbd>{DEVOLVER_HABILITADO && <> · Devolver el último turno: <kbd>F8</kbd></>}
           </div>
           <div className="caja-hoy">Hoy has atendido <strong>{estado?.hoyPorCaja?.[cajaNum] ?? 0}</strong> {(estado?.hoyPorCaja?.[cajaNum] ?? 0) === 1 ? 'turno' : 'turnos'}</div>
         </div>

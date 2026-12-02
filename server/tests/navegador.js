@@ -62,25 +62,18 @@ async function main() {
     const btn2 = (await cdp('Runtime.evaluate', { expression: `[...document.querySelectorAll('button')].find(b=>/Llamar siguiente/.test(b.innerText))?.disabled`, returnByValue: true })).result.result.value;
     chk('el botón vuelve a estar activo', btn2 === false);
 
-    console.log('\n▶ Devolver turno con F8 (con confirmación)');
+    console.log('\n▶ "Devolver turno" deshabilitado (el botón se ve, pero no hace nada; F8 tampoco)');
     const tecla = async (key, code, vk) => { for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk }); };
     await tecla('F9', 'F9', 120);
-    t = await esperarTexto(/Turno en atención\s*\n?\s*A\d\d/i, 5000);
-    chk('F9 llama un turno y se ve en la caja', /A\d\d/.test(t), t.slice(0, 160));
-    await tecla('F8', 'F8', 119);
-    t = await esperarTexto(/¿Devolver el turno/, 3000);
-    chk('F8 abre la ventana "¿Devolver el turno …?"', /¿Devolver el turno A\d\d\?/.test(t), t.slice(0, 200));
-    await tecla('Escape', 'Escape', 27);
-    await dormir(400);
-    t = await texto();
-    chk('Esc cancela: la ventana se cierra y el turno sigue', !/¿Devolver el turno/.test(t) && /A\d\d/.test(t));
+    t = await esperarTexto(/Turno en atención\s*\n?\s*A00/i, 5000);
+    chk('F9 llama un turno (A00) y se ve en la caja', /Turno en atención\s*\n?\s*A00/i.test(t), t.slice(0, 160));
+    const btnDev = (await cdp('Runtime.evaluate', { expression: `(() => { const b = [...document.querySelectorAll('button')].find(b => b.innerText.includes('Devolver turno')); return b ? b.disabled : 'no existe'; })()`, returnByValue: true })).result.result.value;
+    chk('el botón "Devolver turno" sigue visible pero DESHABILITADO', btnDev === true, String(btnDev));
     await dormir(900);
     await tecla('F8', 'F8', 119);
-    await esperarTexto(/¿Devolver el turno/, 3000);
-    await tecla('Enter', 'Enter', 13);
-    t = await esperarTexto(/devuelto/i, 4000);
-    chk('Enter confirma: el turno se devuelve y sale el mensaje de éxito', /Turno A\d\d devuelto/.test(t), t.slice(0, 200));
-    chk('la caja vuelve a mostrar "---" y el contador de hoy queda en 0', /Hoy has atendido\s*0/.test(t) && /---/.test(t), t.slice(0, 300));
+    await dormir(700);
+    t = await texto();
+    chk('F8 no abre la ventana ni devuelve el turno (A00 se conserva)', !/¿Devolver el turno/.test(t) && !/devuelto/i.test(t) && /Turno en atención\s*\n?\s*A00/i.test(t), t.slice(0, 200));
 
     console.log('\n▶ Pantalla de la TV: hora en formato AM/PM');
     await cdp('Page.navigate', { url: `${BASE}/pantalla?auto=1` });
@@ -98,7 +91,7 @@ async function main() {
     console.log('\n▶ Pantalla principal: ANTES / ACTUAL / DESPUÉS, logo oficial, sin "Probar voz" ni selector de voz');
     await cdp('Page.navigate', { url: `${BASE}/caja/1` });
     await esperarTexto(/Conectada/);
-    for (let i = 0; i < 2; i++) { await tecla('F9', 'F9', 120); await dormir(1000); }     // llama A00 y A01
+    await dormir(900); await tecla('F9', 'F9', 120); await dormir(1000);     // A00 ya se llamó arriba; ahora A01
     await cdp('Page.navigate', { url: `${BASE}/pantalla?auto=1` });
     await esperarTexto(/ACTUAL/, 6000);
     await dormir(900);
