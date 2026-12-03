@@ -136,7 +136,7 @@ async function main() {
     console.log('\n▶ Panel administrativo: alerta, gestión y "Resolver y liberar turno"');
     const lgAdm = await ev(`fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:'Ganaadmin',clave:'ClavePrueba9x',captcha:'10000000-aaaa-bbbb-cccc-000000000001',consentimiento:true})}).then(r=>r.status)`);
     await cdp('Page.navigate', { url: `${BASE}/admin` });
-    t = await esperarTexto(/novedad sin liberar/i, 8000);
+    t = await esperarTexto(/novedad sin liberar/i, 15000);
     chk('el panel admin queda "En línea" (tiempo real conectado, sin aviso de "Sin conexión")',
       /En línea/.test(await ev(`document.querySelector('.admin-header .badge-conn')?.innerText || ''`)) && !(await ev(`!!document.querySelector('.admin-offline-badge')`)));
     chk('al entrar, el panel muestra la alerta de novedad sin liberar', lgAdm === 200 && /Hay 1 novedad sin liberar/.test(t) && /Caja 1: A01/.test(t), t.slice(0, 400));

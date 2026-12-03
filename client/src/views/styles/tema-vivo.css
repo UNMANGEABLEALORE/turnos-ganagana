@@ -72,7 +72,7 @@
 .tema-vivo .badge-conn.online .dot::after {
   content: ''; position: absolute; inset: 0; border-radius: 50%;
   background: var(--gv-verde);
-  animation: gv-pulso-punto 2s ease-out infinite;
+  display: none;   /* modo liviano: sin pulso en bucle */
 }
 
 /* Tarjeta del turno */
@@ -129,7 +129,7 @@
   background: var(--caja);
   transform: translateY(-3px);
   box-shadow: 0 0.875rem 1.75rem var(--caja-sombra);
-  filter: brightness(1.06) saturate(1.08);
+  
 }
 .tema-vivo .btn-llamar:active:not(:disabled) { transform: translateY(0) scale(0.98); box-shadow: 0 0.25rem 0.75rem var(--caja-sombra); }
 .tema-vivo .btn-llamar:focus-visible { outline: 0.2rem solid var(--gv-amarillo); outline-offset: 0.2rem; }
@@ -179,7 +179,7 @@
 .tema-vivo .estado-contador strong { color: var(--gv-verde); }
 
 /* Ventanas (caja bloqueada / confirmar devolución) */
-.tema-vivo .caja-bloqueo { background: rgba(11, 59, 40, 0.82); }
+.tema-vivo .caja-bloqueo { background: rgba(11, 59, 40, 0.88); backdrop-filter: none; }   /* sin desenfoque: más liviano */
 .tema-vivo .caja-bloqueo-box { border-top-color: var(--gv-amarillo); animation: gv-ventana 0.35s var(--gv-rebote) both; }
 .tema-vivo .caja-bloqueo-box h2 { color: var(--gv-verde-osc); }
 .tema-vivo .caja-bloqueo .btn {
@@ -285,7 +285,7 @@
 
 /* Logo oficial GanaGana (ganagana.com.co): proporción original 1024×410, sin deformar */
 .tema-vivo .dp-logo-gg { display: block; width: auto; max-width: none; object-fit: contain; aspect-ratio: 1024 / 410; }
-.tema-vivo .dp-header-logo.dp-logo-gg { height: clamp(2.5rem, 6.5vh, 5.5rem); filter: drop-shadow(0 0.15rem 0.35rem rgba(0, 0, 0, 0.25)); }
+.tema-vivo .dp-header-logo.dp-logo-gg { height: clamp(2.5rem, 6.5vh, 5.5rem); }
 .tema-vivo .dp-activate-logo { height: clamp(4.5rem, 14vh, 8rem); margin: 0 auto 1.25rem; }
 
 /* FUTURO (próximo número) con acento amarillo; PASADO con el color de su caja */
@@ -298,7 +298,7 @@
 .tema-vivo .dp-conn--on .dp-conn-dot { background: var(--gv-verde); position: relative; }
 .tema-vivo .dp-conn--on .dp-conn-dot::after {
   content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--gv-verde);
-  animation: gv-pulso-punto 2s ease-out infinite;
+  display: none;   /* modo liviano: sin pulso en bucle */
 }
 
 .tema-vivo .dp-footer {
@@ -324,13 +324,13 @@
 .tema-vivo .dp-current-num--vacio { color: #C9D8CF; }
 /* Entrada del número nuevo: aparece desde abajo, con escala y desvanecido */
 .tema-vivo .dp-current-num {
-  animation: gv-turno-nuevo 0.7s var(--gv-rebote) both, num-brillo 1.4s ease-in-out 2 0.7s;
+  animation: gv-turno-nuevo 0.5s ease-out both;
 }
 
 /* La caja a la que debe ir el cliente se destaca */
 .tema-vivo .dp-caja-pill {
   box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
-  animation: gv-pill 0.6s var(--gv-rebote) 0.15s both, gv-pill-brillo 1.2s ease-in-out 0.8s 2;
+  animation: gv-pill 0.4s ease-out 0.1s both;
 }
 .tema-vivo .dp-caja-pill--empty { background: #EEF6F1; color: var(--gv-verde-gris); box-shadow: none; animation: none; }
 
@@ -395,3 +395,6 @@
   .tema-vivo .btn-llamar:hover:not(:disabled), .tema-vivo .btn-devolver:hover:not(:disabled),
   .tema-vivo .estado-item:hover { transform: none; }
 }
+
+/* Modo liviano: el parpadeo de llamado (ayuda a personas con dificultad auditiva) sin sombra difuminada y solo 2 veces */
+.tema-vivo .dp-llamada-flash { box-shadow: none; animation-iteration-count: 2; }

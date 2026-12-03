@@ -6,7 +6,7 @@ Sistema de turnos para la oficina de GanaGana (Ibagué, Tolima): las asesoras ll
 NOTA: Este es el único documento del proyecto. Cada vez que haya un cambio, se actualiza la sección Historial de cambios siguiendo las instrucciones de Cómo actualizar este README. La misma documentación en texto normal (para leer o pasar a Word) está en DOCUMENTACION.txt.
 
 Dato	Valor
-Versión actual	2.1 (2 de diciembre de 2026)
+Versión actual	2.2 (diciembre de 2026)
 Autor y responsable	J.D.P. — analista y desarrollador de software (pasantía GanaGana)
 En producción	https://turnos-ganagana.onrender.com
 Repositorio	https://github.com/UNMANGEABLEALORE/turnos-ganagana
@@ -94,7 +94,7 @@ Señales
 
    1. Abre /pantalla en el navegador del televisor y pulsa ▶ Activar pantalla una vez (los navegadores no dejan sonar sin ese toque).
    2. Pon el navegador en pantalla completa y desactiva el apagado automático / ahorro de energía del televisor.
-   3. Con cada turno nuevo: entrada a pantalla completa con rayos de luz (2,6 s), confeti, borde amarillo parpadeante (ayuda a personas con dificultad auditiva), campanilla y la voz dos veces como máximo. Si llegan varios turnos seguidos se dicen en orden.
+   3. Con cada turno nuevo: aviso grande a pantalla completa (2,6 s), confeti corto, borde amarillo que parpadea dos veces (ayuda a personas con dificultad auditiva), campanilla y la voz dos veces como máximo. Si llegan varios turnos seguidos se dicen en orden.
    4. El reloj está en formato 12 horas (5:54:09 PM). Muestra el logo oficial de GanaGana.
    5. Si sale el botón rojo "El navegador bloqueó la voz", tócalo una vez.
    6. Muchos navegadores de televisor no traen voz: la pantalla lo avisa y anuncia solo con campanilla y en grande. Para tener voz, conecta al TV un dispositivo con Chrome (Chromecast con Google TV, Fire TV, mini-PC o portátil por HDMI).
@@ -217,6 +217,8 @@ Arquitectura MVC en el servidor y en el cliente:
 
 Flujo de un llamado: la caja emite llamar_turno por Socket.IO → socket.controller valida que ese equipo ocupe la caja, que no tenga novedad abierta y el anti-rebote → turno.model.asignarTurno → se guarda en memoria, en el archivo y en Postgres → el servidor emite nuevo_turno a todos → la TV anima y anuncia.
 
+Animaciones (modo liviano): pensadas para computadores viejos. Solo hay animaciones cortas que ocurren una vez (al entrar a una página o al llamar un turno), animando solo movimiento y transparencia; no hay animaciones en bucle, desenfoques ni efectos que sigan al mouse. Archivos: styles/animaciones.css y styles/animaciones-pro.css.
+
 Estilos: el panel administrativo conserva sus colores originales. El tema vivo y todas las animaciones solo se aplican a las clases .tema-vivo (cajas y TV), .anim-inicio (inicio) y .rp-pagina (reportes).
 
 
@@ -329,6 +331,13 @@ Telegram: no llegan alertas	Enviarme una prueba; vuelve a vincular; revisa que e
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
 
+2.2 — diciembre de 2026 · Modo liviano para computadores viejos
+---------------------------------------------------------------
+   • Las animaciones se dejaron básicas porque los PC de las asesoras se trababan: se quitaron la aurora, las burbujas, los rayos y el haz de luz giratorio, la inclinación 3D y el efecto imán, los brillos y pulsos en bucle y todos los desenfoques.
+   • Se conservan, cortas y de una sola vez: entrada de cada página, número nuevo, confeti al llamar (8 piezas), sello Turno llamado, aviso grande del turno en la TV (fondo sólido), números de Después/Antes y la onda al hacer clic.
+   • Los reportes también quedaron sin fondos animados ni destellos.
+
+
 2.1 — 2 de diciembre de 2026 · Depuración y documentación
 ---------------------------------------------------------
    • Depuración: se quitaron imports y funciones sin usar (cliente y servidor), restos del selector de voz y estilos de botones eliminados.
@@ -390,9 +399,9 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 ===============================
 
    1. Al terminar un cambio, agrega una entrada arriba del Historial de cambios:
-      ### 2.2 — DD de mes de AAAA · Título corto
+      ### 2.3 — DD de mes de AAAA · Título corto
       - Qué cambió, en una línea por cambio (lo que ve el usuario primero; lo técnico después).
- Sube la versión: cambio pequeño o arreglo → 2.1 → 2.2; cambio grande o algo que cambia la forma de trabajar → 2.x → 3.0.
+ Sube la versión: cambio pequeño o arreglo → 2.2 → 2.3; cambio grande o algo que cambia la forma de trabajar → 2.x → 3.0.
    2. Actualiza la tabla del inicio (versión y fecha) y cualquier sección afectada (guías, tablas, variables, pruebas).
    3. Marca o agrega tareas en Pendientes.
    4. Vuelve a crear DOCUMENTACION.txt (texto normal, sale de este README):

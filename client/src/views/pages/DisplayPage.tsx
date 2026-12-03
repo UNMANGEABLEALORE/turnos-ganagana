@@ -164,9 +164,6 @@ export default function DisplayPage() {
 
   return (
     <div className="dp-screen tema-vivo">
-      {/* Burbujas decorativas de fondo */}
-      <div className="gv-aurora" aria-hidden="true"><b /><b /><b /></div>
-      <div className="gv-burbujas" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
       {sinVoz && (
         <div className="dp-voz-bloqueada dp-sin-voz" role="status">
           🔈 El navegador de este televisor no tiene voz: los turnos se anunciarán solo con la campanilla y en pantalla.
@@ -182,7 +179,6 @@ export default function DisplayPage() {
       {/* Gran entrada a pantalla completa con cada turno nuevo (dura 2,6 s y desaparece sola) */}
       {animKey > 1 && actual && (
         <div key={`take-${animKey}`} className="gv-takeover" aria-hidden="true">
-          <div className="gv-take-rayos" />
           <div className="gv-take-contenido">
             <div className="gv-take-titulo">TURNO</div>
             <div className="gv-take-num">
@@ -236,7 +232,6 @@ export default function DisplayPage() {
               className="dp-caja-pill"
               style={{ background: hexCajaVivo(actual.caja), color: textoCajaVivo(actual.caja) }}
             >
-              <span className="gv-onda" aria-hidden="true" /><span className="gv-onda" aria-hidden="true" />
               DIRÍJASE A LA CAJA {actual.caja}
             </div>
           ) : (

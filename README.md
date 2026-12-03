@@ -10,7 +10,7 @@ con reportes, gestión de novedades y alertas al celular por Telegram.
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.1** (2 de diciembre de 2026) |
+| Versión actual | **2.2** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -100,7 +100,7 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 
 1. Abre `/pantalla` en el navegador del televisor y pulsa **▶ Activar pantalla** una vez (los navegadores no dejan sonar sin ese toque).
 2. Pon el navegador en pantalla completa y desactiva el **apagado automático / ahorro de energía** del televisor.
-3. Con cada turno nuevo: entrada a pantalla completa con rayos de luz (2,6 s), confeti, borde amarillo parpadeante (ayuda a
+3. Con cada turno nuevo: aviso grande a pantalla completa (2,6 s), confeti corto, borde amarillo que parpadea dos veces (ayuda a
    personas con dificultad auditiva), campanilla y la voz **dos veces como máximo**. Si llegan varios turnos seguidos se dicen en orden.
 4. El reloj está en formato 12 horas (5:54:09 PM). Muestra el logo oficial de GanaGana.
 5. Si sale el botón rojo *"El navegador bloqueó la voz"*, tócalo una vez.
@@ -242,6 +242,8 @@ PROJEC GANAGANA/
 que no tenga novedad abierta y el anti-rebote → `turno.model.asignarTurno` → se guarda en memoria, en el archivo y en Postgres →
 el servidor emite `nuevo_turno` a todos → la TV anima y anuncia.
 
+**Animaciones (modo liviano):** pensadas para computadores viejos. Solo hay animaciones cortas que ocurren una vez (al entrar a una página o al llamar un turno), animando solo movimiento y transparencia; no hay animaciones en bucle, desenfoques ni efectos que sigan al mouse. Archivos: `styles/animaciones.css` y `styles/animaciones-pro.css`.
+
 **Estilos:** el panel administrativo conserva sus colores originales. El tema vivo y todas las animaciones solo se aplican a las
 clases `.tema-vivo` (cajas y TV), `.anim-inicio` (inicio) y `.rp-pagina` (reportes).
 
@@ -364,6 +366,11 @@ npm run test:navegador --prefix server   # navegador real (Edge o Chrome)
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.2 — diciembre de 2026 · Modo liviano para computadores viejos
+- Las animaciones se dejaron básicas porque los PC de las asesoras se trababan: se quitaron la aurora, las burbujas, los rayos y el haz de luz giratorio, la inclinación 3D y el efecto imán, los brillos y pulsos en bucle y todos los desenfoques.
+- Se conservan, cortas y de una sola vez: entrada de cada página, número nuevo, confeti al llamar (8 piezas), sello *Turno llamado*, aviso grande del turno en la TV (fondo sólido), números de Después/Antes y la onda al hacer clic.
+- Los reportes también quedaron sin fondos animados ni destellos.
+
 ### 2.1 — 2 de diciembre de 2026 · Depuración y documentación
 - Depuración: se quitaron imports y funciones sin usar (cliente y servidor), restos del selector de voz y estilos de botones eliminados.
 - Se borraron archivos que ya no se usan: guías sueltas (`GUIA_TURNERO.md`, `docs/GUIA_*.md`, `credenciales/LEEME.md`),
@@ -423,10 +430,10 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 
 1. Al terminar un cambio, agrega una entrada **arriba** del [Historial de cambios](#14-historial-de-cambios):
    ```markdown
-   ### 2.2 — DD de mes de AAAA · Título corto
+   ### 2.3 — DD de mes de AAAA · Título corto
    - Qué cambió, en una línea por cambio (lo que ve el usuario primero; lo técnico después).
    ```
-   Sube la versión: cambio pequeño o arreglo → `2.1 → 2.2`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
+   Sube la versión: cambio pequeño o arreglo → `2.2 → 2.3`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
 2. Actualiza la tabla del inicio (versión y fecha) y cualquier sección afectada (guías, tablas, variables, pruebas).
 3. Marca o agrega tareas en [Pendientes](#15-pendientes).
 4. Vuelve a crear `DOCUMENTACION.txt` (texto normal, sale de este README):
