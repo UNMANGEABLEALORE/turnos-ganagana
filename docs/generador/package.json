@@ -1,1 +1,0 @@
-{"name":"generador-documentacion","private":true,"description":"Genera docs/Documentacion_Turnero_GanaGana.docx desde README.md","scripts":{"generar":"node generar-word.js"},"dependencies":{"docx":"^9.16.2"}}

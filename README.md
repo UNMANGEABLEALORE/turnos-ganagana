@@ -6,7 +6,7 @@ con reportes, gestión de novedades y alertas al celular por Telegram.
 
 > **Este es el único documento del proyecto.** Cada vez que haya un cambio, se actualiza la sección
 > [Historial de cambios](#14-historial-de-cambios) siguiendo las instrucciones de [Cómo actualizar este README](#16-cómo-actualizar-este-readme).
-> La versión en Word está en `docs/Documentacion_Turnero_GanaGana.docx`.
+> La misma documentación en texto normal (para leer o pasar a Word) está en `DOCUMENTACION.txt`.
 
 | Dato | Valor |
 |---|---|
@@ -192,7 +192,8 @@ Arquitectura **MVC** en el servidor y en el cliente:
 ```
 PROJEC GANAGANA/
 ├── README.md                    ← este documento (el único)
-├── docs/                        ← Documentacion_Turnero_GanaGana.docx (versión Word) y generador/ (crea el Word desde este README)
+├── DOCUMENTACION.txt            ← la misma documentación en texto normal (se crea desde este README)
+├── docs/                        ← generar-documentacion.js (crea DOCUMENTACION.txt)
 ├── credenciales/                ← secretos locales (Git los ignora; solo se suben ejemplo.env y ejemplo.administradores.json)
 ├── render.yaml                  ← configuración del servicio en Render
 ├── iniciar.bat                  ← arranque en Windows (instala, compila y abre el navegador)
@@ -368,7 +369,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 - Se borraron archivos que ya no se usan: guías sueltas (`GUIA_TURNERO.md`, `docs/GUIA_*.md`, `credenciales/LEEME.md`),
   el Word viejo y el script de migración a Supabase (ya se usó; queda en el historial de Git).
 - `.kiro/` (configuración del editor) ya no se sube a Git.
-- README único con toda la historia y documentación completa en Word (`docs/`).
+- README único con toda la historia y la documentación completa en texto normal (`DOCUMENTACION.txt`).
 
 ### 2.0 — 2 de diciembre de 2026 · Versión de lanzamiento
 - **Login:** el captcha queda desactivado en Render mientras no haya claves de hCaptcha (se activa solo al ponerlas).
@@ -428,10 +429,10 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    Sube la versión: cambio pequeño o arreglo → `2.1 → 2.2`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
 2. Actualiza la tabla del inicio (versión y fecha) y cualquier sección afectada (guías, tablas, variables, pruebas).
 3. Marca o agrega tareas en [Pendientes](#15-pendientes).
-4. Regenera el Word (sale de este README con portada, índice y números de página; no necesita tener Office):
+4. Vuelve a crear `DOCUMENTACION.txt` (texto normal, sale de este README):
    ```bash
-   npm install --prefix docs/generador     # solo la primera vez
-   npm run generar --prefix docs/generador # crea docs/Documentacion_Turnero_GanaGana.docx
+   node docs/generar-documentacion.js
    ```
-   Al abrirlo, Word pregunta si actualiza los campos: responde **Sí** para que el índice muestre los números de página.
+   Para pasarlo a Word: copia y pega; las tablas vienen separadas por tabulaciones
+   (en Word: seleccionarlas → *Insertar → Tabla → Convertir texto en tabla*).
 5. Sube todo junto: `git add -A && git commit -m "..." && git push origin main`.
