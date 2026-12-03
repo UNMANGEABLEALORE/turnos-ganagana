@@ -92,6 +92,8 @@ export interface ConfigAuth {
   hcaptchaPrueba: boolean;
   /** false = en producción sin HCAPTCHA_SITEKEY/HCAPTCHA_SECRET: el login está bloqueado. */
   hcaptchaDisponible?: boolean;
+  /** false = captcha desactivado (producción sin claves): se entra solo con usuario y contraseña. */
+  hcaptchaRequerido?: boolean;
   google: boolean;
   github: boolean;
 }

@@ -22,6 +22,7 @@ function configuracion(_req, res) {
     hcaptchaSitekey: captcha.SITEKEY,
     hcaptchaPrueba:  captcha.MODO_PRUEBA,
     hcaptchaDisponible: captcha.DISPONIBLE,
+    hcaptchaRequerido:  captcha.REQUERIDO,
     google: oauth.configurado(oauth.PROVEEDORES.google),
     github: oauth.configurado(oauth.PROVEEDORES.github)
   });

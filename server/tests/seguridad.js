@@ -283,11 +283,14 @@ async function main() {
     try {
       for (let i = 0; i < 40; i++) { try { await fetch(`${B2}/api/salud`); break; } catch { await dormir(250); } }
       const cfgSC = await (await fetch(`${B2}/api/auth/config`)).json();
-      check('producción sin claves de hCaptcha: se informa "no disponible" y no hay sitekey de prueba', cfgSC.hcaptchaDisponible === false && !cfgSC.hcaptchaSitekey && cfgSC.hcaptchaPrueba === false, JSON.stringify(cfgSC));
+      check('producción sin claves de hCaptcha: captcha desactivado y nunca se usan las claves de prueba', cfgSC.hcaptchaRequerido === false && !cfgSC.hcaptchaSitekey && cfgSC.hcaptchaPrueba === false, JSON.stringify(cfgSC));
+      const lgMal = await fetch(`${B2}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario: 'Ganaadmin', clave: 'clave-equivocada', consentimiento: true }) });
+      check('captcha desactivado: con la contraseña equivocada sigue sin entrar (401)', lgMal.status === 401 && !(lgMal.headers.get('set-cookie') || '').includes('gg_sid'), `status ${lgMal.status}`);
       const lgSC = await fetch(`${B2}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ usuario: 'Ganaadmin', clave: CLAVE, captcha: CAP, consentimiento: true }) });
-      check('producción sin claves: el login se rechaza (503) aunque el token sea el de prueba', lgSC.status === 503 && !(lgSC.headers.get('set-cookie') || '').includes('gg_sid'), `status ${lgSC.status}`);
-      check('el servidor avisa en su log que falta configurar hCaptcha', /hCaptcha NO configurado/.test(logSC), logSC.slice(0, 200));
+        body: JSON.stringify({ usuario: 'Ganaadmin', clave: CLAVE, consentimiento: true }) });
+      check('captcha desactivado: con usuario y contraseña correctos entra (sin token de captcha)', lgSC.status === 200 && (lgSC.headers.get('set-cookie') || '').includes('gg_sid'), `status ${lgSC.status}`);
+      check('el servidor avisa en su log que el captcha está desactivado', /hCaptcha DESACTIVADO/.test(logSC), logSC.slice(0, 200));
     } finally { try { sinClaves.kill('SIGKILL'); } catch {} }
   } finally {
     try { srv.kill('SIGKILL'); } catch {}

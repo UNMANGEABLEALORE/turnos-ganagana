@@ -27,6 +27,8 @@ export default function LoginAdmin({ onOk, aviso = '' }: { onOk: (a: Administrad
   const [espera,     setEspera]     = useState(0);
   const navigate = useNavigate();
   const captcha  = useCaptcha(cfg?.hcaptchaSitekey);
+  // Sin claves en el servidor (producción) el captcha está desactivado: se entra solo con usuario y contraseña
+  const captchaRequerido = cfg?.hcaptchaRequerido !== false;
 
   useEffect(() => {
     api<ConfigAuth>('/api/auth/config').then(r => setCfg(r.data)).catch(() => {});
@@ -50,7 +52,7 @@ export default function LoginAdmin({ onOk, aviso = '' }: { onOk: (a: Administrad
     e.preventDefault();
     if (espera > 0) return;
     if (!consent) { setErr('Debes autorizar el tratamiento de tus datos personales.'); return; }
-    if (!captcha.token) { setErr('Completa la verificación CAPTCHA.'); return; }
+    if (captchaRequerido && !captcha.token) { setErr('Completa la verificación CAPTCHA.'); return; }
     setLoading(true); setErr('');
     const r = await api<{ admin: Administrador }>('/api/auth/login', {
       method: 'POST',
@@ -121,15 +123,13 @@ export default function LoginAdmin({ onOk, aviso = '' }: { onOk: (a: Administrad
             <div className="al-captcha-wrap">
               <div ref={captcha.ref} />
               {cfg?.hcaptchaPrueba && <p className="al-captcha-hint">CAPTCHA en modo de prueba</p>}
-              {cfg?.hcaptchaDisponible === false && (
-                <p className="al-captcha-hint" role="alert">CAPTCHA no configurado en el servidor: el acceso está bloqueado.</p>
-              )}
+
             </div>
 
             {err && <div className="al-err" role="alert"><span>⚠️</span> {err}</div>}
 
             <button type="submit" className={`al-btn ${loading ? 'al-btn--loading' : ''}`}
-              disabled={loading || !captcha.token || !consent}>
+              disabled={loading || (captchaRequerido && !captcha.token) || !consent}>
               {loading ? <><span className="al-spinner" /> Verificando...</> : '🔐 Acceder al panel'}
             </button>
 
