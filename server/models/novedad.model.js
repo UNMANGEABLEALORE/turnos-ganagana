@@ -174,10 +174,7 @@ function listar({ estado = '', limite = 200 } = {}) {
   return lista.filter(filtro).slice(-n).reverse();
 }
 
-/** Solo para pruebas. */
-function _reiniciarMemoria() { lista = []; creando.clear(); }
-
 module.exports = {
   iniciar, crear, actualizar, liberar, listar, buscar, abiertaDeCaja, resumenCajas, pendientes,
-  ESTADOS, MAX_DESCRIPCION, MAX_SOLUCION, _reiniciarMemoria
+  ESTADOS, MAX_DESCRIPCION, MAX_SOLUCION
 };

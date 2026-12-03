@@ -2,15 +2,15 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import SelectorPage from './views/pages/SelectorPage';
-import CajaPage     from './views/pages/CajaPage';
-import AdminPage    from './views/pages/AdminPage';
-import DisplayPage  from './views/pages/DisplayPage';
+import CajaPage from './views/pages/CajaPage';
+import AdminPage from './views/pages/AdminPage';
+import DisplayPage from './views/pages/DisplayPage';
 import CookieBanner from './views/components/CookieBanner';
-// Los reportes (con Chart.js) se descargan solo al abrirlos: las cajas y la TV no cargan esa librería
-const ReportesPage = React.lazy(() => import('./views/pages/ReportesPage'));
 import './views/styles/global.css';
 import './views/styles/animaciones-pro.css';
 import { instalarEfectos } from './controllers/efectos';
+// Los reportes (con Chart.js) se descargan solo al abrirlos: las cajas y la TV no cargan esa librería
+const ReportesPage = React.lazy(() => import('./views/pages/ReportesPage'));
 
 // ── Título dinámico por ruta ──────────────────────────────────────────────────
 const TITULOS: Record<string, string> = {

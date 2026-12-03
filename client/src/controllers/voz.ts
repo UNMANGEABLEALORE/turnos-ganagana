@@ -68,23 +68,8 @@ function elegirVoz(): SpeechSynthesisVoice | null {
   return voces.find(v => v.name === guardada) || voces[0] || null;
 }
 
-/** Guarda la voz elegida por el usuario en este equipo ('' = automática). */
-export function elegirVozManual(nombre: string): void {
-  if (nombre) localStorage.setItem(CLAVE_VOZ, nombre); else localStorage.removeItem(CLAVE_VOZ);
-  vozElegida = elegirVoz();
-}
-
 export function vozDisponible(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
-}
-
-/** Texto para mostrar en pantalla: qué voz se usará (ayuda a diagnosticar en cada equipo). */
-export function infoVoz(): { ok: boolean; texto: string } {
-  if (!vozDisponible()) return { ok: false, texto: 'Este navegador no soporta voz' };
-  vozElegida = vozElegida || elegirVoz();
-  return vozElegida
-    ? { ok: true, texto: `Voz: ${vozElegida.name} (${vozElegida.lang})` }
-    : { ok: false, texto: 'Sin voz en español instalada: se usará la voz por defecto' };
 }
 
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {

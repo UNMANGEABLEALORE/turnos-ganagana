@@ -1,17 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { api } from '../../controllers/api';
-import { useSocket } from '../../controllers/useSocket';
-import { useCaptcha } from '../../controllers/useCaptcha';
-import { hablarTurno, vozDisponible } from '../../controllers/voz';
 import { formatTurno } from '../../models/formato';
-import type {
-  Administrador, ConfigAuth, EstadoCaja, RegistroHistorial
-} from '../../models/types';
-import {
-  validarClave, validarCorreo, validarEstablecimiento, validarGithub, validarNombreReal,
-  validarUsuario, validarVolumen, primerError
-} from '../../models/validaciones';
+import type { EstadoCaja } from '../../models/types';
 
 
 // ── Tarjeta de estado ─────────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { api } from '../../controllers/api';
 import { MAX_CAJAS } from '../../models/cajas';
 

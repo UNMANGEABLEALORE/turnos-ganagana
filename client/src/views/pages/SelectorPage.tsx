@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SERVER } from '../../controllers/api';
 import { colorCaja, listaCajas } from '../../models/cajas';
 import './SelectorPage.css';
-import '../styles/animaciones.css';  // animaciones de entrada, burbujas y botones
+import '../styles/animaciones.css'; // animaciones de entrada, burbujas y botones
 
 export default function SelectorPage() {
   const navigate = useNavigate();

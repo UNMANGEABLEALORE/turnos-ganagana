@@ -14,7 +14,6 @@ const GRACIA_MS = parseInt(process.env.GRACIA_MS) || 15000;
 let io = null;
 
 function setIo(instancia) { io = instancia; }
-function getIo() { return io; }
 
 function emitir(evento, datos) { if (io) io.emit(evento, datos); }
 
@@ -54,9 +53,6 @@ function intentarOcupar(socket, caja, clientId) {
   return { ok: true };
 }
 
-/** ¿Hay un equipo conectado usando esa caja ahora mismo? */
-function cajaEnUso(caja) { const o = ocupacion[caja]; return !!o && socketVivo(o.socketId); }
-
 /** Marca como "recién liberadas" las cajas de un socket que se desconectó. */
 function liberarSocket(socketId) {
   for (const occ of Object.values(ocupacion)) {
@@ -88,4 +84,4 @@ function cerrarSesionesDeAdmin(adminId, motivo = 'Tu usuario fue eliminado por e
   emitirPresencia();
 }
 
-module.exports = { emitirAdmins, emitirACaja, cerrarSesionesDeAdmin, cajaEnUso, setIo, getIo, emitir, emitirPresencia, intentarOcupar, liberarSocket, liberarCaja };
+module.exports = { emitirAdmins, emitirACaja, cerrarSesionesDeAdmin, setIo, emitir, emitirPresencia, intentarOcupar, liberarSocket, liberarCaja };

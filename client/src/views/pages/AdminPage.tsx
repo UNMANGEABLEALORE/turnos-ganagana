@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../controllers/api';
 import type { Administrador } from '../../models/types';
 import LoginAdmin from '../admin/LoginAdmin';

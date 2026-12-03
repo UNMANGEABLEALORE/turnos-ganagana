@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSocket } from '../../controllers/useSocket';
 import { formatTurno, formatoHora12 } from '../../models/formato';
-import { encolarLlamado, cancelarLlamado, alIniciarSerie, infoVoz, listarVoces, elegirVozManual, avisarSiSeBloquea } from '../../controllers/voz';
+import { encolarLlamado, cancelarLlamado, alIniciarSerie, avisarSiSeBloquea } from '../../controllers/voz';
 import type { TurnoLlamado } from '../../models/types';
 import { hexCajaVivo, textoCajaVivo } from '../../models/cajas';
 import { letras } from '../../controllers/efectos';
 import './DisplayPage.css';
-import '../styles/tema-vivo.css';   // tema vivo GanaGana (solo cajas y pantalla pública)
-import '../styles/animaciones.css';  // animaciones extra (burbujas, confeti, ondas…)
+import '../styles/tema-vivo.css'; // tema vivo GanaGana (solo cajas y pantalla pública)
+import '../styles/animaciones.css'; // animaciones extra (burbujas, confeti, ondas…)
 
 export default function DisplayPage() {
   // Cada turno que llega se pone en la fila de anuncios (aunque lleguen dos seguidos). Lo que ya estaba en pantalla al abrir NO se anuncia.
@@ -57,7 +57,7 @@ export default function DisplayPage() {
 
   useEffect(() => { avisarSiSeBloquea(() => setVozBloqueada(true)); return () => avisarSiSeBloquea(null); }, []);
 
-  // /pantalla?auto=1 → se activa sola (la abre scripts/abrir-pantalla.bat en modo kiosko con permiso de sonido).
+  // /pantalla?auto=1 → se activa sola (útil en un equipo en modo kiosko con permiso de sonido).
   // Si el navegador aun así bloquea la voz, aparece el botón rojo para activarla con un toque.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('auto') === '1') activar();
@@ -86,21 +86,15 @@ export default function DisplayPage() {
     encolarLlamado(t.turno, t.caja, 2);
   }
 
-  const [vozTxt, setVozTxt] = useState({ ok: true, texto: '' });
   const [sinVoz, setSinVoz] = useState(false);
-  const [voces, setVoces] = useState<string[]>([]);
-  const [vozSel, setVozSel] = useState<string>(localStorage.getItem('gg_voz_latam') || '');
   useEffect(() => {
     if (!activado) return;
-    const refrescar = () => { setVozTxt(infoVoz()); setVoces(listarVoces().map(v => v.name)); };
-    refrescar();
-    const t = setInterval(refrescar, 2000);     // las voces cargan de forma asíncrona
     // Smart TV: muchos navegadores de televisor no traen voces. Si a los 6 s no hay ninguna, se avisa en pantalla.
     const aviso = setTimeout(() => {
       const sinSoporte = !('speechSynthesis' in window) || window.speechSynthesis.getVoices().length === 0;
       setSinVoz(sinSoporte);
     }, 6000);
-    return () => { clearInterval(t); clearTimeout(aviso); };
+    return () => clearTimeout(aviso);
   }, [activado]);
 
   function activar() {

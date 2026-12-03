@@ -1,17 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../controllers/api';
 import { useSocket } from '../../controllers/useSocket';
-import { useCaptcha } from '../../controllers/useCaptcha';
 import { hablarTurno, vozDisponible } from '../../controllers/voz';
 import { formatTurno } from '../../models/formato';
 import type {
-  Administrador, ConfigAuth, EstadoCaja, RegistroHistorial
+Administrador,RegistroHistorial
 } from '../../models/types';
-import {
-  validarClave, validarCorreo, validarEstablecimiento, validarGithub, validarNombreReal,
-  validarUsuario, validarVolumen, primerError
-} from '../../models/validaciones';
+import { validarEstablecimiento, validarVolumen, primerError } from '../../models/validaciones';
 import BienvenidaModal from './BienvenidaModal';
 import TarjetaEstado from './TarjetaEstado';
 import MiCuenta from './MiCuenta';

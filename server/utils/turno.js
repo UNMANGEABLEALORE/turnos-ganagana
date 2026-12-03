@@ -4,7 +4,6 @@
  * Solo se usan las letras A, B, C, D y E.
  */
 const LETRAS = 'ABCDE';
-const CICLO  = LETRAS.length * 100;          // 500 turnos por vuelta
 
 function formatTurno(n) {
   const num = parseInt(n, 10);
@@ -17,4 +16,4 @@ function parseTurno(texto) {
   const m = /^([A-Ea-e])(\d{2})$/.exec(String(texto ?? '').trim());
   return m ? LETRAS.indexOf(m[1].toUpperCase()) * 100 + Number(m[2]) : null;
 }
-module.exports = { formatTurno, parseTurno, LETRAS, CICLO };
+module.exports = { formatTurno, parseTurno, LETRAS };

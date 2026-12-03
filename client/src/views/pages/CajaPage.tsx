@@ -5,8 +5,8 @@ import { formatTurno } from '../../models/formato';
 import { validarCaja } from '../../models/validaciones';
 import { colorCaja, listaCajas, MAX_CAJAS } from '../../models/cajas';
 import './CajaPage.css';
-import '../styles/tema-vivo.css';   // tema vivo GanaGana (solo cajas y pantalla pública)
-import '../styles/animaciones.css';  // animaciones extra (burbujas, confeti…)
+import '../styles/tema-vivo.css'; // tema vivo GanaGana (solo cajas y pantalla pública)
+import '../styles/animaciones.css'; // animaciones extra (burbujas, confeti…)
 import ReportarNovedad from '../components/ReportarNovedad';
 
 // "Devolver turno" (botón y F8) está DESHABILITADO por decisión del dueño. El botón se sigue viendo.

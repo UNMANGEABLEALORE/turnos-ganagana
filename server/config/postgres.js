@@ -140,7 +140,6 @@ async function conectar() {
 }
 
 const conectado = () => !!pool;
-const obtenerCliente = () => cliente;
 
 async function cerrar() {
   if (!pool) return;
@@ -148,4 +147,4 @@ async function cerrar() {
   await (cliente === 'pglite' ? p.close() : p.end()).catch(() => {});
 }
 
-module.exports = { configurado, conectar, conectado, consulta, cerrar, obtenerCliente, ESQUEMA };
+module.exports = { configurado, conectar, conectado, consulta, cerrar, ESQUEMA };

@@ -1,4 +1,4 @@
-﻿import { io, type Socket } from 'socket.io-client';
+import { io, type Socket } from 'socket.io-client';
 
 /**
  * En desarrollo (Vite con proxy): URL vacía → el proxy redirige al servidor local.

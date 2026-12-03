@@ -300,9 +300,6 @@
   content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--gv-verde);
   animation: gv-pulso-punto 2s ease-out infinite;
 }
-.tema-vivo select.dp-test-voz { max-width: 14rem; text-overflow: ellipsis; }   /* sin "Probar voz": el selector no se estira */
-.tema-vivo .dp-test-voz { border-color: transparent; transition: background-color 0.2s, transform 0.2s var(--gv-ease); }
-.tema-vivo .dp-test-voz:hover { background: var(--gv-amarillo); transform: translateY(-2px); }
 
 .tema-vivo .dp-footer {
   background: var(--gv-verde-prof);

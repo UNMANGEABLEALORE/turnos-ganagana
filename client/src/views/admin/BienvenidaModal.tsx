@@ -1,17 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { api } from '../../controllers/api';
-import { useSocket } from '../../controllers/useSocket';
-import { useCaptcha } from '../../controllers/useCaptcha';
-import { hablarTurno, vozDisponible } from '../../controllers/voz';
-import { formatTurno } from '../../models/formato';
+import { useEffect } from 'react';
 import type {
-  Administrador, ConfigAuth, EstadoCaja, RegistroHistorial
+Administrador
 } from '../../models/types';
-import {
-  validarClave, validarCorreo, validarEstablecimiento, validarGithub, validarNombreReal,
-  validarUsuario, validarVolumen, primerError
-} from '../../models/validaciones';
 
 
 // ── Bienvenida post-login (según el administrador) ───────────────────────────

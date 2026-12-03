@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import socket from './socket';
 import type {
-  AckSocket, ConfigSistema, EstadoCaja, EstadoSistema, Presencia
+AckSocket,ConfigSistema,EstadoCaja,EstadoSistema,Presencia
 } from '../models/types';
 import { validarCaja } from '../models/validaciones';
 import { MAX_CAJAS } from '../models/cajas';

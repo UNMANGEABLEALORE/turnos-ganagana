@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../controllers/api';
 import { formatTurno } from '../../models/formato';
 import type { EstadoNovedad, Novedad } from '../../models/types';

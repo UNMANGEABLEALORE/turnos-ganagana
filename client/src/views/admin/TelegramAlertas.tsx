@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../controllers/api';
 
 interface Estado { activo: boolean; bot: string; vinculado: boolean; nombre: string; desde: string | null; total: number; }
