@@ -17,7 +17,7 @@ export function instalarEfectos(): void {
   const reducido = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
   document.addEventListener('pointerdown', e => {
-    if (reducido?.matches) return;
+    if (reducido?.matches || document.documentElement.classList.contains('sin-animaciones')) return;
     const boton = (e.target as HTMLElement | null)?.closest?.('button, .btn') as HTMLElement | null;
     if (!boton || !boton.closest(ZONAS) || (boton as HTMLButtonElement).disabled) return;
     const r = boton.getBoundingClientRect();

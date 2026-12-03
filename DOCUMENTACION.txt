@@ -83,6 +83,11 @@ Reportar una novedad (el usuario no se presentó, problema con documentos, error
    3. El turno queda marcado "⚠️ Con novedad" y no puedes llamar otro hasta que el administrador lo resuelva. El número no se pierde ni avanza.
    4. Cuando el administrador lo libere verás un aviso verde con su solución y continúas con el mismo turno.
 
+Si el computador es lento (todo en uno viejo)
+
+   • Abre una vez tu caja con ?animaciones=no al final (ejemplo: …/caja/2?animaciones=no). El equipo lo recuerda y la caja queda sin animaciones, más rápida. Para volver: ?animaciones=si.
+   • En equipos con 2 núcleos o 4 GB de RAM o menos se activa solo.
+
 Señales
 
    • Punto verde Conectada = todo bien. Sin conexión o Este equipo no tiene internet = revisa el cable o el Wi-Fi; la caja se reconecta sola.
@@ -217,7 +222,7 @@ Arquitectura MVC en el servidor y en el cliente:
 
 Flujo de un llamado: la caja emite llamar_turno por Socket.IO → socket.controller valida que ese equipo ocupe la caja, que no tenga novedad abierta y el anti-rebote → turno.model.asignarTurno → se guarda en memoria, en el archivo y en Postgres → el servidor emite nuevo_turno a todos → la TV anima y anuncia.
 
-Animaciones (modo liviano): pensadas para computadores viejos. Solo hay animaciones cortas que ocurren una vez (al entrar a una página o al llamar un turno), animando solo movimiento y transparencia; no hay animaciones en bucle, desenfoques ni efectos que sigan al mouse. Archivos: styles/animaciones.css y styles/animaciones-pro.css.
+Animaciones (modo liviano): pensadas para computadores viejos. Solo hay animaciones cortas que ocurren una vez (al entrar a una página o al llamar un turno), animando solo movimiento y transparencia; no hay animaciones en bucle, desenfoques ni efectos que sigan al mouse. Archivos: styles/animaciones.css y styles/animaciones-pro.css. Modo sin animaciones: main.tsx agrega la clase sin-animaciones si el equipo es débil (2 núcleos o menos, o 4 GB de RAM o menos) o si se abrió con ?animaciones=no (se guarda en el equipo; ?animaciones=si lo quita). En ese modo no hay animaciones, confeti, aviso grande ni ondas, y los gráficos salen sin animar. La prueba npm run test:rendimiento --prefix server mide los dos modos con un procesador 6 veces más lento.
 
 Estilos: el panel administrativo conserva sus colores originales. El tema vivo y todas las animaciones solo se aplican a las clases .tema-vivo (cajas y TV), .anim-inicio (inicio) y .rp-pagina (reportes).
 
@@ -299,6 +304,7 @@ seguridad.js	Ataques (SQL, inyección, fuerza bruta, inundación, cabeceras), co
 operacion.js	Reinicio diario, Supabase (PGlite), fijar número, cajas, actividad, novedades, reportes	102
 telegram.js	Bot contra un Telegram simulado: vinculación, alertas, comandos, seguridad	24
 navegador.js	F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, consola sin errores	44
+rendimiento.js	Caja y TV en un PC 6 veces más lento: fluidez, congelamientos y tiempo en mostrar el turno (npm run test:rendimiento --prefix server)	7
 
 Despliegue en Render
 
@@ -314,6 +320,7 @@ Despliegue en Render
 Problema	Solución
 Render tarda ~30 s en abrir	El plan gratis se duerme sin visitas. Espera y recarga.
 Veo la versión anterior	Recarga con Ctrl + F5.
+La caja o la TV se traba (PC viejo / todo en uno)	Abre la página una vez con ?animaciones=no al final. El equipo lo recuerda.
 "Caja X no disponible"	Otro equipo la tiene abierta. Espera ~15 s o pide al administrador Liberar caja.
 La caja no deja llamar	Revisa si tiene una novedad pendiente o si está desactivada.
 La TV no suena	Toca Activar pantalla o el botón rojo; sube el volumen. Si el TV no tiene voz, usa un dispositivo con Chrome.
@@ -336,6 +343,10 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    • Las animaciones se dejaron básicas porque los PC de las asesoras se trababan: se quitaron la aurora, las burbujas, los rayos y el haz de luz giratorio, la inclinación 3D y el efecto imán, los brillos y pulsos en bucle y todos los desenfoques.
    • Se conservan, cortas y de una sola vez: entrada de cada página, número nuevo, confeti al llamar (8 piezas), sello Turno llamado, aviso grande del turno en la TV (fondo sólido), números de Después/Antes y la onda al hacer clic.
    • Los reportes también quedaron sin fondos animados ni destellos.
+   • El número de la caja pasó a color sólido (el degradado en un texto tan grande era lo que más trababa) y el botón Asignando… ya no tiene franjas animadas.
+   • En la TV el reloj se redibuja solo, sin redibujar toda la pantalla cada segundo.
+   • Modo sin animaciones para todo en uno: automático en equipos débiles o con ?animaciones=no. Medido con un procesador 6 veces más lento: ~57 cuadros/s y congelamientos de máx. ~0,1 s (con animaciones básicas: ~44 cuadros/s y tirones de ~0,3–0,4 s al anunciar).
+   • Nueva prueba rendimiento.js.
 
 
 2.1 — 2 de diciembre de 2026 · Depuración y documentación

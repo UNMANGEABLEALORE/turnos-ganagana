@@ -8,7 +8,8 @@ Chart.defaults.color = '#2A5747';
 Chart.defaults.plugins.legend.labels.usePointStyle = true;
 // Solo se cambian las propiedades: reemplazar el objeto entero rompe el motor de animación de Chart.js
 if (Chart.defaults.animation) {
-  Chart.defaults.animation.duration = 1100;
+  const sinAnimaciones = document.documentElement.classList.contains('sin-animaciones');
+  Chart.defaults.animation.duration = sinAnimaciones ? 0 : 700;   // modo sin animaciones: los gráficos salen de una
   Chart.defaults.animation.easing = 'easeOutQuart';
 }
 

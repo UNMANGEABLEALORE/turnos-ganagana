@@ -83,13 +83,11 @@
   animation: gv-sube 0.55s var(--gv-ease) 0.08s both;
 }
 .tema-vivo .turno-label { color: var(--gv-verde-gris); }
+/* Color sólido (no degradado): un texto tan grande con degradado se repinta en cada cuadro y traba los PC viejos */
 .tema-vivo .turno-numero {
-  color: var(--gv-verde-medio);
-  background: linear-gradient(135deg, var(--gv-verde-osc) 0%, var(--gv-verde) 100%);
-  -webkit-background-clip: text; background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--gv-verde-osc);
   display: inline-block;
-  animation: gv-numero 0.5s var(--gv-rebote) both;   /* se repite en cada turno nuevo (cambia la key) */
+  animation: gv-numero 0.4s ease-out both;   /* se repite en cada turno nuevo (cambia la key) */
 }
 .tema-vivo .turno-caja-txt { color: var(--gv-verde-gris); }
 /* Sin turno todavía: "---" en verde muy claro */
@@ -142,11 +140,8 @@
 }
 .tema-vivo .btn-llamar:hover:not(:disabled)::after { animation: gv-destello 0.8s ease-out; }
 /* Mientras se asigna el turno: franjas en movimiento */
-.tema-vivo .btn-llamar.btn--cargando {
-  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.18) 0 0.75rem, transparent 0.75rem 1.5rem);
-  background-size: 200% 100%;
-  animation: gv-franjas 0.8s linear infinite;
-}
+/* Mientras se asigna el turno: botón un poco más claro (sin franjas animadas, que repintan en cada cuadro) */
+.tema-vivo .btn-llamar.btn--cargando { opacity: 0.8; }
 
 /* Botón "Devolver turno" */
 .tema-vivo .btn-devolver {
@@ -376,7 +371,6 @@
 }
 @keyframes gv-pulso-punto { 0% { transform: scale(1); opacity: 0.6; } 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes gv-destello    { to { transform: skewX(-20deg) translateX(600%); } }
-@keyframes gv-franjas     { to { background-position: -3rem 0; } }
 
 /* ═══════════ Movimiento reducido (preferencia del sistema operativo) ═══════════
    Se apagan las animaciones decorativas. El aviso de llamado (.dp-llamada-flash)

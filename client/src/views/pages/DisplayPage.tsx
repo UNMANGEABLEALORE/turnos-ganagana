@@ -9,6 +9,16 @@ import './DisplayPage.css';
 import '../styles/tema-vivo.css'; // tema vivo GanaGana (solo cajas y pantalla pública)
 import '../styles/animaciones.css'; // animaciones extra (burbujas, confeti, ondas…)
 
+/** Reloj en su propio componente: cada segundo se redibuja SOLO la hora, no toda la pantalla (clave en equipos lentos). */
+function Reloj() {
+  const [hora, setHora] = useState(() => formatoHora12(new Date()));   // 5:54:09 PM (no hora militar)
+  useEffect(() => {
+    const t = setInterval(() => setHora(formatoHora12(new Date())), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return <span className="dp-clock">{hora}</span>;
+}
+
 export default function DisplayPage() {
   // Cada turno que llega se pone en la fila de anuncios (aunque lleguen dos seguidos). Lo que ya estaba en pantalla al abrir NO se anuncia.
   const { connected, estado, config } = useSocket({
@@ -36,16 +46,6 @@ export default function DisplayPage() {
   const pasado   = ultimos[1] || null;                  // ANTES: el turno llamado justo antes
   const futuro   = typeof estado?.contador === 'number' ? estado.contador : null;   // DESPUÉS: el próximo número que se llamará
 
-  // Reloj
-  const [hora, setHora] = useState('');
-  useEffect(() => {
-    const tick = () => {
-      setHora(formatoHora12(new Date()));      // 5:54:09 PM (no hora militar)
-    };
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, []);
 
   // Sincronizar config de audio
   useEffect(() => {
@@ -195,9 +195,7 @@ export default function DisplayPage() {
         <img className="dp-header-logo dp-logo-gg" src="/logo-ganagana.png" alt="GanaGana" width="1024" height="410" />
         <div className="dp-header-name">{config?.establecimiento || 'GanaGana'}</div>
         <div className="dp-header-right">
-          <span className="dp-clock">
-            {hora.split(':').map((p, i) => <React.Fragment key={i}>{i > 0 && <span className="gv-dos-puntos">:</span>}{p}</React.Fragment>)}
-          </span>
+          <Reloj />
           <span className={`dp-conn ${connected ? 'dp-conn--on' : 'dp-conn--off'}`}>
             <span className="dp-conn-dot" />
             {connected ? 'En línea' : 'Sin conexión'}

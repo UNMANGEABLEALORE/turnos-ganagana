@@ -39,7 +39,24 @@ function TransicionRuta({ children }: { children: React.ReactNode }) {
   return <div key={pathname} className="gv-ruta-anim">{children}</div>;
 }
 
-instalarEfectos();   // ondas al hacer clic, inclinación 3D e imán (solo en cajas, pantalla, inicio y reportes)
+/**
+ * Modo SIN animaciones (para todo en uno y PC viejos):
+ *   · se activa solo si el equipo es débil (2 núcleos o menos, o 4 GB de RAM o menos);
+ *   · a mano: abrir cualquier página con ?animaciones=no (este equipo lo recuerda) o ?animaciones=si para volver.
+ */
+function aplicarModoAnimaciones() {
+  try {
+    const q = new URLSearchParams(window.location.search).get('animaciones');
+    if (q === 'no' || q === 'si') localStorage.setItem('gg_animaciones', q);
+    const pref = localStorage.getItem('gg_animaciones');
+    const nucleos = navigator.hardwareConcurrency || 8;
+    const memoria = (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 8;
+    const debil = nucleos <= 2 || memoria <= 4;
+    if (pref === 'no' || (pref !== 'si' && debil)) document.documentElement.classList.add('sin-animaciones');
+  } catch { /* sin localStorage: se queda con animaciones básicas */ }
+}
+aplicarModoAnimaciones();
+instalarEfectos();   // onda al hacer clic (solo en cajas, pantalla, inicio y reportes)
 
 // Permite que la app abra aunque el equipo se quede sin internet (ver public/sw.js)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

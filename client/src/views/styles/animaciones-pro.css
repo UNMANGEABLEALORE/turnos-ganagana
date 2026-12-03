@@ -50,3 +50,13 @@
   .gv-takeover, .gv-ripple { display: none !important; }
   .gv-ruta-anim, .gv-flip span, .rp-esqueleto i { animation: none !important; }
 }
+
+/* ═════════════ MODO SIN ANIMACIONES (todo en uno / PC viejos) ═════════════
+   Lo activa main.tsx (equipo débil o ?animaciones=no). Solo afecta cajas, pantalla, inicio y reportes. */
+.sin-animaciones .tema-vivo *, .sin-animaciones .tema-vivo *::before, .sin-animaciones .tema-vivo *::after,
+.sin-animaciones .anim-inicio *, .sin-animaciones .anim-inicio *::before, .sin-animaciones .anim-inicio *::after,
+.sin-animaciones .rp-pagina *, .sin-animaciones .rp-pagina *::before, .sin-animaciones .rp-pagina *::after,
+.sin-animaciones .gv-ruta-anim { animation: none !important; transition: none !important; }
+.sin-animaciones .gv-takeover, .sin-animaciones .gv-confeti, .sin-animaciones .gv-ripple, .sin-animaciones .turno-ok { display: none !important; }
+/* Sin animación el borde amarillo quedaría fijo: se oculta (el número grande ya cambia al instante) */
+.sin-animaciones .tema-vivo .dp-llamada-flash { display: none !important; }
