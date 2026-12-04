@@ -60,7 +60,8 @@ async function revisar() {
     tiempoReal: { nombre: 'Tiempo real (sockets)', estado: io ? 'ok' : 'falla', detalle: io ? `${io.engine?.clientsCount ?? 0} equipos conectados` : 'Socket.IO no está activo' },
     pantalla: {
       nombre: 'Pantalla de la TV',
-      estado: p.pantalla.falla ? 'falla' : p.pantalla.conectada ? 'ok' : horario ? 'falla' : 'apagado',
+      // Desconectada en horario = AVISO (el turnero funciona; solo falta abrir /pantalla). Igual llega el Telegram.
+      estado: p.pantalla.falla ? 'falla' : p.pantalla.conectada ? 'ok' : horario ? 'aviso' : 'apagado',
       detalle: p.pantalla.falla ? p.pantalla.detalle : p.pantalla.conectada ? 'Conectada' : horario ? 'No está conectada en horario de atención' : 'Fuera de horario'
     },
     telegram: {
@@ -90,7 +91,9 @@ async function revisar() {
   const general = lista.some(c => c.estado === 'falla') ? 'falla' : lista.some(c => c.estado === 'aviso') ? 'aviso' : 'ok';
 
   ultima = { t: new Date(ahora).toISOString(), general, horario, componentes, cajas };
-  historial.push({ t: ahora, estado: general, fallas: Object.entries(componentes).filter(([, c]) => c.estado === 'falla').map(([k]) => k) });
+  // "Caído" de verdad = falla el núcleo (servidor, base de datos o sockets). La TV o una caja apagada no bajan la disponibilidad.
+  const nucleoCaido = ['servidor', 'baseDatos', 'tiempoReal'].some(k => componentes[k]?.estado === 'falla');
+  historial.push({ t: ahora, estado: nucleoCaido ? 'falla' : general === 'ok' ? 'ok' : 'aviso', fallas: Object.entries(componentes).filter(([, c]) => c.estado === 'falla').map(([k]) => k) });
   if (historial.length > HISTORIAL_MAX) historial.splice(0, historial.length - HISTORIAL_MAX);
 
   avisarCambios(componentes);
@@ -103,17 +106,20 @@ function avisarCambios(componentes) {
   for (const [clave, c] of Object.entries(componentes)) {
     if (clave === 'novedades' || clave === 'telegram') continue;           // las novedades ya avisan por su lado
     const antes = estadoPrevio[clave] || 'ok';
-    malasSeguidas[clave] = c.estado === 'falla' ? (malasSeguidas[clave] || 0) + 1 : 0;
+    // "Mala" = falla, o la TV desconectada en horario (es aviso, pero conviene saberlo)
+    const mala = c.estado === 'falla' || (clave === 'pantalla' && c.estado === 'aviso');
+    malasSeguidas[clave] = mala ? (malasSeguidas[clave] || 0) + 1 : 0;
     const confirmada = malasSeguidas[clave] >= 2;
-    if (confirmada && antes !== 'falla') {
-      estadoPrevio[clave] = 'falla';
-      registrar('falla', c.nombre, c.detalle);
-      telegram.alertarSistema?.(`🚨 <b>${telegram.esc(c.nombre)}: FALLA</b>\n${telegram.esc(c.detalle)}\n\n${PRIMER_PASO[clave] || ''}`);
-    } else if (c.estado !== 'falla' && antes === 'falla') {
+    if (confirmada && antes !== 'mala') {
+      estadoPrevio[clave] = 'mala';
+      registrar(c.estado, c.nombre, c.detalle);
+      const titulo = c.estado === 'falla' ? `🚨 <b>${telegram.esc(c.nombre)}: FALLA</b>` : `⚠️ <b>${telegram.esc(c.nombre)}: desconectada</b>`;
+      telegram.alertarSistema?.(`${titulo}\n${telegram.esc(c.detalle)}\n\n${PRIMER_PASO[clave] || ''}`);
+    } else if (!mala && antes === 'mala') {
       estadoPrevio[clave] = c.estado;
       registrar('recuperado', c.nombre, c.detalle);
       telegram.alertarSistema?.(`✅ <b>${telegram.esc(c.nombre)}: funcionando otra vez</b>\n${telegram.esc(c.detalle)}`);
-    } else if (c.estado !== 'falla') {
+    } else if (!mala) {
       estadoPrevio[clave] = c.estado;
     }
   }
@@ -131,7 +137,7 @@ const PRIMER_PASO = {
 function registrar(tipo, componente, detalle) {
   eventos.unshift({ t: new Date().toISOString(), tipo, componente, detalle });
   if (eventos.length > 50) eventos.length = 50;
-  console.log(`${tipo === 'falla' ? '🚨' : '✅'} Vigilancia: ${componente} — ${detalle}`);
+  console.log(`${tipo === 'falla' ? '🚨' : tipo === 'aviso' ? '⚠️' : '✅'} Vigilancia: ${componente} — ${detalle}`);
 }
 
 function formatoDuracion(ms) {

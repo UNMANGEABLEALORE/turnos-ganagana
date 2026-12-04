@@ -122,11 +122,11 @@ async function main() {
     const vuelve = await esperarMsg(555, /Pantalla de la TV: funcionando otra vez/, 6000);
     check('la TV se conecta: llega "✅ Pantalla de la TV: funcionando otra vez"', !!vuelve, JSON.stringify(de(555).slice(-2).map(x => x.text.slice(0, 60))));
     tv.close();
-    const cae = await esperarMsg(555, /Pantalla de la TV: FALLA/, 8000);
-    check('la TV se desconecta en horario: en segundos llega "🚨 Pantalla de la TV: FALLA" con el primer paso a seguir',
+    const cae = await esperarMsg(555, /Pantalla de la TV: desconectada/, 8000);
+    check('la TV se desconecta en horario: en segundos llega "⚠️ Pantalla de la TV: desconectada" con el primer paso a seguir',
       !!cae && /Activar pantalla/.test(cae.text) && /\/admin\/estado/.test(cae.text), cae ? cae.text.slice(0, 200) : 'no llegó');
     const salud = await (await fetch(`${BASE}/api/salud`)).json();
-    check('/api/salud (lo que lee el vigilante externo) informa el estado general y de la TV', salud.ok === true && salud.tv === 'falla' && ['aviso', 'falla'].includes(salud.general), JSON.stringify(salud));
+    check('/api/salud (lo que lee el vigilante externo) informa el estado general y de la TV', salud.ok === true && salud.tv === 'aviso' && salud.general === 'aviso', JSON.stringify(salud));
 
     seccion('Aviso cuando el administrador libera el turno');
     const nov = (await api('/api/novedades?estado=abiertas')).j.novedades[0];
