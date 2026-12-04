@@ -339,13 +339,12 @@ Revisar Render cada 10 s también lo mantiene despierto: ya no tarda en abrir po
 
 13.2 Instalar el vigilante externo y la página pública (una sola vez)
 ---------------------------------------------------------------------
-   1. Supabase → SQL Editor → New query: pega todo server/database/vigilante.sql y pulsa Run.
-   2. En otra consulta, pon el token del bot (el mismo de Render) y ejecútala: update public.vigilante_config set telegram_token = 'TU_TOKEN' where id = 1;
-   3. Prueba el aviso: select public.vigilante_telegram('🧪 Prueba del vigilante externo'); → debe llegarte al celular.
-   4. Revisa que vigila: a los 30 s, select * from public.vigilante_revisiones order by cuando desc limit 5; debe mostrar filas con ok = true.
-   5. Clave pública: Supabase → Project Settings → API Keys → copia la Publishable key (o la anon public) y pégala en docs/config.js (supabaseClavePublica). Esa clave está hecha para páginas web: solo deja leer el historial del vigilante.
-   6. GitHub Pages: GitHub → repositorio → Settings → Pages → Source: Deploy from a branch → rama main, carpeta /docs → Save. A los 1–2 minutos abre https://unmangeablealore.github.io/turnos-ganagana/.
-   7. (Opcional) UptimeRobot: uptimerobot.com → Add New Monitor → HTTP(s) → https://turnos-ganagana.onrender.com/api/salud → intervalo 5 min → alerta a tu correo.
+   1. Automático (desde v2.3.1): al arrancar, Render ejecuta server/database/vigilante.sql en Supabase y copia su TELEGRAM_BOT_TOKEN (server/services/vigilanteExterno.service.js). La primera vez llega a Telegram "🛰️ Vigilante externo instalado". En los Logs de Render debe salir 🛰️ Vigilante externo listo en Supabase. Se apaga con VIGILANTE_EXTERNO=no. Manual (solo si el log muestra un error): Supabase → SQL Editor → pega vigilante.sql → Run, y luego update public.vigilante_config set telegram_token = 'TU_TOKEN' where id = 1;
+   2. Probar el aviso a mano (opcional): select public.vigilante_telegram('🧪 Prueba del vigilante externo');
+   3. Revisa que vigila: a los 30 s, select * from public.vigilante_revisiones order by cuando desc limit 5; debe mostrar filas con ok = true.
+   4. Clave pública: Supabase → Project Settings → API Keys → copia la Publishable key (o la anon public) y pégala en docs/config.js (supabaseClavePublica). Esa clave está hecha para páginas web: solo deja leer el historial del vigilante.
+   5. GitHub Pages: GitHub → repositorio → Settings → Pages → Source: Deploy from a branch → rama main, carpeta /docs → Save. A los 1–2 minutos abre https://unmangeablealore.github.io/turnos-ganagana/.
+   6. (Opcional) UptimeRobot: uptimerobot.com → Add New Monitor → HTTP(s) → https://turnos-ganagana.onrender.com/api/salud → intervalo 5 min → alerta a tu correo.
 
 NOTA: GitHub Pages gratis solo funciona con el repositorio público. Si algún día se hace privado, la página externa se puede publicar en Netlify o Cloudflare Pages (gratis) apuntando a la carpeta docs/.
 
