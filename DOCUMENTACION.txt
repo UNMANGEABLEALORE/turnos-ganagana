@@ -347,6 +347,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    • En la TV el reloj se redibuja solo, sin redibujar toda la pantalla cada segundo.
    • Modo sin animaciones para todo en uno: automático en equipos débiles o con ?animaciones=no. Medido con un procesador 6 veces más lento: ~57 cuadros/s y congelamientos de máx. ~0,1 s (con animaciones básicas: ~44 cuadros/s y tirones de ~0,3–0,4 s al anunciar).
    • Nueva prueba rendimiento.js.
+   • El panel admin (Operación del día y Agregar caja) ya entrega los enlaces de las cajas y de la TV con ?animaciones=no.
 
 
 2.1 — 2 de diciembre de 2026 · Depuración y documentación

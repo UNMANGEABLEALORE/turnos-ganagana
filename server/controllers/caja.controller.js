@@ -63,7 +63,8 @@ async function cambiarCantidad(req, res) {
   tiempoReal.emitir('estado_actualizado', turnoModel.getEstado());
   tiempoReal.emitirPresencia();
 
-  const enlace = `${direccionPublica(req)}/caja/${accion === 'agregar' ? nuevo : total}`;
+  // Versión liviana (sin animaciones) para los computadores de las asesoras
+  const enlace = `${direccionPublica(req)}/caja/${accion === 'agregar' ? nuevo : total}?animaciones=no`;
   await actividad.registrar(req.admin, accion === 'agregar' ? 'Agregó una caja' : 'Quitó una caja',
     accion === 'agregar' ? `Caja ${nuevo} (ahora hay ${nuevo})` : `Caja ${total} (ahora hay ${nuevo})`, req.ip);
   res.json({ ok: true, numCajas: nuevo, caja: accion === 'agregar' ? nuevo : total, enlace });

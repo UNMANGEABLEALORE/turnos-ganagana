@@ -63,14 +63,18 @@ export default function EstadoSistema({ numCajas }: { numCajas?: number }) {
         {listaCajas(numCajas ?? s.numCajas ?? 4).map(c => (
           <div key={c} className="admin-url-row">
             <span className="admin-url-label">🖥️ Caja {c}</span>
-            <code className="admin-url-code">{`${s.direccion}/caja/${c}`}</code>
+            <code className="admin-url-code">{`${s.direccion}/caja/${c}?animaciones=no`}</code>
           </div>
         ))}
         <div className="admin-url-row">
           <span className="admin-url-label">📺 Smart TV</span>
-          <code className="admin-url-code">{`${s.direccion}/pantalla`}</code>
+          <code className="admin-url-code">{`${s.direccion}/pantalla?animaciones=no`}</code>
         </div>
       </div>
+      <p className="admin-warn-txt">
+        Los enlaces van con <code>?animaciones=no</code> (versión liviana para computadores viejos). Basta abrirlos una vez: el equipo lo recuerda.
+        Para volver a las animaciones, abre el enlace con <code>?animaciones=si</code>.
+      </p>
     </section>
   );
 }

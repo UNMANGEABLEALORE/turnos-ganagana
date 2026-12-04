@@ -131,7 +131,7 @@ async function main() {
 
     check('al inicio hay 4 cajas', (await (await fetch(`${BASE}/api/config`)).json()).numCajas === 4);
     const ag = await postD('/api/cajas', { accion: 'agregar' }); const agj = await ag.json();
-    check('agregar caja → se crea la Caja 5 y devuelve su enlace', ag.status === 200 && agj.numCajas === 5 && agj.caja === 5 && /\/caja\/5$/.test(agj.enlace), JSON.stringify(agj));
+    check('agregar caja → se crea la Caja 5 y devuelve su enlace', ag.status === 200 && agj.numCajas === 5 && agj.caja === 5 && /\/caja\/5\?animaciones=no$/.test(agj.enlace), JSON.stringify(agj));
     check('la configuración y el estado ya muestran 5 cajas', (await (await fetch(`${BASE}/api/config`)).json()).numCajas === 5 && Object.keys((await estado()).cajas).length === 5);
     check('acción rara ("explotar") → 400', (await postD('/api/cajas', { accion: 'explotar' })).status === 400);
 
