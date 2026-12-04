@@ -68,12 +68,12 @@ export default function EstadoSistema({ numCajas }: { numCajas?: number }) {
         ))}
         <div className="admin-url-row">
           <span className="admin-url-label">📺 Smart TV</span>
-          <code className="admin-url-code">{`${s.direccion}/pantalla?animaciones=no`}</code>
+          <code className="admin-url-code">{`${s.direccion}/pantalla`}</code>
         </div>
       </div>
       <p className="admin-warn-txt">
-        Los enlaces van con <code>?animaciones=no</code> (versión liviana para computadores viejos). Basta abrirlos una vez: el equipo lo recuerda.
-        Para volver a las animaciones, abre el enlace con <code>?animaciones=si</code>.
+        Las cajas van con <code>?animaciones=no</code> (versión liviana para los computadores de las asesoras); el televisor queda con animaciones.
+        Basta abrir el enlace una vez: el equipo lo recuerda. Para volver a las animaciones, ábrelo con <code>?animaciones=si</code>.
       </p>
     </section>
   );

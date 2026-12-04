@@ -320,7 +320,7 @@ Despliegue en Render
 Problema	Solución
 Render tarda ~30 s en abrir	El plan gratis se duerme sin visitas. Espera y recarga.
 Veo la versión anterior	Recarga con Ctrl + F5.
-La caja o la TV se traba (PC viejo / todo en uno)	Abre la página una vez con ?animaciones=no al final. El equipo lo recuerda.
+La caja se traba (PC viejo / todo en uno)	Abre la página una vez con ?animaciones=no al final. El equipo lo recuerda.
 "Caja X no disponible"	Otro equipo la tiene abierta. Espera ~15 s o pide al administrador Liberar caja.
 La caja no deja llamar	Revisa si tiene una novedad pendiente o si está desactivada.
 La TV no suena	Toca Activar pantalla o el botón rojo; sube el volumen. Si el TV no tiene voz, usa un dispositivo con Chrome.
@@ -347,7 +347,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    • En la TV el reloj se redibuja solo, sin redibujar toda la pantalla cada segundo.
    • Modo sin animaciones para todo en uno: automático en equipos débiles o con ?animaciones=no. Medido con un procesador 6 veces más lento: ~57 cuadros/s y congelamientos de máx. ~0,1 s (con animaciones básicas: ~44 cuadros/s y tirones de ~0,3–0,4 s al anunciar).
    • Nueva prueba rendimiento.js.
-   • El panel admin (Operación del día y Agregar caja) ya entrega los enlaces de las cajas y de la TV con ?animaciones=no.
+   • El panel admin (Operación del día y Agregar caja) ya entrega los enlaces de las cajas con ?animaciones=no; la TV (televisores nuevos) se deja con animaciones.
 
 
 2.1 — 2 de diciembre de 2026 · Depuración y documentación
