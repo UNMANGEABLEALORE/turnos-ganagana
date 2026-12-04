@@ -45,13 +45,22 @@ let vozElegida: SpeechSynthesisVoice | null = null;
 
 const esEspana = (v: SpeechSynthesisVoice) => /^es[-_]es$/i.test(v.lang || '') || /spain|españa/i.test(v.name);
 
+// Primero la CALIDAD (que no suene robótica) y después el PAÍS. Así una voz natural de México gana
+// a una voz vieja de Colombia, pero nunca gana una de España si hay alguna latina.
 function puntaje(v: SpeechSynthesisVoice): number {
   const lang = (v.lang || '').toLowerCase().replace('_', '-');
-  let p = ({ 'es-co': 300, 'es-mx': 250, 'es-us': 150, 'es-419': 150 } as Record<string, number>)[lang] ?? 0;
-  if (!p && !esEspana(v)) p = 100;                                  // otro país de Latinoamérica
-  if (/natural|neural|online/i.test(v.name)) p += 40;              // voces neuronales: más claras
-  if (/salome|gonzalo|dalia|jorge/i.test(v.name)) p += 20;
-  if (esEspana(v)) p -= 500;                                       // España: solo como último recurso
+  const nombre = v.name || '';
+  let p = 0;
+  // Calidad
+  if (/natural|neural|online/i.test(nombre)) p += 400;           // voces neuronales (Edge): suenan humanas
+  else if (/google/i.test(nombre)) p += 200;                     // voces de Google (Chrome/Android): claras
+  if (/espeak|robot/i.test(nombre)) p -= 300;                    // sintetizadores muy robóticos
+  // País
+  p += ({ 'es-co': 120, 'es-mx': 100, 'es-us': 80, 'es-419': 80 } as Record<string, number>)[lang] ?? (esEspana(v) ? 0 : 60);
+  // Voces serenas y claras conocidas (femeninas primero)
+  if (/salome|dalia|paloma|elena|camila/i.test(nombre)) p += 30;
+  else if (/gonzalo|jorge|alonso/i.test(nombre)) p += 15;
+  if (esEspana(v)) p -= 1000;                                    // España: solo si no hay ninguna latina
   return p;
 }
 
@@ -91,8 +100,8 @@ function decir(texto: string, voz: SpeechSynthesisVoice | null, alEmpezar: () =>
   const u = new SpeechSynthesisUtterance(texto);
   if (voz) { u.voice = voz; u.lang = voz.lang; } else { u.lang = 'es-CO'; }
   u.volume = 1;        // volumen máximo de la voz (el navegador no permite más de 1)
-  u.rate = 0.88;       // un poco más despacio que lo normal, para que se entienda
-  u.pitch = 1;
+  u.rate = 0.85;       // pausada, para que se entienda bien
+  u.pitch = 0.95;      // un poco más grave: suena más serena
   u.onstart = alEmpezar;
   u.onend = () => { const k = enCurso.indexOf(u); if (k >= 0) enCurso.splice(k, 1); alTerminar(); };
   u.onerror = e => {

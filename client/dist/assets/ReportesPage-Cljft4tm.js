@@ -1,4 +1,4 @@
-var Ho=Object.defineProperty;var $o=(i,t,e)=>t in i?Ho(i,t,{enumerable:!0,configurable:!0,writable:!0,value:e}):i[t]=e;var k=(i,t,e)=>$o(i,typeof t!="symbol"?t+"":t,e);import{r as q,j as y,u as Uo,a as ms}from"./index-C2kXMtnl.js";/*!
+var Ho=Object.defineProperty;var $o=(i,t,e)=>t in i?Ho(i,t,{enumerable:!0,configurable:!0,writable:!0,value:e}):i[t]=e;var k=(i,t,e)=>$o(i,typeof t!="symbol"?t+"":t,e);import{r as q,j as y,u as Uo,a as ms}from"./index-BF27tIyo.js";/*!
  * @kurkle/color v0.6.6
  * https://github.com/kurkle/color#readme
  * (c) 2026 Jukka Kurkela
