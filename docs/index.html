@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Estado del Turnero GanaGana</title>
+<!-- Página de estado EXTERNA: vive en GitHub Pages y lee el vigilante de Supabase.
+     Funciona aunque Render (el turnero) esté caído. Se actualiza sola cada 30 s. -->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, 'Segoe UI', sans-serif; background: #F4FAF6; color: #0B3B28; }
+  header { background: #0B6B3A; color: #fff; padding: 1rem 1.5rem; border-bottom: .25rem solid #F8E704; }
+  header h1 { font-size: 1.3rem; } header p { color: #FFE500; font-size: .85rem; font-weight: 600; }
+  main { max-width: 60rem; margin: 0 auto; padding: 1.2rem; display: flex; flex-direction: column; gap: 1rem; }
+  .tarjeta { background: #fff; border: 1px solid #D5EADC; border-radius: 1rem; padding: 1rem 1.2rem; }
+  .tarjeta h2 { font-size: 1rem; color: #0B6B3A; margin-bottom: .5rem; }
+  .general { display: flex; gap: 1rem; align-items: center; border-radius: 1rem; padding: 1.2rem 1.4rem; border: 2px solid; }
+  .general .icono { font-size: 2.6rem; } .general h2 { font-size: 1.5rem; margin-bottom: .2rem; }
+  .ok { background: #E3F9EC; border-color: #7FD9A2; } .aviso { background: #FFF8D6; border-color: #F2C500; }
+  .falla { background: #FDE8E8; border-color: #F08A8A; color: #7A1010; } .gris { background: #EEF1EF; border-color: #C9D2CD; }
+  .comps { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .6rem; }
+  .comp { padding: .6rem .8rem; border-radius: .6rem; font-size: .9rem; border: 1px solid; }
+  .linea { display: flex; gap: 2px; height: 2.4rem; align-items: stretch; overflow-x: auto; }
+  .linea span { flex: 0 0 .5rem; border-radius: .15rem; }
+  .b-ok { background: #3CC46E; } .b-aviso { background: #F2C500; } .b-falla { background: #D32F2F; } .b-nada { background: #E2E8E4; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid #E6EFE9; }
+  .nota { font-size: .85rem; color: #557566; }
+  a { color: #00843F; font-weight: 700; }
+  .error { background: #FDE8E8; color: #9B1C1C; padding: .7rem 1rem; border-radius: .6rem; font-weight: 600; }
+  ol { margin-left: 1.2rem; } ol li { margin: .25rem 0; font-size: .92rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🩺 Estado del Turnero GanaGana</h1>
+  <p id="sub">Cargando…</p>
+</header>
+<main>
+  <div id="error" class="error" hidden></div>
+  <section id="general" class="general gris"><span class="icono">⏳</span><div><h2>Consultando…</h2><p class="nota"></p></div></section>
+  <section class="tarjeta"><h2>Componentes (según el propio turnero)</h2><div id="comps" class="comps"></div></section>
+  <section class="tarjeta">
+    <h2>Últimas 24 horas</h2>
+    <p class="nota">Cada barra son 10 minutos · verde = respondió · amarillo = respondió con avisos · rojo = no respondió · gris = sin datos.</p>
+    <div id="linea" class="linea"></div>
+    <p class="nota" id="dispo"></p>
+  </section>
+  <section class="tarjeta"><h2>Caídas recientes</h2><div id="incidentes" class="nota">—</div></section>
+  <section class="tarjeta">
+    <h2>¿Está caído? Qué hacer</h2>
+    <ol>
+      <li>Abre <a href="https://dashboard.render.com" target="_blank" rel="noreferrer">dashboard.render.com</a> → <b>turnos-ganagana</b> → <b>Logs</b> y <b>Events</b>.</li>
+      <li>Si el último deploy dice <b>Failed</b> o el servicio no arranca: <b>Manual Deploy → Deploy latest commit</b>.</li>
+      <li>Si Render dice que todo está bien pero no abre: revisa <a href="https://status.render.com" target="_blank" rel="noreferrer">status.render.com</a> (puede ser una caída de Render).</li>
+      <li>Si el problema es la base de datos: <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">supabase.com/dashboard</a> → que el proyecto no esté en pausa.</li>
+      <li>Guía completa: README del proyecto, sección <b>Guía de emergencia</b>.</li>
+    </ol>
+  </section>
+  <p class="nota">Turnero: <a id="enlace-turnero" href="#" target="_blank" rel="noreferrer">abrir</a> · Esta página no depende de Render: vive en GitHub Pages y lee el vigilante que corre en Supabase cada 10 s.</p>
+</main>
+<script src="config.js"></script>
+<script>
+(function () {
+  var C = window.ESTADO_CONFIG || {};
+  var $ = function (id) { return document.getElementById(id); };
+  $('enlace-turnero').href = C.turnero;
+  var hora = function (iso) { return new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota', hour12: true, hour: 'numeric', minute: '2-digit', second: '2-digit', day: '2-digit', month: 'short' }); };
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+  function pedir(ruta) {
+    var h = { apikey: C.supabaseClavePublica };
+    if (/^eyJ/.test(C.supabaseClavePublica)) h.Authorization = 'Bearer ' + C.supabaseClavePublica;   // clave "anon" antigua
+    return fetch(C.supabaseUrl + '/rest/v1/' + ruta, { headers: h }).then(function (r) {
+      if (!r.ok) throw new Error('Supabase respondió ' + r.status);
+      return r.json();
+    });
+  }
+
+  var NOMBRE = { db: 'Base de datos', tv: 'Pantalla de la TV', cajas: 'Cajas' };
+  var CLASE = { ok: 'ok', aviso: 'aviso', falla: 'falla', apagado: 'gris' };
+
+  function pintar(ult, franjas, incidentes) {
+    var g = $('general'), edad = ult ? (Date.now() - new Date(ult.cuando).getTime()) / 1000 : Infinity;
+    var clase, icono, titulo, texto;
+    if (!ult || edad > 90) { clase = 'gris'; icono = '❔'; titulo = 'Sin datos del vigilante'; texto = 'El vigilante de Supabase no ha reportado en ' + (ult ? Math.round(edad) + ' s' : 'mucho tiempo') + '. Revisa que esté instalado (README).'; }
+    else if (!ult.ok) { clase = 'falla'; icono = '🚨'; titulo = 'El turnero NO responde'; texto = 'Motivo: ' + (ult.error || 'sin respuesta') + '. Sigue los pasos de abajo.'; }
+    else if (ult.general && ult.general !== 'ok') { clase = 'aviso'; icono = '⚠️'; titulo = 'Funciona, con avisos'; texto = 'El turnero responde (' + (ult.ms != null ? ult.ms + ' ms' : '') + ') pero reporta algo para revisar.'; }
+    else { clase = 'ok'; icono = '✅'; titulo = 'Todo funciona'; texto = 'El turnero respondió en ' + (ult.ms != null ? ult.ms + ' ms' : '—') + '.'; }
+    g.className = 'general ' + clase;
+    g.innerHTML = '<span class="icono">' + icono + '</span><div><h2>' + titulo + '</h2><p class="nota">' + esc(texto) + (ult ? ' Última revisión: ' + hora(ult.cuando) + '.' : '') + '</p></div>';
+
+    var comps = '';
+    if (ult && ult.ok) ['db', 'tv', 'cajas'].forEach(function (k) {
+      var e = ult[k] || '—';
+      comps += '<div class="comp ' + (CLASE[e] || 'gris') + '"><b>' + NOMBRE[k] + '</b><br>' + ({ ok: 'Funcionando', aviso: 'Atención', falla: 'Falla', apagado: 'Sin abrir' }[e] || e) + '</div>';
+    });
+    $('comps').innerHTML = comps || '<p class="nota">Solo se ve cuando el turnero responde.</p>';
+
+    // 144 franjas de 10 min (24 h)
+    var mapa = {}; franjas.forEach(function (f) { mapa[new Date(f.franja).getTime()] = f; });
+    var ahora = Math.floor(Date.now() / 600000) * 600000, html = '', total = 0, buenas = 0;
+    for (var i = 143; i >= 0; i--) {
+      var t = ahora - i * 600000, f = mapa[t];
+      var c = !f ? 'b-nada' : f.caidas ? 'b-falla' : f.avisos ? 'b-aviso' : 'b-ok';
+      if (f) { total += f.revisiones; buenas += f.revisiones - f.caidas; }
+      html += '<span class="' + c + '" title="' + hora(new Date(t).toISOString()) + (f ? ': ' + f.caidas + ' sin respuesta de ' + f.revisiones : ': sin datos') + '"></span>';
+    }
+    $('linea').innerHTML = html;
+    $('dispo').textContent = total ? 'Disponibilidad últimas 24 h: ' + (buenas / total * 100).toFixed(2) + ' % (' + total + ' revisiones)' : '';
+
+    $('incidentes').innerHTML = !incidentes.length ? '✅ Ninguna caída registrada.' :
+      '<table><tr><th>Inicio</th><th>Fin</th><th>Duración</th><th>Motivo</th></tr>' + incidentes.map(function (x) {
+        var fin = x.fin ? new Date(x.fin) : null, min = Math.max(1, Math.round(((fin || new Date()) - new Date(x.inicio)) / 60000));
+        return '<tr><td>' + hora(x.inicio) + '</td><td>' + (fin ? hora(x.fin) : '<b>sigue caído</b>') + '</td><td>' + min + ' min</td><td>' + esc(x.motivo) + '</td></tr>';
+      }).join('') + '</table>';
+  }
+
+  function cargar() {
+    if (!C.supabaseClavePublica || /^PEGA/.test(C.supabaseClavePublica)) {
+      $('error').hidden = false; $('error').textContent = 'Falta configurar la clave pública de Supabase en docs/config.js (ver README).';
+      $('sub').textContent = 'Sin configurar'; return;
+    }
+    Promise.all([
+      pedir('vigilante_revisiones?select=cuando,ok,ms,general,db,tv,cajas,error&order=cuando.desc&limit=1'),
+      pedir('vigilante_franjas?select=franja,revisiones,caidas,avisos'),
+      pedir('vigilante_incidentes?select=inicio,fin,motivo&order=inicio.desc&limit=10')
+    ]).then(function (r) {
+      $('error').hidden = true;
+      pintar(r[0][0], r[1], r[2]);
+      $('sub').textContent = 'Se actualiza sola cada 30 s · última consulta ' + hora(new Date().toISOString());
+    }).catch(function (e) {
+      $('error').hidden = false;
+      $('error').textContent = 'No se pudo consultar Supabase (' + e.message + '). Si Supabase también está caído, revisa status.supabase.com.';
+    });
+  }
+  cargar();
+  setInterval(cargar, 30000);
+})();
+</script>
+</body>
+</html>

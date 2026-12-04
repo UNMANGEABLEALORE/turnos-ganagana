@@ -162,6 +162,9 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
           <button className="admin-logout-btn admin-reportes-btn" onClick={() => navigate('/admin/reportes')}>
             📊 Reportes
           </button>
+          <button className="admin-logout-btn admin-reportes-btn" onClick={() => navigate('/admin/estado')}>
+            🩺 Estado
+          </button>
           <button className="admin-logout-btn"
             onClick={() => onLogout()}>
             🚪 Salir

@@ -50,6 +50,7 @@ process.on('unhandledRejection', e => console.error('Promesa rechazada sin manej
 async function apagar() {
   console.log('Apagando el servidor…');
   require('./services/telegram.service').detener();
+  require('./services/vigilancia.service').detener();
   io.close();
   server.close();
   setTimeout(() => process.exit(0), 6000).unref();
@@ -84,6 +85,7 @@ server.on('error', e => {
   await require('./models/novedad.model').iniciar();  // novedades reportadas por las asesoras
   await require('./models/telegram.model').iniciar(); // quién recibe alertas en Telegram
   require('./services/telegram.service').iniciar();   // bot de Telegram (solo si hay TELEGRAM_BOT_TOKEN)
+  require('./services/vigilancia.service').iniciar(io); // revisa todo cada 30 s y avisa por Telegram
   actividad.depurar();                                // el reporte de actividad guarda 90 días
   setInterval(() => actividad.depurar(), 3_600_000).unref();
   server.listen(PUERTO, '0.0.0.0', () => {

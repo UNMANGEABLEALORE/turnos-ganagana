@@ -47,7 +47,8 @@ const esperarMsg = async (chat, re, ms = 4000) => { const t0 = Date.now(); while
 function arrancar(extra = {}) {
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
     env: { ...process.env, PORT: String(PORT), STORE_PATH: path.join(TMP, 'store.json'), CREDENCIALES_DIR: path.join(TMP, 'cred'),
-      DATABASE_URL: '', NODE_ENV: 'test', PUBLIC_URL: 'https://turnos-ganagana.onrender.com', TELEGRAM_API: `http://localhost:${TG_PORT}`, TELEGRAM_POLL_SEG: '1', ...extra },
+      DATABASE_URL: '', NODE_ENV: 'test', PUBLIC_URL: 'https://turnos-ganagana.onrender.com', TELEGRAM_API: `http://localhost:${TG_PORT}`, TELEGRAM_POLL_SEG: '1',
+      VIGILANCIA_INTERVALO_MS: '1000', HORARIO_DESDE: '00:00', HORARIO_HASTA: '24:00', ...extra },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   p.log = ''; p.stdout.on('data', d => p.log += d); p.stderr.on('data', d => p.log += d);
@@ -113,6 +114,19 @@ async function main() {
     llega(555, '/hoy');
     check('/hoy da el resumen del día (turnos, próximo número, novedades)', !!(await esperarMsg(555, /Resumen de hoy[\s\S]*Turnos atendidos: <b>1<\/b>[\s\S]*Novedades abiertas: <b>1<\/b>/)));
     check('"Enviarme una prueba" desde el panel llega al celular', (await api('/api/telegram/prueba', 'POST')).status === 200 && !!(await esperarMsg(555, /Prueba del turnero/)));
+
+    seccion('Vigilante interno: avisa si la TV se cae y cuando vuelve');
+    const tv = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false });
+    await new Promise(r => tv.on('connect', r));
+    await new Promise(r => tv.emit('identificar', { tipo: 'pantalla' }, r));
+    const vuelve = await esperarMsg(555, /Pantalla de la TV: funcionando otra vez/, 6000);
+    check('la TV se conecta: llega "✅ Pantalla de la TV: funcionando otra vez"', !!vuelve, JSON.stringify(de(555).slice(-2).map(x => x.text.slice(0, 60))));
+    tv.close();
+    const cae = await esperarMsg(555, /Pantalla de la TV: FALLA/, 8000);
+    check('la TV se desconecta en horario: en segundos llega "🚨 Pantalla de la TV: FALLA" con el primer paso a seguir',
+      !!cae && /Activar pantalla/.test(cae.text) && /\/admin\/estado/.test(cae.text), cae ? cae.text.slice(0, 200) : 'no llegó');
+    const salud = await (await fetch(`${BASE}/api/salud`)).json();
+    check('/api/salud (lo que lee el vigilante externo) informa el estado general y de la TV', salud.ok === true && salud.tv === 'falla' && ['aviso', 'falla'].includes(salud.general), JSON.stringify(salud));
 
     seccion('Aviso cuando el administrador libera el turno');
     const nov = (await api('/api/novedades?estado=abiertas')).j.novedades[0];

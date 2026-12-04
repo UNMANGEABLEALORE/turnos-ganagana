@@ -176,6 +176,19 @@ async function main() {
     const sinSesion = await ev(`fetch('/api/reportes?periodo=dia', { credentials: 'omit' }).then(r => r.status)`);
     chk('la API de reportes exige sesión de administrador (401 sin cookie)', sinSesion === 401, String(sinSesion));
 
+    console.log('\n▶ Página de estado del sistema');
+    await cdp('Page.navigate', { url: `${BASE}/admin/estado` });
+    t = await esperarTexto(/Base de datos \(Supabase\)/, 10000);
+    chk('/admin/estado muestra el estado general y cada componente (servidor, base de datos, TV, cajas, Telegram)',
+      /Estado del sistema/.test(t) && /Servidor \(Render\)/.test(t) && /Pantalla de la TV/.test(t) && /Cajas/.test(t) && /Alertas por Telegram/.test(t), t.slice(0, 400));
+    chk('tiene los botones "Revisar ahora", "Copiar diagnóstico" y "Estado externo"', /Revisar ahora/.test(t) && /Copiar diagnóstico/.test(t) && /Estado externo/.test(t));
+    const diag = await ev(`fetch('/api/estado-sistema/diagnostico').then(r => r.text())`);
+    chk('el diagnóstico para soporte trae el estado de cada componente', /DIAGNÓSTICO TURNERO/.test(diag) && /\[(OK|AVISO|FALLA)\] Base de datos/.test(diag), diag.slice(0, 200));
+    chk('la API de estado exige sesión de administrador (401 sin cookie)', (await ev(`fetch('/api/estado-sistema', { credentials: 'omit' }).then(r => r.status)`)) === 401);
+    await cdp('Page.navigate', { url: 'file:///' + path.join(__dirname, '..', '..', 'docs', 'index.html').replace(/\\/g, '/') });
+    t = await esperarTexto(/Estado del Turnero/, 5000);
+    chk('la página de estado externa (docs/index.html) abre sola, sin el servidor', /Estado del Turnero GanaGana/.test(t) && /Qué hacer/.test(t), t.slice(0, 200));
+
     console.log('\n▶ La caja vuelve a atender con el mismo número');
     await cdp('Page.navigate', { url: `${BASE}/caja/1` });
     t = await esperarTexto(/Conectada/);

@@ -6,7 +6,7 @@ Sistema de turnos para la oficina de GanaGana (Ibagué, Tolima): las asesoras ll
 NOTA: Este es el único documento del proyecto. Cada vez que haya un cambio, se actualiza la sección Historial de cambios siguiendo las instrucciones de Cómo actualizar este README. La misma documentación en texto normal (para leer o pasar a Word) está en DOCUMENTACION.txt.
 
 Dato	Valor
-Versión actual	2.2 (diciembre de 2026)
+Versión actual	2.3 (diciembre de 2026)
 Autor y responsable	J.D.P. — analista y desarrollador de software (pasantía GanaGana)
 En producción	https://turnos-ganagana.onrender.com
 Repositorio	https://github.com/UNMANGEABLEALORE/turnos-ganagana
@@ -28,7 +28,7 @@ CONTENIDO
    10. Credenciales y variables de entorno
    11. Seguridad
    12. Instalación, pruebas y despliegue
-   13. Solución de problemas
+   13. Solución de problemas, monitoreo y guía de emergencia
    14. Historial de cambios
    15. Pendientes
    16. Cómo actualizar este README
@@ -43,6 +43,8 @@ Cajas 1 a 4	https://turnos-ganagana.onrender.com/caja/1 … /caja/4	http://local
 Pantalla pública (TV)	https://turnos-ganagana.onrender.com/pantalla	http://localhost:3001/pantalla
 Panel de administración	https://turnos-ganagana.onrender.com/admin	http://localhost:3001/admin
 Reportes	https://turnos-ganagana.onrender.com/admin/reportes	http://localhost:3001/admin/reportes
+Estado del sistema	https://turnos-ganagana.onrender.com/admin/estado	http://localhost:3001/admin/estado
+Estado externo (funciona aunque Render caiga)	https://unmangeablealore.github.io/turnos-ganagana/	—
 
 Desde otro equipo de la misma red local, cambia localhost por la IP del computador que tiene el servidor. Se pueden crear hasta 12 cajas (/caja/5 … /caja/12) desde el panel.
 
@@ -302,8 +304,9 @@ Suite	Qué revisa	Resultado (v2.1)
 pruebas.js	Formato A–E, voz, validaciones, credenciales, exclusividad de caja, rutas	107
 seguridad.js	Ataques (SQL, inyección, fuerza bruta, inundación, cabeceras), cortes y datos dañados	65
 operacion.js	Reinicio diario, Supabase (PGlite), fijar número, cajas, actividad, novedades, reportes	102
-telegram.js	Bot contra un Telegram simulado: vinculación, alertas, comandos, seguridad	24
-navegador.js	F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, consola sin errores	44
+telegram.js	Bot contra un Telegram simulado: vinculación, alertas, comandos, seguridad, avisos del vigilante interno	27
+vigilante.js	Vigilante externo de Supabase con pg_net y pg_cron simulados: caída, aviso, recuperación, permisos	17
+navegador.js	F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, página de estado, consola sin errores	49
 rendimiento.js	Caja y TV en un PC 6 veces más lento: fluidez, congelamientos y tiempo en mostrar el turno (npm run test:rendimiento --prefix server)	7
 
 Despliegue en Render
@@ -314,8 +317,78 @@ Despliegue en Render
    4. Comprobar: /api/salud debe responder {"turnos":"postgres","administradores":"postgres"}.
 
 
-13. SOLUCIÓN DE PROBLEMAS
-=========================
+13. SOLUCIÓN DE PROBLEMAS, MONITOREO Y GUÍA DE EMERGENCIA
+=========================================================
+
+
+13.1 Cómo se vigila el turnero (3 capas)
+----------------------------------------
+
+Capa	Dónde vive	Cada cuánto	Qué revisa	Cómo avisa
+Vigilante interno	Dentro del servidor (Render)	30 s	Base de datos, tiempo real, TV y cajas (en horario 6 a. m.–11 p. m.), memoria, Telegram, novedades	Telegram a todos los admins vinculados (falla confirmada en 2 revisiones ≈ 30–60 s, y "funcionando otra vez")
+Vigilante externo	Supabase (pg_cron + pg_net), fuera de Render	10 s	Que /api/salud responda	Telegram a todos los admins vinculados tras 2 fallas seguidas (≈ 20–30 s) y al volver
+Respaldo (opcional)	UptimeRobot (gratis)	5 min	Que el sitio responda	Correo / app de UptimeRobot (por si Supabase también se cae)
+
+Dónde ver el estado
+
+   • /admin/estado (botón 🩺 Estado en el panel): detalle de cada parte, cajas, línea de tiempo de 24 h, últimos avisos, 🔄 Revisar ahora y 📋 Copiar diagnóstico. Se actualiza sola cada 30 s. Si Render está caído, esta página tampoco abre.
+   • Página de estado externa: https://unmangeablealore.github.io/turnos-ganagana/ (GitHub Pages + Supabase). Abre aunque Render esté caído. Muestra si el turnero responde, la línea de 24 h, la disponibilidad y las caídas recientes con su duración.
+
+Revisar Render cada 10 s también lo mantiene despierto: ya no tarda en abrir por la mañana.
+
+
+13.2 Instalar el vigilante externo y la página pública (una sola vez)
+---------------------------------------------------------------------
+   1. Supabase → SQL Editor → New query: pega todo server/database/vigilante.sql y pulsa Run.
+   2. En otra consulta, pon el token del bot (el mismo de Render) y ejecútala: update public.vigilante_config set telegram_token = 'TU_TOKEN' where id = 1;
+   3. Prueba el aviso: select public.vigilante_telegram('🧪 Prueba del vigilante externo'); → debe llegarte al celular.
+   4. Revisa que vigila: a los 30 s, select * from public.vigilante_revisiones order by cuando desc limit 5; debe mostrar filas con ok = true.
+   5. Clave pública: Supabase → Project Settings → API Keys → copia la Publishable key (o la anon public) y pégala en docs/config.js (supabaseClavePublica). Esa clave está hecha para páginas web: solo deja leer el historial del vigilante.
+   6. GitHub Pages: GitHub → repositorio → Settings → Pages → Source: Deploy from a branch → rama main, carpeta /docs → Save. A los 1–2 minutos abre https://unmangeablealore.github.io/turnos-ganagana/.
+   7. (Opcional) UptimeRobot: uptimerobot.com → Add New Monitor → HTTP(s) → https://turnos-ganagana.onrender.com/api/salud → intervalo 5 min → alerta a tu correo.
+
+NOTA: GitHub Pages gratis solo funciona con el repositorio público. Si algún día se hace privado, la página externa se puede publicar en Netlify o Cloudflare Pages (gratis) apuntando a la carpeta docs/.
+
+
+13.3 Guía de emergencia (qué hacer, en orden)
+---------------------------------------------
+
+A. Llega "🚨 EL TURNERO NO RESPONDE" (vigilante externo)
+
+   1. Abre la página de estado externa: confirma que sigue caído y desde cuándo.
+   2. Mira https://status.render.com: si Render tiene una caída general, solo queda esperar (los turnos de papel siguen; anota los números).
+   3. Si Render está bien: dashboard.render.com → turnos-ganagana → Logs. Busca la última línea roja.
+   4. Si el último deploy dice Failed: Manual Deploy → Deploy latest commit. Si vuelve a fallar, el último cambio rompió algo: en Events, haz Rollback al deploy anterior que funcionaba.
+   5. Si dice que se quedó sin memoria (Out of memory): Manual Deploy → Restart.
+   6. Cuando vuelva, llega "✅ El turnero volvió a responder". Las cajas y la TV se reconectan solas; si no, recarga con F5.
+
+B. "🚨 Base de datos (Supabase): FALLA"
+
+   • El turnero sigue funcionando con el archivo local y sube los turnos cuando Supabase vuelve. No hay que hacer nada urgente.
+   • Revisa supabase.com/dashboard: si el proyecto dice Paused, pulsa Restore. Revisa también https://status.supabase.com.
+
+C. "🚨 Pantalla de la TV: FALLA" (solo en horario)
+
+   • La TV se apagó, perdió internet o cerró la página. Enciéndela, abre /pantalla y toca Activar pantalla.
+
+D. "🚨 Cajas: FALLA · sin respuesta: Caja N"
+
+   • Ese equipo perdió internet o se colgó. Revisa el cable/Wi-Fi y recarga con F5. Si dice "Caja no disponible", en el panel: Liberar caja.
+
+E. "🚨 Tiempo real: FALLA" → Render → Manual Deploy → Restart.
+
+F. La página de estado externa dice "Sin datos del vigilante" → el vigilante de Supabase no está corriendo: en el SQL Editor, select * from cron.job; debe mostrar vigilante-turnero. Si no, vuelve a ejecutar vigilante.sql.
+
+
+13.4 Soporte (tú y yo)
+----------------------
+   • Yo (el asistente) no puedo vigilar 24/7 ni recibir las alertas: solo trabajo cuando abres el chat. Los vigilantes y esta guía cubren ese tiempo.
+   • Cuando escribas al chat de soporte, pega el diagnóstico: /admin/estado → 📋 Copiar diagnóstico (si Render está caído: una captura de la página de estado externa y de los Logs de Render). Con eso sé al instante qué componente falló, desde cuándo y qué avisos hubo.
+   • Después de cada incidente, anótalo en Historial de cambios si hubo que cambiar algo.
+
+
+13.5 Problemas comunes
+----------------------
 
 Problema	Solución
 Render tarda ~30 s en abrir	El plan gratis se duerme sin visitas. Espera y recarga.
@@ -336,6 +409,20 @@ Telegram: no llegan alertas	Enviarme una prueba; vuelve a vincular; revisa que e
 ========================
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
+
+
+2.3 — diciembre de 2026 · Estado del sistema, vigilantes y guía de emergencia
+-----------------------------------------------------------------------------
+Informe de lo que se hizo
+
+   • Página /admin/estado (botón 🩺 Estado): estado general y de cada parte (servidor, Supabase con su tiempo de respuesta, tiempo real, TV, cajas, Telegram, novedades), línea de tiempo de 24 h, últimos avisos, Revisar ahora y Copiar diagnóstico para soporte. Se actualiza sola cada 30 s.
+   • Vigilante interno (server/services/vigilancia.service.js): revisa todo cada 30 s y avisa por Telegram cuando algo falla (confirmado en 2 revisiones para no dar falsas alarmas) y cuando se recupera, con el primer paso a seguir. TV y cajas solo en horario (6 a. m.–11 p. m.).
+   • Vigilante externo (server/database/vigilante.sql, corre en Supabase): revisa /api/salud cada 10 s desde fuera de Render y avisa en ≈ 20–30 s si el turnero no responde, y cuando vuelve (con la duración). Guarda historial (3 días) e incidentes. Su configuración y el token son privados.
+   • Página de estado externa (docs/index.html, GitHub Pages): abre aunque Render esté caído; lee el vigilante de Supabase.
+   • /api/salud ahora informa el estado general, de la base de datos, la TV y las cajas (sin datos sensibles; siempre responde 200 si el servidor vive).
+   • Guía de emergencia y proceso de soporte en la sección 13.
+   • Pruebas nuevas: vigilante.js (17, con pg_net y pg_cron simulados), avisos de TV en telegram.js (27 en total) y la página de estado en navegador.js (49).
+   • Falta hacer (tú): instalar vigilante.sql en Supabase, poner el token y la clave pública, y activar GitHub Pages (pasos en 13.2).
 
 
 2.2 — diciembre de 2026 · Modo liviano para computadores viejos
@@ -399,6 +486,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 15. PENDIENTES
 ==============
 
+   • [ ] Instalar el vigilante externo en Supabase, poner la clave pública en docs/config.js y activar GitHub Pages (sección 13.2).
    • [ ] Poner HCAPTCHA_SITEKEY y HCAPTCHA_SECRET en Render para volver a activar el captcha.
    • [ ] Vincular el Telegram de cada administrador (el token ya está en Render).
    • [ ] Cambiar la contraseña del administrador principal por una más larga (Mi cuenta).
@@ -411,9 +499,9 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 ===============================
 
    1. Al terminar un cambio, agrega una entrada arriba del Historial de cambios:
-      ### 2.3 — DD de mes de AAAA · Título corto
+      ### 2.4 — DD de mes de AAAA · Título corto
       - Qué cambió, en una línea por cambio (lo que ve el usuario primero; lo técnico después).
- Sube la versión: cambio pequeño o arreglo → 2.2 → 2.3; cambio grande o algo que cambia la forma de trabajar → 2.x → 3.0.
+ Sube la versión: cambio pequeño o arreglo → 2.3 → 2.4; cambio grande o algo que cambia la forma de trabajar → 2.x → 3.0.
    2. Actualiza la tabla del inicio (versión y fecha) y cualquier sección afectada (guías, tablas, variables, pruebas).
    3. Marca o agrega tareas en Pendientes.
    4. Vuelve a crear DOCUMENTACION.txt (texto normal, sale de este README):

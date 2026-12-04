@@ -11,6 +11,7 @@ import './views/styles/animaciones-pro.css';
 import { instalarEfectos } from './controllers/efectos';
 // Los reportes (con Chart.js) se descargan solo al abrirlos: las cajas y la TV no cargan esa librería
 const ReportesPage = React.lazy(() => import('./views/pages/ReportesPage'));
+const EstadoPage   = React.lazy(() => import('./views/pages/EstadoPage'));
 
 // ── Título dinámico por ruta ──────────────────────────────────────────────────
 const TITULOS: Record<string, string> = {
@@ -76,6 +77,11 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
         <Route path="/admin/reportes" element={
           <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>Cargando reportes…</div>}>
             <ReportesPage />
+          </React.Suspense>
+        } />
+        <Route path="/admin/estado" element={
+          <React.Suspense fallback={<div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>Cargando estado…</div>}>
+            <EstadoPage />
           </React.Suspense>
         } />
         <Route path="*"          element={<Navigate to="/" replace />} />

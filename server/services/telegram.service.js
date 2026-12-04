@@ -170,4 +170,10 @@ async function iniciar() {
 
 function detener() { corriendo = false; abortar?.abort(); }
 
-module.exports = { iniciar, detener, activo, usuario: () => botUsuario, alertarNovedad, avisarResuelta, enviar, esc };
+/** Aviso del vigilante (algo falló o se recuperó) a todos los administradores vinculados. */
+function alertarSistema(html) {
+  if (!activo()) return;
+  difundir(`🩺 <b>Estado del turnero</b>\n\n${html}\n\n🔎 ${esc(URL_PANEL())}/estado`).catch(() => {});
+}
+
+module.exports = { iniciar, detener, activo, usuario: () => botUsuario, alertarNovedad, avisarResuelta, alertarSistema, enviar, esc };
