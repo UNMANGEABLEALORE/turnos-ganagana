@@ -45,7 +45,7 @@ function arrancar() {
     env: { ...process.env, PORT: String(PORT), STORE_PATH: path.join(TMP, 'store.json'), CREDENCIALES_DIR: path.join(TMP, 'cred'),
       DATABASE_URL: '', NODE_ENV: 'test', PUBLIC_URL: `http://localhost:${PORT}`,
       TELEGRAM_BOT_TOKEN: TOKEN, TELEGRAM_API: `http://localhost:${TG_PORT}`, TELEGRAM_POLL_SEG: '1',
-      GOOGLE_CLIENT_ID: 'id-de-prueba.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'secreto-de-prueba',
+      GOOGLE_CLIENT_ID: 'id-de-prueba.apps.googleusercontent.com\n', GOOGLE_CLIENT_SECRET: ' secreto-de-prueba ',   // con salto de línea/espacios, como al pegar en Render
       GITHUB_CLIENT_ID: 'gh-id', GITHUB_CLIENT_SECRET: 'gh-secreto',   // aunque existan, GitHub ya no debe funcionar
       HCAPTCHA_SITEKEY: '', HCAPTCHA_SECRET: '' },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -148,6 +148,7 @@ async function main() {
       go.status === 302 && u?.host === 'accounts.google.com' && u.searchParams.get('client_id') === 'id-de-prueba.apps.googleusercontent.com' &&
       u.searchParams.get('redirect_uri') === `${BASE}/api/auth/oauth/google/callback` && u.searchParams.get('scope') === 'openid email profile' &&
       /^[a-f0-9]{48}$/.test(u.searchParams.get('state') || '') && u.searchParams.get('prompt') === 'select_account', go.location);
+    check('Google: el client_id va limpio aunque en Render se haya pegado con salto de línea (evita invalid_client)', !/%0A|%20/.test(go.location.split('client_id=')[1].split('&')[0]), go.location);
     check('Google: guarda el "state" en una cookie HttpOnly de 10 minutos', /gg_oauth=.+HttpOnly/i.test(go.setCookie) && /Max-Age=600/i.test(go.setCookie), go.setCookie);
     const sinConsent = await get('/api/auth/oauth/google');
     check('Google sin autorizar el tratamiento de datos → no deja seguir', sinConsent.status === 302 && /autorizar/.test(decodeURIComponent(sinConsent.location)));

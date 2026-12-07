@@ -10,7 +10,8 @@ const adminModel = require('../models/administrador.model');
 
 const PROVEEDORES = {
   google: {
-    id: process.env.GOOGLE_CLIENT_ID, secret: process.env.GOOGLE_CLIENT_SECRET,
+    // .trim(): al pegar en Render a veces se cuela un espacio o un salto de línea y Google responde invalid_client
+    id: String(process.env.GOOGLE_CLIENT_ID || '').trim(), secret: String(process.env.GOOGLE_CLIENT_SECRET || '').trim(),
     auth: 'https://accounts.google.com/o/oauth2/v2/auth',
     token: 'https://oauth2.googleapis.com/token',
     scope: 'openid email profile'
