@@ -37,6 +37,25 @@ const tg = http.createServer((req, res) => {
     responder({ ok: false, error_code: 404, description: 'Not Found' }, 404);
   });
 });
+// ── Google simulado (token y userinfo) ────────────────────────────────────────
+const G_PORT = 3976;
+const CUENTAS = { 'code-laura': { email: 'Laura@Gmail.com', email_verified: true }, 'code-extrano': { email: 'extrano@gmail.com', email_verified: true },
+  'code-noverif': { email: 'laura@gmail.com', email_verified: false } };
+const google = http.createServer((req, res) => {
+  let body = ''; req.on('data', d => body += d); req.on('end', () => {
+    const responder = (o, st = 200) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (req.url === '/token') {
+      const p = new URLSearchParams(body);
+      if (p.get('client_secret') !== 'secreto-de-prueba' || p.get('client_id') !== 'id-de-prueba.apps.googleusercontent.com') return responder({ error: 'invalid_client' }, 401);
+      return CUENTAS[p.get('code')] ? responder({ access_token: 'tok-' + p.get('code') }) : responder({ error: 'invalid_grant' }, 400);
+    }
+    if (req.url === '/userinfo') {
+      const cod = String(req.headers.authorization || '').replace('Bearer tok-', '');
+      return CUENTAS[cod] ? responder(CUENTAS[cod]) : responder({ error: 'invalid_token' }, 401);
+    }
+    responder({}, 404);
+  });
+});
 const de = chat => enviados.filter(x => x.chat === String(chat));
 const esperarMsg = async (chat, re, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const x = de(chat).find(e => re.test(e.text)); if (x) return x; await dormir(100); } return null; };
 
@@ -46,6 +65,7 @@ function arrancar() {
       DATABASE_URL: '', NODE_ENV: 'test', PUBLIC_URL: `http://localhost:${PORT}`,
       TELEGRAM_BOT_TOKEN: TOKEN, TELEGRAM_API: `http://localhost:${TG_PORT}`, TELEGRAM_POLL_SEG: '1',
       GOOGLE_CLIENT_ID: 'id-de-prueba.apps.googleusercontent.com\n', GOOGLE_CLIENT_SECRET: ' secreto-de-prueba ',   // con salto de línea/espacios, como al pegar en Render
+      GOOGLE_API_PRUEBA: `http://localhost:${G_PORT}`,
       GITHUB_CLIENT_ID: 'gh-id', GITHUB_CLIENT_SECRET: 'gh-secreto',   // aunque existan, GitHub ya no debe funcionar
       HCAPTCHA_SITEKEY: '', HCAPTCHA_SECRET: '' },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -117,6 +137,7 @@ async function main() {
     { usuario: 'ana.adm',   clave: CLAVE, nombre: 'Ana Ruiz' }          // sin Telegram
   ]));
   await new Promise(r => tg.listen(TG_PORT, r));
+  await new Promise(r => google.listen(G_PORT, r));
   const srv = arrancar();
   try {
     if (!(await esperar())) throw new Error('El servidor no arrancó:\n' + srv.log.slice(-1500));
@@ -154,7 +175,32 @@ async function main() {
     check('Google sin autorizar el tratamiento de datos → no deja seguir', sinConsent.status === 302 && /autorizar/.test(decodeURIComponent(sinConsent.location)));
     const cbFalso = await get('/api/auth/oauth/google/callback?code=abc&state=inventado');
     check('callback de Google con "state" falso (ataque CSRF) → "Solicitud de acceso inválida"', /Solicitud%20de%20acceso%20inv/.test(cbFalso.location), cbFalso.location);
-    const lista = (await get('/api/auth/admins', ck)).j;
+    // Flujo completo contra el Google simulado: paso 1 (cookie con "state") → paso 2 (callback)
+    const conGoogle = async code => {
+      const ini = await get('/api/auth/oauth/google?consent=1');
+      const state = new URL(ini.location).searchParams.get('state');
+      const oauthCk = (/gg_oauth=[^;]+/.exec(ini.setCookie) || [''])[0];
+      const r = await fetch(`${BASE}/api/auth/oauth/google/callback?code=${code}&state=${state}`, { redirect: 'manual', headers: { cookie: oauthCk } });
+      return { status: r.status, location: decodeURIComponent(r.headers.get('location') || ''), cookie: cookieDe(r) };
+    };
+    const gOk = await conGoogle('code-laura');
+    check('Google con Gmail vinculado (sin importar mayúsculas): entra directo al panel con sesión válida',
+      gOk.status === 302 && gOk.location === '/admin' && !!gOk.cookie && (await get('/api/auth/me', gOk.cookie)).j.admin?.usuario === 'Ganaadmin', JSON.stringify(gOk));
+    const gNo = await conGoogle('code-extrano');
+    check('Google con Gmail NO vinculado: vuelve al login diciendo qué correo es y qué hacer (sin sesión)',
+      /extrano@gmail\.com no está vinculado/.test(gNo.location) && /Mi cuenta/.test(gNo.location) && !gNo.cookie, gNo.location);
+    const gNv = await conGoogle('code-noverif');
+    check('Google con correo no verificado: no entra y lo explica', /no está verificado/.test(gNv.location) && !gNv.cookie, gNv.location);
+    const gMal = await conGoogle('code-inventado');
+    check('código de Google inválido: "No se pudo validar la cuenta"', /No se pudo validar/.test(gMal.location) && !gMal.cookie, gMal.location);
+    const gCancel = await get('/api/auth/oauth/google/callback?error=access_denied&state=x');
+    check('si la persona cancela en Google: mensaje claro "Cancelaste el acceso con Google"', /Cancelaste el acceso/.test(decodeURIComponent(gCancel.location)), gCancel.location);
+    const ini2 = await get('/api/auth/oauth/google?consent=1');
+    const st2 = new URL(ini2.location).searchParams.get('state'), ck2 = (/gg_oauth=[^;]+/.exec(ini2.setCookie) || [''])[0];
+    await fetch(`${BASE}/api/auth/oauth/google/callback?code=code-laura&state=${st2}`, { redirect: 'manual', headers: { cookie: ck2 } });
+    const rep = await fetch(`${BASE}/api/auth/oauth/google/callback?code=code-laura&state=${st2}`, { redirect: 'manual' });
+    check('el mismo "state" no sirve dos veces sin su cookie (no se puede reutilizar un enlace)', /Solicitud de acceso inv/.test(decodeURIComponent(rep.headers.get('location') || '')));
+    check('la actividad registra "Inicio de sesión · Con Google"', /Con Google/.test(JSON.stringify((await get('/api/actividad', ck)).j)));    const lista = (await get('/api/auth/admins', ck)).j;
     check('la lista de administradores ya no muestra "github" ni el hash de la contraseña', Array.isArray(lista) && lista.every(a => !('github' in a) && !('hash' in a)), JSON.stringify(lista[0]));
     const vin = await post('/api/auth/me/vinculos', { email: 'laura@gmail.com', github: 'hacker' }, ck);
     check('"Mi cuenta" guarda solo el correo de Google (un campo github se ignora)', vin.status === 200 && vin.j.admin.emails[0] === 'laura@gmail.com' && !('github' in vin.j.admin), JSON.stringify(vin.j));
@@ -256,7 +302,7 @@ async function main() {
     check('la prueba terminó sin errores inesperados', false, e.stack);
   } finally {
     await parar(srv);
-    tg.close();
+    tg.close(); google.close();
     fs.rmSync(TMP, { recursive: true, force: true });
   }
   console.log('\n══════════════════════════════════════');

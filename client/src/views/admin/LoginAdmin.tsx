@@ -145,6 +145,7 @@ export default function LoginAdmin({ onOk, aviso = '' }: { onOk: (a: Administrad
                 <span>Continuar con Google</span>
               </button>
             </div>
+            <p className="al-captcha-hint">Solo administradores con su Gmail vinculado en <em>Mi cuenta</em>.</p>
           </form>
         )}
         {modo === 'recuperar' && espera <= 0 && (

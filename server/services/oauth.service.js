@@ -8,12 +8,17 @@
 const { esSeguro } = require('../utils/sesion');
 const adminModel = require('../models/administrador.model');
 
+// Solo para PRUEBAS (nunca en producción): un Google simulado en vez del real
+const GOOGLE_PRUEBA = process.env.NODE_ENV !== 'production' && process.env.GOOGLE_API_PRUEBA
+  ? String(process.env.GOOGLE_API_PRUEBA).replace(/\/+$/, '') : '';
+
 const PROVEEDORES = {
   google: {
     // .trim(): al pegar en Render a veces se cuela un espacio o un salto de línea y Google responde invalid_client
     id: String(process.env.GOOGLE_CLIENT_ID || '').trim(), secret: String(process.env.GOOGLE_CLIENT_SECRET || '').trim(),
     auth: 'https://accounts.google.com/o/oauth2/v2/auth',
-    token: 'https://oauth2.googleapis.com/token',
+    token: GOOGLE_PRUEBA ? `${GOOGLE_PRUEBA}/token` : 'https://oauth2.googleapis.com/token',
+    userinfo: GOOGLE_PRUEBA ? `${GOOGLE_PRUEBA}/userinfo` : 'https://openidconnect.googleapis.com/v1/userinfo',
     scope: 'openid email profile'
   }
 };
@@ -46,8 +51,8 @@ async function canjearCodigo(req, nombre, code) {
 }
 
 /** Lee de Google SOLO el correo, y únicamente si Google lo marca como verificado. */
-async function perfil(_nombre, token) {
-  const r = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+async function perfil(nombre, token) {
+  const r = await fetch(proveedor(nombre).userinfo, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     signal: AbortSignal.timeout(10_000)
   });

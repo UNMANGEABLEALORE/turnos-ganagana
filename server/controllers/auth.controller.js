@@ -91,14 +91,26 @@ async function oauthCallback(req, res) {
   const nombre = req.params.prov, p = oauth.proveedor(nombre);
   try {
     if (!oauth.configurado(p)) return res.redirect(aLogin('Proveedor no configurado'));
+    // La persona pulsó "Cancelar" en Google (o Google no la dejó seguir)
+    if (req.query.error) {
+      sesion.clearCookie(req, res, COOKIE_OAUTH);
+      return res.redirect(aLogin(req.query.error === 'access_denied'
+        ? 'Cancelaste el acceso con Google. Puedes entrar con tu usuario y contraseña.'
+        : 'Google no permitió el acceso. Entra con tu usuario y contraseña.'));
+    }
     const c = sesion.verificar(sesion.parseCookies(req.headers.cookie)[COOKIE_OAUTH], getSessionSecret());
     if (!c || c.state !== req.query.state || !req.query.code) return res.redirect(aLogin('Solicitud de acceso inválida'));
     sesion.clearCookie(req, res, COOKIE_OAUTH);
 
     const token = await oauth.canjearCodigo(req, nombre, req.query.code);
     if (!token) return res.redirect(aLogin('No se pudo validar la cuenta'));
-    const admin = oauth.buscarAdmin(nombre, await oauth.perfil(nombre, token));
-    if (!admin) return res.redirect(aLogin('Esta cuenta no está autorizada como administrador'));
+    const datos = await oauth.perfil(nombre, token);
+    if (!datos.email) return res.redirect(aLogin('Tu correo de Google no está verificado. Entra con tu usuario y contraseña.'));
+    const admin = oauth.buscarAdmin(nombre, datos);
+    if (!admin) {
+      return res.redirect(aLogin(`El correo ${datos.email} no está vinculado a ningún administrador. ` +
+        'Entra con tu usuario y contraseña y vincúlalo en "Mi cuenta → Correo de Google".'));
+    }
     iniciarSesion(req, res, admin, nombre);
     await actividad.registrar(admin, 'Inicio de sesión', 'Con Google', req.ip);
     res.redirect('/admin');
