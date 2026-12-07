@@ -31,7 +31,7 @@ export default function CookieBanner() {
           <strong>Este sitio usa cookies</strong>
           <p>
             Usamos una cookie de sesión esencial (HttpOnly, segura) para mantener tu acceso
-            al panel; sin ella el panel no funciona. El CAPTCHA (hCaptcha) y el ingreso con
+            al panel; sin ella el panel no funciona. El CAPTCHA (Google reCAPTCHA) y el ingreso con
             Google pueden usar cookies de esos servicios, y solo leen tu nombre y
             correo con tu autorización expresa en el formulario de acceso. No vendemos ni
             compartimos tus datos. Más información en la{' '}

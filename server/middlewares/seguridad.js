@@ -7,12 +7,12 @@ const { esSeguro } = require('../utils/sesion');
 function cabeceras(req, res, next) {
   const csp = [
     "default-src 'self'",
-    "script-src 'self' https://js.hcaptcha.com https://*.hcaptcha.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.hcaptcha.com",
+    "script-src 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: https:",
-    "connect-src 'self' ws: wss: https://*.hcaptcha.com https://hcaptcha.com",
-    "frame-src https://*.hcaptcha.com https://hcaptcha.com",
+    "connect-src 'self' ws: wss: https://www.google.com/recaptcha/",
+    "frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/",
     "media-src 'self' data: blob:",
     "object-src 'none'",
     "base-uri 'self'",

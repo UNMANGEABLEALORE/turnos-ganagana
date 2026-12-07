@@ -21,9 +21,9 @@ export default function LoginAdmin({ onOk, aviso = '' }: { onOk: (a: Administrad
   const [espera,     setEspera]     = useState(0);
   const [modo,       setModo]       = useState<'login' | 'recuperar'>('login');
   const navigate = useNavigate();
-  const captcha  = useCaptcha(cfg?.hcaptchaSitekey);
+  const captcha  = useCaptcha(cfg?.captchaSitekey);
   // Sin claves en el servidor (producción) el captcha está desactivado: se entra solo con usuario y contraseña
-  const captchaRequerido = cfg?.hcaptchaRequerido !== false;
+  const captchaRequerido = cfg?.captchaRequerido !== false;
 
   useEffect(() => {
     api<ConfigAuth>('/api/auth/config').then(r => setCfg(r.data)).catch(() => {});
@@ -118,7 +118,7 @@ export default function LoginAdmin({ onOk, aviso = '' }: { onOk: (a: Administrad
 
             <div className="al-captcha-wrap">
               <div ref={captcha.ref} />
-              {cfg?.hcaptchaPrueba && <p className="al-captcha-hint">CAPTCHA en modo de prueba</p>}
+              {cfg?.captchaPrueba && <p className="al-captcha-hint">CAPTCHA en modo de prueba</p>}
 
             </div>
 

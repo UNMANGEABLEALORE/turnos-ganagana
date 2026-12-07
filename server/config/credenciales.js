@@ -2,7 +2,7 @@
  * credenciales.js — Único punto del código que lee secretos.
  *
  * Todo lo sensible vive en la carpeta /credenciales (excluida de Git):
- *   credenciales/.env                 → claves de hCaptcha, Google, GitHub, URL pública, etc.
+ *   credenciales/.env                 → claves de reCAPTCHA y de Google, URL pública, etc.
  *   credenciales/administradores.json → administradores iniciales y sus contraseñas
  *   credenciales/sesion.secret        → clave para firmar las sesiones (se genera sola)
  *

@@ -10,7 +10,7 @@ con reportes, gestión de novedades y alertas al celular por Telegram.
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.4** (diciembre de 2026) |
+| Versión actual | **2.5** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -122,7 +122,7 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 También con **Google** (solo si tu correo de Google está vinculado en *Mi cuenta*; ver [5.2](#52-activar-entrar-con-google-una-sola-vez)).
 ¿Se te olvidó la contraseña? → [5.1](#51-olvidaste-tu-contraseña).
 Tras varios intentos fallidos hay que esperar unos minutos. La sesión dura 8 horas; usa **🚪 Salir** en equipos compartidos.
-Mientras Render no tenga las claves de hCaptcha, se entra sin captcha (ver [Seguridad](#11-seguridad)).
+Mientras Render no tenga las claves de Google reCAPTCHA, se entra sin captcha (cómo activarlo: [5.3](#53-activar-el-captcha-google-recaptcha-una-sola-vez)).
 
 **Lo que hay en el panel**
 
@@ -176,6 +176,18 @@ cuenta y llega un aviso al Telegram del dueño. Ni el código ni la temporal que
 4. Copia el **Client ID** y el **Client secret** → Render → Environment Group *TURNERO GANAGANA* → agrega `GOOGLE_CLIENT_ID`,
    `GOOGLE_CLIENT_SECRET` y `PUBLIC_URL=https://turnos-ganagana.onrender.com` → Save (Render redespliega solo). **No los pegues en el chat.**
 5. Cada administrador: *Mi cuenta* → **Correo de Google** → *Guardar correo de Google*. Solo entran correos vinculados y verificados por Google.
+6. Mientras la app esté en modo **Prueba** en Google, cada Gmail de administrador debe estar en *Público → Usuarios de prueba*.
+7. **Importante:** el Environment Group debe estar **vinculado al servicio** (servicio *turnos-ganagana* → *Environment* → *Linked Environment Groups*).
+   Si no, el botón de Google se queda gris. Al pegar valores en Render revisa que no se cuelen espacios ni saltos de línea.
+
+### 5.3 Activar el CAPTCHA (Google reCAPTCHA, una sola vez)
+1. Entra a https://www.google.com/recaptcha/admin/create con tu Gmail.
+2. *Etiqueta:* `Turnero GanaGana` · *Tipo:* **reCAPTCHA v2 → Casilla de verificación "No soy un robot"**.
+3. *Dominios:* `turnos-ganagana.onrender.com` (y `localhost` si quieres probar en tu PC con claves reales) → **Enviar**.
+4. Copia la **clave del sitio** y la **clave secreta** → Render → Environment Group *TURNERO GANAGANA* → agrega
+   `RECAPTCHA_SITEKEY` y `RECAPTCHA_SECRET` → *Save Changes* (Render redespliega solo).
+5. Abre `/admin` con **Ctrl + F5**: debe aparecer la casilla *No soy un robot*. En tu PC, sin claves, sale la casilla de **prueba** de Google
+   (con un aviso rojo "solo para pruebas"); es normal.
 
 ---
 
@@ -323,7 +335,7 @@ con el archivo local y sube los turnos cuando vuelve la conexión; el contador n
 | `DATABASE_URL` | Conexión a Supabase (*Connect → Transaction pooler*) | Sí en producción |
 | `SESSION_SECRET` | Firmar las sesiones (Render la genera) | Recomendada |
 | `PUBLIC_URL` | Dirección pública (enlaces de Telegram y regreso desde Google) | Recomendada |
-| `HCAPTCHA_SITEKEY`, `HCAPTCHA_SECRET` | Captcha real en el login | No (sin ellas el captcha está desactivado en Render) |
+| `RECAPTCHA_SITEKEY`, `RECAPTCHA_SECRET` | Google reCAPTCHA v2 en el login y en *¿Olvidaste tu contraseña?* (guía en 5.3) | No (sin ellas el captcha está desactivado en Render) |
 | `TELEGRAM_BOT_TOKEN` | Alertas por Telegram | No |
 | `GOOGLE_CLIENT_ID/SECRET` | Entrar con Google (guía en 5.2). GitHub ya no se usa: `GITHUB_CLIENT_*` se puede borrar | No |
 | `ADMIN_PRINCIPAL_USER/NAME/PASSWORD/EMAIL` | Administrador inicial si no hay `administradores.json` | No |
@@ -340,7 +352,7 @@ No pongas `DATABASE_URL` ni `TELEGRAM_BOT_TOKEN` en tu PC mientras Render esté 
 - La sesión lleva una huella de la contraseña: al cambiarla, recuperarla o restablecerla, **todas** las sesiones anteriores de esa cuenta se cierran.
 - Recuperación de contraseña: código de 6 dígitos por Telegram, de un solo uso, 10 min, 5 intentos, sin revelar qué usuarios existen (sección 5.1).
 - Google: solo correos verificados por Google y vinculados a un administrador; `state` aleatorio en cookie HttpOnly contra CSRF.
-- **hCaptcha:** con las dos claves es obligatorio; en tu PC usa las claves de prueba; en Render, sin claves, está **desactivado**
+- **Google reCAPTCHA v2** (casilla *No soy un robot*, verificado en el servidor): con las dos claves es obligatorio; en tu PC usa las claves de prueba; en Render, sin claves, está **desactivado**
   (decisión del dueño) y se entra con usuario y contraseña. Al poner las claves se activa solo.
 - Consultas SQL parametrizadas; RLS en todas las tablas; validación de cada dato en el navegador y en el servidor.
 - Cabeceras de seguridad (CSP, HSTS, X-Frame-Options, nosniff), HTTPS obligatorio en producción, CORS cerrado,
@@ -479,6 +491,17 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.5 — diciembre de 2026 · Google reCAPTCHA y Google listo en producción
+- **CAPTCHA cambiado de hCaptcha a Google reCAPTCHA v2** ("No soy un robot"), en el login y en *¿Olvidaste tu contraseña?*. Se verifica en el
+  servidor (`services/captcha.service.js`); variables `RECAPTCHA_SITEKEY` / `RECAPTCHA_SECRET` (guía en 5.3). hCaptcha se quitó por completo
+  (código, CSP, textos). Sin claves en Render sigue desactivado, como antes.
+- **Entrar con Google funcionando en Render** (claves en el Environment Group, ahora vinculado al servicio). El servidor limpia espacios y saltos
+  de línea de las claves (evita `invalid_client`).
+- Botón **"Continuar con Google"** centrado y animado; mensajes claros al volver al login (correo no vinculado — dice cuál —, no verificado,
+  acceso cancelado) y nota "Solo administradores con su Gmail vinculado".
+- Pruebas: flujo completo de Google contra un Google simulado (entra, no vinculado, no verificado, código inválido, cancelado) y reCAPTCHA real
+  dibujado en el navegador. Suite completa: 452 pruebas, 0 fallidas.
+
 ### 2.4 — diciembre de 2026 · Recuperar contraseña y acceso solo con Google
 - **¿Olvidaste tu contraseña?** en el login: código de 6 dígitos al Telegram vinculado (`models/recuperacion.model.js`,
   `controllers/recuperacion.controller.js`, `views/admin/RecuperarClave.tsx`). La respuesta es igual exista o no el usuario; 1 código por minuto;
@@ -566,7 +589,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 - [ ] Confirmar que llegó a Telegram "🛰️ Vigilante externo instalado", poner la clave pública en `docs/config.js` y activar GitHub Pages (sección 13.2).
 - [ ] Activar Google: claves en Google Cloud y en Render (sección 5.2); cada administrador vincula su correo en *Mi cuenta*.
 - [ ] Borrar `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` de Render si existen (ya no se usan).
-- [ ] Poner `HCAPTCHA_SITEKEY` y `HCAPTCHA_SECRET` en Render para volver a activar el captcha.
+- [ ] Crear las claves de Google reCAPTCHA y poner `RECAPTCHA_SITEKEY` y `RECAPTCHA_SECRET` en Render (sección 5.3). Borrar `HCAPTCHA_*` si existen.
 - [ ] Vincular el Telegram de cada administrador (el token ya está en Render).
 - [ ] Cambiar la contraseña del administrador principal por una más larga (*Mi cuenta*).
 - [ ] Fijar el número real del rollo de papel en el panel antes de abrir.
@@ -582,7 +605,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    ### 2.4 — DD de mes de AAAA · Título corto
    - Qué cambió, en una línea por cambio (lo que ve el usuario primero; lo técnico después).
    ```
-   Sube la versión: cambio pequeño o arreglo → `2.4 → 2.5`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
+   Sube la versión: cambio pequeño o arreglo → `2.5 → 2.6`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
 2. Actualiza la tabla del inicio (versión y fecha) y cualquier sección afectada (guías, tablas, variables, pruebas).
 3. Marca o agrega tareas en [Pendientes](#15-pendientes).
 4. Vuelve a crear `DOCUMENTACION.txt` (texto normal, sale de este README):

@@ -87,12 +87,12 @@ export interface Administrador {
 }
 
 export interface ConfigAuth {
-  hcaptchaSitekey: string;
-  hcaptchaPrueba: boolean;
-  /** false = en producción sin HCAPTCHA_SITEKEY/HCAPTCHA_SECRET: el login está bloqueado. */
-  hcaptchaDisponible?: boolean;
-  /** false = captcha desactivado (producción sin claves): se entra solo con usuario y contraseña. */
-  hcaptchaRequerido?: boolean;
+  /** Clave pública de Google reCAPTCHA v2 ('' si está desactivado). */
+  captchaSitekey: string;
+  /** true = claves de prueba de Google (tu PC y las pruebas). */
+  captchaPrueba: boolean;
+  /** false = captcha desactivado (producción sin RECAPTCHA_SITEKEY/RECAPTCHA_SECRET): se entra solo con usuario y contraseña. */
+  captchaRequerido?: boolean;
   google: boolean;
 }
 

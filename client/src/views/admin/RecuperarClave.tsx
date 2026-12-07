@@ -18,8 +18,8 @@ export default function RecuperarClave({ cfg, onVolver }: { cfg: ConfigAuth | nu
   const [info,     setInfo]     = useState('');
   const [err,      setErr]      = useState('');
   const [cargando, setCargando] = useState(false);
-  const captcha = useCaptcha(cfg?.hcaptchaSitekey);
-  const captchaRequerido = cfg?.hcaptchaRequerido !== false;
+  const captcha = useCaptcha(cfg?.captchaSitekey);
+  const captchaRequerido = cfg?.captchaRequerido !== false;
 
   async function pedirCodigo(e: React.FormEvent) {
     e.preventDefault();

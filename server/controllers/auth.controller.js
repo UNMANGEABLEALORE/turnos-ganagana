@@ -20,10 +20,9 @@ const aLogin = msg => '/admin?error=' + encodeURIComponent(msg);
 /** GET /api/auth/config — qué opciones de acceso están disponibles. */
 function configuracion(_req, res) {
   res.json({
-    hcaptchaSitekey: captcha.SITEKEY,
-    hcaptchaPrueba:  captcha.MODO_PRUEBA,
-    hcaptchaDisponible: captcha.DISPONIBLE,
-    hcaptchaRequerido:  captcha.REQUERIDO,
+    captchaSitekey:   captcha.SITEKEY,       // Google reCAPTCHA v2
+    captchaPrueba:    captcha.MODO_PRUEBA,
+    captchaRequerido: captcha.REQUERIDO,
     google: oauth.configurado(oauth.PROVEEDORES.google)
   });
 }
@@ -40,9 +39,6 @@ async function login(req, res) {
   const { usuario, clave, captcha: token, consentimiento } = req.body || {};
   if (consentimiento !== true) {
     return res.status(400).json({ ok: false, error: 'Debes autorizar el tratamiento de tus datos personales.' });
-  }
-  if (!captcha.DISPONIBLE) {
-    return res.status(503).json({ ok: false, error: 'El CAPTCHA no está configurado en el servidor. Avisa al administrador del sistema.' });
   }
   if (!(await captcha.verificar(token, req.ip))) {
     return res.status(400).json({ ok: false, error: 'CAPTCHA inválido o vencido. Inténtalo de nuevo.' });

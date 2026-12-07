@@ -8,7 +8,7 @@ const http = require('http');
 const fs = require('fs'), os = require('os'), path = require('path');
 
 const PORT = 3978, BASE = `http://localhost:${PORT}`, TG_PORT = 3977, TOKEN = '123456:TOKEN-DE-PRUEBA-RECUPERAR';
-const CAP = '10000000-aaaa-bbbb-cccc-000000000001';   // respuesta de prueba oficial de hCaptcha
+const CAP = '10000000-aaaa-bbbb-cccc-000000000001';   // con las claves de prueba de reCAPTCHA cualquier respuesta aprueba
 const CLAVE = 'ClavePrueba9x';
 const TMP = path.join(os.tmpdir(), `gg-rec-${Date.now()}`);
 const dormir = ms => new Promise(r => setTimeout(r, ms));
@@ -67,7 +67,7 @@ function arrancar() {
       GOOGLE_CLIENT_ID: 'id-de-prueba.apps.googleusercontent.com\n', GOOGLE_CLIENT_SECRET: ' secreto-de-prueba ',   // con salto de línea/espacios, como al pegar en Render
       GOOGLE_API_PRUEBA: `http://localhost:${G_PORT}`,
       GITHUB_CLIENT_ID: 'gh-id', GITHUB_CLIENT_SECRET: 'gh-secreto',   // aunque existan, GitHub ya no debe funcionar
-      HCAPTCHA_SITEKEY: '', HCAPTCHA_SECRET: '' },
+      RECAPTCHA_SITEKEY: '', RECAPTCHA_SECRET: '' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   p.log = ''; p.stdout.on('data', d => p.log += d); p.stderr.on('data', d => p.log += d);

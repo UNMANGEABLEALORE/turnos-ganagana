@@ -282,7 +282,7 @@ async function main() {
       check('después de liberar, otra persona puede entrar', (await ident(c5, 1, 'equipo-D')).ok === true);
       c5.close();
     } else {
-      check('login de admin para la prueba (requiere internet para hCaptcha)', false, `status ${lg.status}`);
+      check('login de admin para la prueba (requiere internet para reCAPTCHA)', false, `status ${lg.status}`);
     }
 
     seccion('Entradas inválidas / maliciosas (el servidor no debe caerse)');

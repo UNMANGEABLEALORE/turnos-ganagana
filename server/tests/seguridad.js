@@ -57,8 +57,8 @@ async function main() {
   const arrancar = () => {
     const p = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
       env: { ...process.env, PORT: String(PORT), STORE_PATH: STORE, CREDENCIALES_DIR: CRED, NODE_ENV: 'production', GRACIA_MS: '1000',
-    // Producción exige claves de hCaptcha: aquí se pasan las claves de PRUEBA públicas de hCaptcha
-    HCAPTCHA_SITEKEY: '10000000-ffff-ffff-ffff-000000000001', HCAPTCHA_SECRET: '0x0000000000000000000000000000000000000000' },
+    // Producción con captcha activo: aquí se pasan como "reales" las claves de PRUEBA públicas de Google reCAPTCHA
+    RECAPTCHA_SITEKEY: '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI', RECAPTCHA_SECRET: '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe' },
       stdio: ['ignore', 'pipe', 'pipe']
     });
     p.log = ''; p.stdout.on('data', d => p.log += d); p.stderr.on('data', d => p.log += d);
@@ -273,24 +273,24 @@ async function main() {
     const cerrado = await new Promise(res => { srv.on('exit', c => res(c)); srv.kill('SIGTERM'); setTimeout(() => res('colgado'), 5000); });
     check('SIGTERM (apagado de Render) cierra ordenadamente', cerrado === 0 || cerrado === null || cerrado === 143, `código ${cerrado}`);
 
-    // 5) hCaptcha: en producción SIN claves reales nunca se usan las claves de prueba
+    // 5) reCAPTCHA: en producción SIN claves reales nunca se usan las claves de prueba
     const P2 = PORT + 7, B2 = `http://localhost:${P2}`;
     const sinClaves = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
-      env: { ...process.env, PORT: String(P2), STORE_PATH: STORE + '.sc', CREDENCIALES_DIR: CRED, NODE_ENV: 'production', HCAPTCHA_SITEKEY: '', HCAPTCHA_SECRET: '' },
+      env: { ...process.env, PORT: String(P2), STORE_PATH: STORE + '.sc', CREDENCIALES_DIR: CRED, NODE_ENV: 'production', RECAPTCHA_SITEKEY: '', RECAPTCHA_SECRET: '' },
       stdio: ['ignore', 'pipe', 'pipe']
     });
     let logSC = ''; sinClaves.stdout.on('data', d => logSC += d); sinClaves.stderr.on('data', d => logSC += d);
     try {
       for (let i = 0; i < 40; i++) { try { await fetch(`${B2}/api/salud`); break; } catch { await dormir(250); } }
       const cfgSC = await (await fetch(`${B2}/api/auth/config`)).json();
-      check('producción sin claves de hCaptcha: captcha desactivado y nunca se usan las claves de prueba', cfgSC.hcaptchaRequerido === false && !cfgSC.hcaptchaSitekey && cfgSC.hcaptchaPrueba === false, JSON.stringify(cfgSC));
+      check('producción sin claves de reCAPTCHA: captcha desactivado y nunca se usan las claves de prueba', cfgSC.captchaRequerido === false && !cfgSC.captchaSitekey && cfgSC.captchaPrueba === false && !JSON.stringify(cfgSC).includes('hcaptcha'), JSON.stringify(cfgSC));
       const lgMal = await fetch(`${B2}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ usuario: 'Ganaadmin', clave: 'clave-equivocada', consentimiento: true }) });
       check('captcha desactivado: con la contraseña equivocada sigue sin entrar (401)', lgMal.status === 401 && !(lgMal.headers.get('set-cookie') || '').includes('gg_sid'), `status ${lgMal.status}`);
       const lgSC = await fetch(`${B2}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ usuario: 'Ganaadmin', clave: CLAVE, consentimiento: true }) });
       check('captcha desactivado: con usuario y contraseña correctos entra (sin token de captcha)', lgSC.status === 200 && (lgSC.headers.get('set-cookie') || '').includes('gg_sid'), `status ${lgSC.status}`);
-      check('el servidor avisa en su log que el captcha está desactivado', /hCaptcha DESACTIVADO/.test(logSC), logSC.slice(0, 200));
+      check('el servidor avisa en su log que el captcha está desactivado', /reCAPTCHA DESACTIVADO/.test(logSC), logSC.slice(0, 200));
     } finally { try { sinClaves.kill('SIGKILL'); } catch {} }
   } finally {
     try { srv.kill('SIGKILL'); } catch {}

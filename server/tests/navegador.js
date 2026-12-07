@@ -137,6 +137,14 @@ async function main() {
     await cdp('Page.navigate', { url: `${BASE}/admin` });
     await esperarTexto(/Acceder al panel/, 8000);
     const botones = await ev(`[...document.querySelectorAll('button')].map(b => b.innerText.trim())`);
+    let rc = null;
+    for (let i = 0; i < 40 && !rc?.iframe; i++) {
+      rc = await ev(`(() => { const f = document.querySelector('.al-captcha-wrap iframe');
+        return { iframe: f ? f.src.split('?')[0] : '', hcaptcha: !!document.querySelector('script[src*="hcaptcha"], iframe[src*="hcaptcha"]') }; })()`);
+      if (!rc?.iframe) await dormir(250);
+    }
+    chk('el CAPTCHA del login es Google reCAPTCHA ("No soy un robot") y se dibuja sin que la seguridad (CSP) lo bloquee',
+      /^https:\/\/www\.google\.com\/recaptcha\//.test(rc?.iframe || '') && rc.hcaptcha === false, JSON.stringify(rc));
     chk('el login tiene el botón de Google y ya NO el de GitHub', botones.some(b => /^Continuar con Google$/.test(b)) && !botones.some(b => /GitHub/i.test(b)), JSON.stringify(botones));
     chk('aparece el enlace "¿Olvidaste tu contraseña?"', await clic('¿Olvidaste tu contraseña?'));
     t = await esperarTexto(/Recuperar contraseña/, 3000);

@@ -7,8 +7,9 @@ interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
 
-interface HCaptchaApi {
-  render(el: HTMLElement, opts: Record<string, unknown>): string | number;
-  reset(id?: string | number): void;
+/** Google reCAPTCHA v2 (script https://www.google.com/recaptcha/api.js?render=explicit) */
+interface ReCaptchaApi {
+  render(el: HTMLElement, opts: Record<string, unknown>): number;
+  reset(id?: number): void;
 }
-interface Window { hcaptcha?: HCaptchaApi; }
+interface Window { grecaptcha?: ReCaptchaApi; }
