@@ -132,7 +132,7 @@ export default function LoginAdmin({ onOk, aviso = '' }: { onOk: (a: Administrad
               ¿Olvidaste tu contraseña?
             </button>
 
-            <div className="al-or"><span>o continúa con</span></div>
+            <div className="al-or"><span>o</span></div>
             <div className="al-oauth">
               <button type="button" className="al-oauth-btn" onClick={() => oauth('google')}
                 disabled={!cfg?.google} title={cfg?.google ? '' : 'Google no está configurado en el servidor'}>
@@ -142,7 +142,7 @@ export default function LoginAdmin({ onOk, aviso = '' }: { onOk: (a: Administrad
                   <path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/>
                   <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/>
                 </svg>
-                Google
+                <span>Continuar con Google</span>
               </button>
             </div>
           </form>

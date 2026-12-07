@@ -137,7 +137,7 @@ async function main() {
     await cdp('Page.navigate', { url: `${BASE}/admin` });
     await esperarTexto(/Acceder al panel/, 8000);
     const botones = await ev(`[...document.querySelectorAll('button')].map(b => b.innerText.trim())`);
-    chk('el login tiene el botón de Google y ya NO el de GitHub', botones.some(b => /^Google$/.test(b)) && !botones.some(b => /GitHub/i.test(b)), JSON.stringify(botones));
+    chk('el login tiene el botón de Google y ya NO el de GitHub', botones.some(b => /^Continuar con Google$/.test(b)) && !botones.some(b => /GitHub/i.test(b)), JSON.stringify(botones));
     chk('aparece el enlace "¿Olvidaste tu contraseña?"', await clic('¿Olvidaste tu contraseña?'));
     t = await esperarTexto(/Recuperar contraseña/, 3000);
     const vista = await ev(`(() => { const vis = el => !!el && el.offsetParent !== null;
