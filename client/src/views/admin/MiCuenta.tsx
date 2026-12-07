@@ -4,16 +4,15 @@ import type {
 Administrador
 } from '../../models/types';
 import {
-validarClave,validarCorreo,validarGithub,primerError
+validarClave,validarCorreo
 } from '../../models/validaciones';
 
 
-// ── Mi cuenta: contraseña y vínculos con Google / GitHub ─────────────────────
+// ── Mi cuenta: contraseña y correo de Google ─────────────────────────────────
 export default function MiCuenta({ admin, onActualizar }: { admin: Administrador; onActualizar: (a: Administrador) => void }) {
   const [actual, setActual] = useState('');
   const [nueva,  setNueva]  = useState('');
   const [email,  setEmail]  = useState(admin.emails?.[0] || '');
-  const [github, setGithub] = useState(admin.github || '');
   const [msg,    setMsg]    = useState('');
 
   async function cambiarClave(e: React.FormEvent) {
@@ -26,10 +25,10 @@ export default function MiCuenta({ admin, onActualizar }: { admin: Administrador
   }
   async function vincular(e: React.FormEvent) {
     e.preventDefault();
-    const err = primerError(validarCorreo(email), validarGithub(github));
+    const err = validarCorreo(email);
     if (err) { setMsg(`⚠️ ${err}`); return; }
-    const r = await api<{ admin: Administrador }>('/api/auth/me/vinculos', { method: 'POST', body: { email, github } });
-    setMsg(r.ok ? '✅ Guardado con éxito: cuentas vinculadas.' : `⚠️ ${r.data.error}`);
+    const r = await api<{ admin: Administrador }>('/api/auth/me/vinculos', { method: 'POST', body: { email } });
+    setMsg(r.ok ? '✅ Guardado con éxito: correo de Google vinculado.' : `⚠️ ${r.data.error}`);
     if (r.ok) onActualizar(r.data.admin);
   }
 
@@ -50,9 +49,7 @@ export default function MiCuenta({ admin, onActualizar }: { admin: Administrador
         <form onSubmit={vincular}>
           <div className="form-group"><label>Correo de Google (para entrar con Google)</label>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="tucorreo@gmail.com" /></div>
-          <div className="form-group"><label>Usuario de GitHub (para entrar con GitHub)</label>
-            <input type="text" value={github} onChange={e => setGithub(e.target.value)} placeholder="tu-usuario" maxLength={39} /></div>
-          <button className="btn-gg-primary" type="submit">🔗 Guardar vínculos</button>
+          <button className="btn-gg-primary" type="submit">🔗 Guardar correo de Google</button>
         </form>
       </div>
       {msg && <p className="admin-msg">{msg}</p>}

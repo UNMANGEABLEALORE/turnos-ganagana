@@ -1,7 +1,8 @@
 /**
  * controllers/auth.controller.js — Acceso de administradores.
  *  - Login usuario/contraseña + CAPTCHA (verificado en el servidor)
- *  - Login con Google y GitHub (solo cuentas vinculadas a un administrador)
+ *  - Login con Google (solo correos vinculados a un administrador)
+ *  - Recuperación de contraseña con código por Telegram (ver recuperacion.model.js)
  *  - Sesión en cookie HttpOnly firmada
  */
 const crypto  = require('crypto');
@@ -23,8 +24,7 @@ function configuracion(_req, res) {
     hcaptchaPrueba:  captcha.MODO_PRUEBA,
     hcaptchaDisponible: captcha.DISPONIBLE,
     hcaptchaRequerido:  captcha.REQUERIDO,
-    google: oauth.configurado(oauth.PROVEEDORES.google),
-    github: oauth.configurado(oauth.PROVEEDORES.github)
+    google: oauth.configurado(oauth.PROVEEDORES.google)
   });
 }
 
@@ -69,10 +69,10 @@ async function logout(req, res) {
   res.json({ ok: true });
 }
 
-/** GET /api/auth/oauth/:prov — paso 1: redirige a Google / GitHub. */
+/** GET /api/auth/oauth/:prov — paso 1: redirige a Google. */
 function oauthInicio(req, res) {
   const nombre = req.params.prov;
-  const p = oauth.PROVEEDORES[nombre];
+  const p = oauth.proveedor(nombre);
   if (!oauth.configurado(p)) return res.redirect(aLogin('Proveedor no configurado'));
   if (req.query.consent !== '1') return res.redirect(aLogin('Debes autorizar el tratamiento de datos personales'));
 
@@ -81,16 +81,16 @@ function oauthInicio(req, res) {
   const url = new URL(p.auth);
   url.search = new URLSearchParams({
     client_id: p.id, redirect_uri: oauth.urlCallback(req, nombre),
-    response_type: 'code', scope: p.scope, state, ...(nombre === 'google' ? { prompt: 'select_account' } : {})
+    response_type: 'code', scope: p.scope, state, prompt: 'select_account'
   }).toString();
   res.redirect(url.toString());
 }
 
 /** GET /api/auth/oauth/:prov/callback — paso 2. */
 async function oauthCallback(req, res) {
-  const nombre = req.params.prov, p = oauth.PROVEEDORES[nombre];
+  const nombre = req.params.prov, p = oauth.proveedor(nombre);
   try {
-    if (!p || !p.id) return res.redirect(aLogin('Proveedor no configurado'));
+    if (!oauth.configurado(p)) return res.redirect(aLogin('Proveedor no configurado'));
     const c = sesion.verificar(sesion.parseCookies(req.headers.cookie)[COOKIE_OAUTH], getSessionSecret());
     if (!c || c.state !== req.query.state || !req.query.code) return res.redirect(aLogin('Solicitud de acceso inválida'));
     sesion.clearCookie(req, res, COOKIE_OAUTH);
@@ -100,11 +100,11 @@ async function oauthCallback(req, res) {
     const admin = oauth.buscarAdmin(nombre, await oauth.perfil(nombre, token));
     if (!admin) return res.redirect(aLogin('Esta cuenta no está autorizada como administrador'));
     iniciarSesion(req, res, admin, nombre);
-    await actividad.registrar(admin, 'Inicio de sesión', `Con ${nombre === 'google' ? 'Google' : 'GitHub'}`, req.ip);
+    await actividad.registrar(admin, 'Inicio de sesión', 'Con Google', req.ip);
     res.redirect('/admin');
   } catch (e) {
     console.error('Error OAuth:', e.message);
-    res.redirect(aLogin('Error al iniciar sesión con ' + nombre));
+    res.redirect(aLogin('Error al iniciar sesión con Google'));
   }
 }
 

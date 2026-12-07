@@ -133,6 +133,23 @@ async function main() {
     await tecla('F9', 'F9', 120); await dormir(800);
     chk('F9 tampoco llama otro turno (el número se conserva)', /Turno en atención\s*\n?\s*A01/i.test(await texto()));
 
+    console.log('\n▶ Login: solo Google y "¿Olvidaste tu contraseña?"');
+    await cdp('Page.navigate', { url: `${BASE}/admin` });
+    await esperarTexto(/Acceder al panel/, 8000);
+    const botones = await ev(`[...document.querySelectorAll('button')].map(b => b.innerText.trim())`);
+    chk('el login tiene el botón de Google y ya NO el de GitHub', botones.some(b => /^Google$/.test(b)) && !botones.some(b => /GitHub/i.test(b)), JSON.stringify(botones));
+    chk('aparece el enlace "¿Olvidaste tu contraseña?"', await clic('¿Olvidaste tu contraseña?'));
+    t = await esperarTexto(/Recuperar contraseña/, 3000);
+    const vista = await ev(`(() => { const vis = el => !!el && el.offsetParent !== null;
+      const login = [...document.querySelectorAll('button')].find(b => b.innerText.includes('Acceder al panel'));
+      const enviar = [...document.querySelectorAll('button')].find(b => b.innerText.includes('Enviar código a Telegram'));
+      return { loginVisible: vis(login), enviarVisible: vis(enviar), enviarDisabled: enviar?.disabled, usuario: vis(document.querySelector('input[name=usuario]')) }; })()`);
+    chk('se abre "Recuperar contraseña" y el formulario de login se oculta', /Recuperar contraseña/.test(t) && vista.loginVisible === false && vista.enviarVisible && vista.usuario, JSON.stringify(vista));
+    chk('"Enviar código a Telegram" está bloqueado hasta completar el CAPTCHA', vista.enviarDisabled === true, JSON.stringify(vista));
+    chk('"Volver al inicio de sesión" regresa al login', await clic('Volver al inicio de sesión') && /Acceder al panel/.test(await esperarTexto(/Acceder al panel/, 2000)) &&
+      await ev(`[...document.querySelectorAll('button')].find(b => b.innerText.includes('Acceder al panel'))?.offsetParent !== null`));
+    chk('el CAPTCHA del login sigue en su sitio después de ir y volver (no se pierde)', await ev(`!!document.querySelector('.al-captcha-wrap > div') && document.querySelectorAll('.al-captcha-wrap').length === 1`));
+
     console.log('\n▶ Panel administrativo: alerta, gestión y "Resolver y liberar turno"');
     const lgAdm = await ev(`fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:'Ganaadmin',clave:'ClavePrueba9x',captcha:'10000000-aaaa-bbbb-cccc-000000000001',consentimiento:true})}).then(r=>r.status)`);
     await cdp('Page.navigate', { url: `${BASE}/admin` });

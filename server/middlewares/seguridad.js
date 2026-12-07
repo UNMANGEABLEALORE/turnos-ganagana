@@ -43,9 +43,12 @@ function forzarHttps(req, res, next) {
 }
 
 // ── Límite de intentos por IP ────────────────────────────────────────────────
-const intentos = new Map(); // ip → { n, reinicia, hasta }
+// Cada "grupo" lleva su propia cuenta: fallar la recuperación de contraseña no bloquea el login, y al revés.
+const grupos = new Map(); // grupo → Map(ip → { n, reinicia, hasta })
 
-function limitador({ max = 5, ventanaMs = 60_000, bloqueoMs = 5 * 60_000 } = {}) {
+function limitador({ max = 5, ventanaMs = 60_000, bloqueoMs = 5 * 60_000, grupo = 'login' } = {}) {
+  if (!grupos.has(grupo)) grupos.set(grupo, new Map());
+  const intentos = grupos.get(grupo);
   return (req, res, next) => {
     const ip = req.ip || req.socket.remoteAddress;
     const ahora = Date.now();
@@ -89,7 +92,8 @@ function limiteGeneral({ max = 600, ventanaMs = 60_000 } = {}) {
 setInterval(() => {
   const ahora = Date.now();
   for (const [ip, c] of contadores) if (c.reinicia < ahora) contadores.delete(ip);
-  for (const [ip, r] of intentos) if ((r.reinicia || 0) < ahora && (r.hasta || 0) < ahora) intentos.delete(ip);
+  for (const intentos of grupos.values())
+    for (const [ip, r] of intentos) if ((r.reinicia || 0) < ahora && (r.hasta || 0) < ahora) intentos.delete(ip);
 }, 5 * 60_000).unref();
 
 module.exports = { cabeceras, forzarHttps, limitador, limiteGeneral };

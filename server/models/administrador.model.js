@@ -200,7 +200,7 @@ async function eliminar(id) {
   return true;
 }
 
-/** Cambia la contraseña (hash) y/o los vínculos de Google/GitHub. */
+/** Cambia la contraseña (hash), si debe cambiarla y/o el correo de Google. (La columna github ya no se usa; se conserva.) */
 async function actualizar(id, { hash, debeCambiar, emails, github } = {}) {
   const a = buscarPorId(id);
   if (!a) return null;
@@ -222,7 +222,7 @@ async function actualizar(id, { hash, debeCambiar, emails, github } = {}) {
 const publico = a => ({
   id: a.id, usuario: a.usuario, nombre: a.nombre, rol: a.rol, avatar: a.avatar,
   saludo: a.saludo, principal: !!a.principal, emails: a.emails || [],
-  github: a.github || '', debeCambiar: !!a.debeCambiar
+  debeCambiar: !!a.debeCambiar
 });
 
 module.exports = { iniciar, listar, buscarPorId, buscarPorUsuario, crear, eliminar, actualizar, publico, dondeSeGuarda,

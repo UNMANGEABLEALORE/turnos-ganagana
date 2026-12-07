@@ -83,7 +83,6 @@ export interface Administrador {
   saludo: string;
   principal: boolean;
   emails: string[];
-  github: string;
   debeCambiar: boolean;
 }
 
@@ -95,7 +94,6 @@ export interface ConfigAuth {
   /** false = captcha desactivado (producción sin claves): se entra solo con usuario y contraseña. */
   hcaptchaRequerido?: boolean;
   google: boolean;
-  github: boolean;
 }
 
 /** Respuesta genérica de la API REST. */

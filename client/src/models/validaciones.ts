@@ -47,10 +47,6 @@ export function validarCorreo(c: string): Resultado {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.trim()) ? null : 'Correo inválido.';
 }
 
-export function validarGithub(u: string): Resultado {
-  if (!u) return null; // opcional
-  return /^[A-Za-z0-9-]{1,39}$/.test(u.trim()) ? null : 'Usuario de GitHub inválido.';
-}
 
 const PROHIBIDOS = [
   'goku','vegeta','naruto','sasuke','luffy','batman','superman','spiderman','spider','hulk','thor',

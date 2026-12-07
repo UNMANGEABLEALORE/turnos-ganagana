@@ -4,6 +4,7 @@ const v      = require('../utils/validaciones');
 const adminModel = require('../models/administrador.model');
 const actividad  = require('../models/actividad.model');
 const tiempoReal = require('../services/tiempoReal.service');
+const { iniciarSesion } = require('../middlewares/autenticacion');
 
 const { publico } = adminModel;
 const error = (res, status, msg) => res.status(status).json({ ok: false, error: msg });
@@ -23,11 +24,11 @@ function listar(req, res) {
 /** POST /api/auth/admins — solo el principal. Responde solo cuando el guardado está confirmado. */
 async function crear(req, res) {
   if (!req.admin.principal) return error(res, 403, 'Solo el administrador principal puede crear administradores.');
-  const { usuario, clave, nombre, rol, email, github } = req.body || {};
+  const { usuario, clave, nombre, rol, email } = req.body || {};
   const correo = String(email || '').trim().toLowerCase();
 
   const problema = v.validarNombreReal(nombre) || v.validarUsuario(usuario) || v.validarClave(clave) ||
-                   v.validarCorreo(correo) || v.validarGithub(String(github || '').trim());
+                   v.validarCorreo(correo);
   if (problema) return error(res, 400, problema);
 
   try {
@@ -36,7 +37,7 @@ async function crear(req, res) {
       rol: String(rol || 'Administrador').trim().slice(0, 40) || 'Administrador',
       saludo: 'Tu acceso al panel está listo.', avatar: '🧑‍💼',
       hash: sesion.hashPassword(clave), principal: false,
-      emails: correo ? [correo] : [], github: String(github || '').trim().slice(0, 39), debeCambiar: false
+      emails: correo ? [correo] : [], debeCambiar: false
     });
     await actividad.registrar(req.admin, 'Creó un administrador', `${nuevo.nombre} (usuario ${nuevo.usuario}, ${nuevo.rol})`, req.ip);
     res.json({ ok: true, admin: publico(nuevo), guardadoEn: adminModel.dondeSeGuarda() });
@@ -65,21 +66,21 @@ async function cambiarClave(req, res) {
   const problema = v.validarClave(nueva, 'La nueva contraseña');
   if (problema) return error(res, 400, problema);
   try {
-    await adminModel.actualizar(req.admin.id, { hash: sesion.hashPassword(nueva), debeCambiar: false });
+    const a = await adminModel.actualizar(req.admin.id, { hash: sesion.hashPassword(nueva), debeCambiar: false });
+    iniciarSesion(req, res, a, 'clave');   // nueva cookie: las demás sesiones (con la clave vieja) quedan cerradas
     await actividad.registrar(req.admin, 'Cambió su contraseña', '', req.ip);
     res.json({ ok: true, guardadoEn: adminModel.dondeSeGuarda() });
   } catch (e) { errorGuardado(res, e); }
 }
 
-/** POST /api/auth/me/vinculos — vincula el correo de Google y el usuario de GitHub. */
+/** POST /api/auth/me/vinculos — vincula el correo de Google (para entrar con Google). */
 async function vincular(req, res) {
   const correo = String(req.body?.email || '').trim().toLowerCase();
-  const github = String(req.body?.github || '').trim();
-  const problema = v.validarCorreo(correo) || v.validarGithub(github);
+  const problema = v.validarCorreo(correo);
   if (problema) return error(res, 400, problema);
   try {
-    const a = await adminModel.actualizar(req.admin.id, { emails: correo ? [correo] : [], github });
-    await actividad.registrar(req.admin, 'Vinculó cuentas', `Google: ${correo || '—'} · GitHub: ${github || '—'}`, req.ip);
+    const a = await adminModel.actualizar(req.admin.id, { emails: correo ? [correo] : [] });
+    await actividad.registrar(req.admin, 'Vinculó cuentas', `Google: ${correo || '—'}`, req.ip);
     res.json({ ok: true, admin: publico(a), guardadoEn: adminModel.dondeSeGuarda() });
   } catch (e) { errorGuardado(res, e); }
 }

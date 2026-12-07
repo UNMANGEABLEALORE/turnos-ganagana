@@ -1,4 +1,10 @@
-/** services/oauth.service.js — Inicio de sesión con Google y GitHub (OAuth 2.0). */
+/**
+ * services/oauth.service.js — Inicio de sesión con Google (OAuth 2.0 / OpenID Connect).
+ *
+ * Solo entra quien tenga su correo de Google VINCULADO a un administrador ("Mi cuenta" o al crearlo).
+ * Variables (Environment Group de Render): GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET.
+ * Sin ellas el botón de Google aparece deshabilitado y todo lo demás funciona igual.
+ */
 const { esSeguro } = require('../utils/sesion');
 const adminModel = require('../models/administrador.model');
 
@@ -8,15 +14,11 @@ const PROVEEDORES = {
     auth: 'https://accounts.google.com/o/oauth2/v2/auth',
     token: 'https://oauth2.googleapis.com/token',
     scope: 'openid email profile'
-  },
-  github: {
-    id: process.env.GITHUB_CLIENT_ID, secret: process.env.GITHUB_CLIENT_SECRET,
-    auth: 'https://github.com/login/oauth/authorize',
-    token: 'https://github.com/login/oauth/access_token',
-    scope: 'read:user user:email'
   }
 };
 
+/** Devuelve el proveedor solo si existe de verdad (evita nombres como "constructor" o "__proto__"). */
+const proveedor = nombre => (Object.hasOwn(PROVEEDORES, nombre) ? PROVEEDORES[nombre] : null);
 const configurado = p => !!(p && p.id && p.secret);
 
 function baseUrl(req) {
@@ -24,45 +26,38 @@ function baseUrl(req) {
   const proto = esSeguro(req) ? 'https' : 'http';
   return `${proto}://${req.headers['x-forwarded-host'] || req.headers.host}`;
 }
-
 const urlCallback = (req, nombre) => `${baseUrl(req)}/api/auth/oauth/${nombre}/callback`;
 
-/** Cambia el "code" por un token y devuelve el token de acceso (o null). */
+/** Cambia el "code" por un token de acceso (o null). */
 async function canjearCodigo(req, nombre, code) {
-  const p = PROVEEDORES[nombre];
+  const p = proveedor(nombre);
   const tr = await fetch(p.token, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: new URLSearchParams({
       client_id: p.id, client_secret: p.secret, code: String(code),
       redirect_uri: urlCallback(req, nombre), grant_type: 'authorization_code'
-    })
+    }),
+    signal: AbortSignal.timeout(10_000)
   });
   const t = await tr.json();
   return t.access_token || null;
 }
 
-/** Lee del proveedor SOLO el correo verificado (y usuario de GitHub). */
-async function perfil(nombre, token) {
-  const H = { Authorization: `Bearer ${token}`, 'User-Agent': 'ganagana-turnos', Accept: 'application/json' };
-  if (nombre === 'google') {
-    const u = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: H })).json();
-    return { email: u.email_verified ? String(u.email || '').toLowerCase() : '', login: '' };
-  }
-  const u  = await (await fetch('https://api.github.com/user', { headers: H })).json();
-  const em = await (await fetch('https://api.github.com/user/emails', { headers: H })).json();
-  const verificados = Array.isArray(em) ? em.filter(e => e.verified).map(e => e.email.toLowerCase()) : [];
-  return { emails: verificados, login: String(u.login || '').toLowerCase(), email: verificados[0] || '' };
-}
-
-/** Solo entra quien ya está vinculado a un administrador. */
-function buscarAdmin(nombre, p) {
-  return adminModel.listar().find(a => {
-    const correos = (a.emails || []).map(e => e.toLowerCase());
-    if (nombre === 'google') return p.email && correos.includes(p.email);
-    return (p.login && a.github && a.github.toLowerCase() === p.login) ||
-           (p.emails || []).some(e => correos.includes(e));
+/** Lee de Google SOLO el correo, y únicamente si Google lo marca como verificado. */
+async function perfil(_nombre, token) {
+  const r = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(10_000)
   });
+  const u = await r.json();
+  return { email: u.email_verified ? String(u.email || '').trim().toLowerCase() : '' };
 }
 
-module.exports = { PROVEEDORES, configurado, urlCallback, canjearCodigo, perfil, buscarAdmin };
+/** Busca el administrador vinculado a ese correo (o null). */
+function buscarAdmin(_nombre, p) {
+  if (!p || !p.email) return null;
+  return adminModel.listar().find(a => (a.emails || []).some(e => e.toLowerCase() === p.email)) || null;
+}
+
+module.exports = { PROVEEDORES, proveedor, configurado, urlCallback, canjearCodigo, perfil, buscarAdmin };

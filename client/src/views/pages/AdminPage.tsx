@@ -16,7 +16,7 @@ export default function AdminPage() {
     api<{ admin: Administrador }>('/api/auth/me').then(r => {
       if (r.ok) {
         setAdmin(r.data.admin);
-        // Tras volver de Google/GitHub (sesión recién creada) también se da la bienvenida
+        // Tras volver de Google (sesión recién creada) también se da la bienvenida
         if (document.referrer && !document.referrer.startsWith(window.location.origin)) setNuevo(true);
       }
       setListo(true);

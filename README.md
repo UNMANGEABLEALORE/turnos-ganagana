@@ -10,7 +10,7 @@ con reportes, gestión de novedades y alertas al celular por Telegram.
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.3** (diciembre de 2026) |
+| Versión actual | **2.4** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -119,6 +119,8 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 ## 5. Guía para administradores
 
 **Entrar:** `/admin` → usuario y contraseña → autorizar el tratamiento de datos → *Acceder al panel*.
+También con **Google** (solo si tu correo de Google está vinculado en *Mi cuenta*; ver [5.2](#52-activar-entrar-con-google-una-sola-vez)).
+¿Se te olvidó la contraseña? → [5.1](#51-olvidaste-tu-contraseña).
 Tras varios intentos fallidos hay que esperar unos minutos. La sesión dura 8 horas; usa **🚪 Salir** en equipos compartidos.
 Mientras Render no tenga las claves de hCaptcha, se entra sin captcha (ver [Seguridad](#11-seguridad)).
 
@@ -136,14 +138,44 @@ Mientras Render no tenga las claves de hCaptcha, se entra sin captcha (ver [Segu
 | Reiniciar contador | Vuelve a A00 (también con Ctrl+Shift+R). Úsalo solo si estás seguro. |
 | Configuración | Nombre del establecimiento, volumen, silencio y reinicio diario automático (apagado por defecto). |
 | Historial de turnos | Últimos turnos llamados. |
-| Mi cuenta | Cambiar contraseña y vincular Google / GitHub. |
+| Mi cuenta | Cambiar contraseña y vincular tu correo de Google. Al cambiar la contraseña se cierran tus sesiones en otros equipos. |
 | 📱 Alertas en Telegram | Vincular tu celular para recibir las novedades. |
-| Administradores | Solo el principal crea o elimina administradores (nombre real, usuario 4–24, contraseña 8+). Al eliminar uno, su sesión se cierra al instante. |
+| Administradores | Solo el principal crea, elimina o **restablece la contraseña** de otros administradores (nombre real, usuario 4–24, contraseña 8+). Al eliminar o restablecer, sus sesiones se cierran al instante. |
 | Actividad | Quién entró y qué cambió, con fecha y hora (90 días). El principal ve a todos; los demás solo lo suyo. |
 | 📊 Reportes | Botón arriba a la derecha → dashboard con gráficos. |
 
 Estados de una novedad: **Pendiente de revisión** (naranja) → **En revisión** (azul) → **Solucionado** (verde, la caja sigue retenida) →
 **Liberado** (gris, la caja continúa). Las novedades nunca se borran.
+
+### 5.1 ¿Olvidaste tu contraseña?
+**Opción A · Por Telegram (tú mismo):** requiere tener el Telegram vinculado (sección 7).
+1. `/admin` → **¿Olvidaste tu contraseña?** → escribe tu usuario → CAPTCHA → **Enviar código a Telegram**.
+2. Te llega un código de **6 dígitos** (vale **10 minutos**, sirve **una sola vez**).
+3. Escribe el código y la contraseña nueva dos veces → **Cambiar contraseña** → entra con la nueva.
+
+**Opción C · El administrador principal te la restablece** (si no tienes Telegram):
+1. El principal: panel → *Administradores* → **Restablecer clave** en tu fila.
+2. Le aparece una **contraseña temporal** (se muestra una sola vez) y te la entrega en persona.
+3. Entras con la temporal y la cambias en *Mi cuenta* (escribe la temporal en "Contraseña actual").
+
+**Si el principal es quien la olvidó:** usa la opción A, o entra con Google y cámbiala en *Mi cuenta*.
+Si nada de eso sirve, pide soporte (sección 13.4).
+
+Seguridad de la recuperación: la respuesta es igual exista o no el usuario; 5 códigos errados anulan el código; máximo 5 intentos por
+minuto por equipo (luego 5 min de espera, sin bloquear el login normal); al cambiar la contraseña se cierran **todas** las sesiones de esa
+cuenta y llega un aviso al Telegram del dueño. Ni el código ni la temporal quedan guardados en registros.
+
+### 5.2 Activar "Entrar con Google" (una sola vez)
+1. Entra a https://console.cloud.google.com → crea un proyecto **Turnero GanaGana**.
+2. **Google Auth Platform → Branding** (pantalla de consentimiento): nombre *Turnero GanaGana*, tu correo de soporte → Guardar.
+   En **Audience**: tipo *External* y pulsa **Publish app** (los permisos que usamos —correo y nombre— no necesitan revisión de Google).
+3. **Clients → Create client** → *Web application*:
+   - *Authorized JavaScript origins*: `https://turnos-ganagana.onrender.com`
+   - *Authorized redirect URIs*: `https://turnos-ganagana.onrender.com/api/auth/oauth/google/callback`
+     (para probar en local agrega también `http://localhost:3001/api/auth/oauth/google/callback`)
+4. Copia el **Client ID** y el **Client secret** → Render → Environment Group *TURNERO GANAGANA* → agrega `GOOGLE_CLIENT_ID`,
+   `GOOGLE_CLIENT_SECRET` y `PUBLIC_URL=https://turnos-ganagana.onrender.com` → Save (Render redespliega solo). **No los pegues en el chat.**
+5. Cada administrador: *Mi cuenta* → **Correo de Google** → *Guardar correo de Google*. Solo entran correos vinculados y verificados por Google.
 
 ---
 
@@ -225,7 +257,7 @@ PROJEC GANAGANA/
 │   │   └── socket.controller.js                                                   (tiempo real)
 │   ├── routes/                      auth.routes.js · api.routes.js
 │   ├── middlewares/                 seguridad.js (CSP, HTTPS, límites) · autenticacion.js · errores.js
-│   ├── services/                    captcha · oauth (Google/GitHub) · tiempoReal (Socket.IO) · jornada · telegram
+│   ├── services/                    captcha · oauth (Google) · tiempoReal (Socket.IO) · jornada · telegram
 │   ├── utils/                       sesion.js (cookies, firmas, scrypt) · validaciones.js · turno.js · direccion.js
 │   ├── database/esquema.sql         copia de referencia de las tablas (el servidor las crea solo)
 │   └── tests/                       pruebas · seguridad · operacion · telegram · navegador
@@ -290,11 +322,11 @@ con el archivo local y sube los turnos cuando vuelve la conexión; el contador n
 |---|---|---|
 | `DATABASE_URL` | Conexión a Supabase (*Connect → Transaction pooler*) | Sí en producción |
 | `SESSION_SECRET` | Firmar las sesiones (Render la genera) | Recomendada |
-| `PUBLIC_URL` | Dirección pública (enlaces de Telegram, Google, GitHub) | Recomendada |
+| `PUBLIC_URL` | Dirección pública (enlaces de Telegram y regreso desde Google) | Recomendada |
 | `HCAPTCHA_SITEKEY`, `HCAPTCHA_SECRET` | Captcha real en el login | No (sin ellas el captcha está desactivado en Render) |
 | `TELEGRAM_BOT_TOKEN` | Alertas por Telegram | No |
-| `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET` | Entrar con Google / GitHub | No |
-| `ADMIN_PRINCIPAL_USER/NAME/PASSWORD/EMAIL/GITHUB` | Administrador inicial si no hay `administradores.json` | No |
+| `GOOGLE_CLIENT_ID/SECRET` | Entrar con Google (guía en 5.2). GitHub ya no se usa: `GITHUB_CLIENT_*` se puede borrar | No |
+| `ADMIN_PRINCIPAL_USER/NAME/PASSWORD/EMAIL` | Administrador inicial si no hay `administradores.json` | No |
 | `RETENER_TURNOS_DB_DIAS`, `RETENER_TURNOS_DIAS` | Días que se guardan los turnos en la base (365) y en memoria (7) | No |
 
 No pongas `DATABASE_URL` ni `TELEGRAM_BOT_TOKEN` en tu PC mientras Render esté funcionando con los mismos valores.
@@ -305,6 +337,9 @@ No pongas `DATABASE_URL` ni `TELEGRAM_BOT_TOKEN` en tu PC mientras Render esté 
 
 - Contraseñas cifradas con **scrypt**; sesión en cookie **HttpOnly, firmada, de 8 horas**.
 - Bloqueo tras varios intentos fallidos de inicio de sesión (máx. 5 por minuto); los intentos quedan en *Actividad*.
+- La sesión lleva una huella de la contraseña: al cambiarla, recuperarla o restablecerla, **todas** las sesiones anteriores de esa cuenta se cierran.
+- Recuperación de contraseña: código de 6 dígitos por Telegram, de un solo uso, 10 min, 5 intentos, sin revelar qué usuarios existen (sección 5.1).
+- Google: solo correos verificados por Google y vinculados a un administrador; `state` aleatorio en cookie HttpOnly contra CSRF.
 - **hCaptcha:** con las dos claves es obligatorio; en tu PC usa las claves de prueba; en Render, sin claves, está **desactivado**
   (decisión del dueño) y se entra con usuario y contraseña. Al poner las claves se activa solo.
 - Consultas SQL parametrizadas; RLS en todas las tablas; validación de cada dato en el navegador y en el servidor.
@@ -334,14 +369,15 @@ npm test                              # lógica, seguridad, operación diaria y 
 npm run test:navegador --prefix server   # navegador real (Edge o Chrome)
 ```
 
-| Suite | Qué revisa | Resultado (v2.1) |
+| Suite | Qué revisa | Resultado (v2.4) |
 |---|---|---|
 | `pruebas.js` | Formato A–E, voz, validaciones, credenciales, exclusividad de caja, rutas | 107 |
 | `seguridad.js` | Ataques (SQL, inyección, fuerza bruta, inundación, cabeceras), cortes y datos dañados | 65 |
 | `operacion.js` | Reinicio diario, Supabase (PGlite), fijar número, cajas, actividad, novedades, reportes | 102 |
 | `telegram.js` | Bot contra un Telegram simulado: vinculación, alertas, comandos, seguridad, avisos del vigilante interno | 27 |
 | `vigilante.js` | Vigilante externo de Supabase con pg_net y pg_cron simulados: caída, aviso, recuperación, permisos | 17 |
-| `navegador.js` | F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, página de estado, consola sin errores | 49 |
+| `recuperacion.js` | Recuperar contraseña por Telegram, restablecer (principal), cierre de sesiones, solo Google (GitHub eliminado), límites | 70 |
+| `navegador.js` | F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, página de estado, login (Google y recuperar contraseña), consola sin errores | 55 |
 | `rendimiento.js` | Caja y TV en un PC 6 veces más lento: fluidez, congelamientos y tiempo en mostrar el turno (`npm run test:rendimiento --prefix server`) | 7 |
 
 **Despliegue en Render**
@@ -430,7 +466,7 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 | *"Caja X no disponible"* | Otro equipo la tiene abierta. Espera ~15 s o pide al administrador *Liberar caja*. |
 | La caja no deja llamar | Revisa si tiene una novedad pendiente o si está desactivada. |
 | La TV no suena | Toca *Activar pantalla* o el botón rojo; sube el volumen. Si el TV no tiene voz, usa un dispositivo con Chrome. |
-| No entro al admin | Revisa usuario y contraseña; espera unos minutos si hubo muchos intentos. |
+| No entro al admin | Revisa usuario y contraseña; espera unos minutos si hubo muchos intentos. ¿La olvidaste? Sección 5.1. |
 | El panel dice "Desconectado" | Recarga la página; revisa internet. |
 | Reportes sin datos de meses anteriores | Los turnos se guardan 1 año desde el 2 de diciembre de 2026; antes se borraban a los 7 días. |
 | Telegram: "El bot todavía no está activo" | Falta `TELEGRAM_BOT_TOKEN` en Render o está mal copiado (revisa los Logs). |
@@ -442,6 +478,20 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 ## 14. Historial de cambios
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
+
+### 2.4 — diciembre de 2026 · Recuperar contraseña y acceso solo con Google
+- **¿Olvidaste tu contraseña?** en el login: código de 6 dígitos al Telegram vinculado (`models/recuperacion.model.js`,
+  `controllers/recuperacion.controller.js`, `views/admin/RecuperarClave.tsx`). La respuesta es igual exista o no el usuario; 1 código por minuto;
+  5 errores anulan el código; máximo 5 intentos por minuto por equipo, con contador propio (no bloquea el login).
+- **Restablecer clave** (solo el administrador principal): contraseña temporal de 12 caracteres que se muestra una vez; al entrar se debe cambiar.
+- Cambiar, recuperar o restablecer la contraseña **cierra todas las sesiones** anteriores de esa cuenta (huella de la clave en la cookie).
+  Quien cambia su propia clave en *Mi cuenta* sigue conectado en su equipo. Al desplegar esta versión todos deben volver a iniciar sesión una vez.
+- **GitHub eliminado** del login, de *Mi cuenta* y de *Administradores*; solo queda **Google** (guía de activación en 5.2).
+  La columna `github` de la base de datos se conserva sin uso (no se borran datos).
+- También en esta entrega: el vigilante externo se instala solo desde Render (2.3.1); la TV desconectada cuenta como *aviso* y la
+  disponibilidad solo mide servidor, base de datos y tiempo real (2.3.2); la voz prefiere voces latinas naturales (Salomé/Dalia), más pausada.
+- Pruebas nuevas: `recuperacion.js` (70: códigos, Google/GitHub, recuperación, restablecer, sesiones, límites) y 6 en `navegador.js` (55 en total).
+  Suite completa: 443 pruebas, 0 fallidas.
 
 ### 2.3 — diciembre de 2026 · Estado del sistema, vigilantes y guía de emergencia
 **Informe de lo que se hizo**
@@ -513,7 +563,9 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 
 ## 15. Pendientes
 
-- [ ] Instalar el vigilante externo en Supabase, poner la clave pública en `docs/config.js` y activar GitHub Pages (sección 13.2).
+- [ ] Confirmar que llegó a Telegram "🛰️ Vigilante externo instalado", poner la clave pública en `docs/config.js` y activar GitHub Pages (sección 13.2).
+- [ ] Activar Google: claves en Google Cloud y en Render (sección 5.2); cada administrador vincula su correo en *Mi cuenta*.
+- [ ] Borrar `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` de Render si existen (ya no se usan).
 - [ ] Poner `HCAPTCHA_SITEKEY` y `HCAPTCHA_SECRET` en Render para volver a activar el captcha.
 - [ ] Vincular el Telegram de cada administrador (el token ya está en Render).
 - [ ] Cambiar la contraseña del administrador principal por una más larga (*Mi cuenta*).
@@ -530,7 +582,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    ### 2.4 — DD de mes de AAAA · Título corto
    - Qué cambió, en una línea por cambio (lo que ve el usuario primero; lo técnico después).
    ```
-   Sube la versión: cambio pequeño o arreglo → `2.3 → 2.4`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
+   Sube la versión: cambio pequeño o arreglo → `2.4 → 2.5`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
 2. Actualiza la tabla del inicio (versión y fecha) y cualquier sección afectada (guías, tablas, variables, pruebas).
 3. Marca o agrega tareas en [Pendientes](#15-pendientes).
 4. Vuelve a crear `DOCUMENTACION.txt` (texto normal, sale de este README):

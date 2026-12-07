@@ -51,14 +51,10 @@ function validarCorreo(c) {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c) ? null : 'Correo inválido.';
 }
 
-function validarGithub(u) {
-  if (!u) return null; // opcional
-  return /^[A-Za-z0-9-]{1,39}$/.test(u) ? null : 'Usuario de GitHub inválido.';
-}
 
 /** ¿Existe esa caja? `total` es cuántas cajas hay configuradas (por defecto 4). */
 const esCajaValida = (n, total = 4) => Number.isInteger(n) && n >= 1 && n <= total;
 
 module.exports = {
-  validarNombreReal, formatearNombre, validarUsuario, validarClave, validarCorreo, validarGithub, esCajaValida
+  validarNombreReal, formatearNombre, validarUsuario, validarClave, validarCorreo, esCajaValida
 };
