@@ -75,6 +75,11 @@ async function main() {
     t = await texto();
     chk('F8 no abre la ventana ni devuelve el turno (A00 se conserva)', !/¿Devolver el turno/.test(t) && !/devuelto/i.test(t) && /Turno en atención\s*\n?\s*A00/i.test(t), t.slice(0, 200));
 
+    console.log('\n▶ Pantalla de la TV: se activa sola (sin botón ni clic)');
+    await cdp('Page.navigate', { url: `${BASE}/pantalla` });
+    t = await esperarTexto(/ACTUAL/, 8000);
+    chk('/pantalla abre directo en los turnos, sin el botón "Activar pantalla" y sin que nadie toque nada', /ACTUAL/.test(t) && !/Activar pantalla/i.test(t), t.slice(0, 160));
+
     console.log('\n▶ Pantalla de la TV: hora en formato AM/PM');
     await cdp('Page.navigate', { url: `${BASE}/pantalla?auto=1` });
     t = await esperarTexto(/\d{1,2}:\d{2}:\d{2}\s?(AM|PM)/, 6000);

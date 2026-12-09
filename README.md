@@ -10,7 +10,7 @@ con reportes, gestión de novedades y alertas al celular por Telegram.
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.5** (diciembre de 2026) |
+| Versión actual | **2.6** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -104,12 +104,17 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 
 ## 4. Pantalla pública (Smart TV)
 
-1. Abre `/pantalla` en el navegador del televisor y pulsa **▶ Activar pantalla** una vez (los navegadores no dejan sonar sin ese toque).
-2. Pon el navegador en pantalla completa y desactiva el **apagado automático / ahorro de energía** del televisor.
+1. **Se activa sola (desde v2.6):** `/pantalla` entra directo a los turnos, sin botón.
+   - **Equipo Windows conectado a la TV (recomendado):** copia la carpeta `herramientas/` y haz doble clic **una vez** en
+     `instalar-inicio-tv.bat`. Desde ahí, cada vez que el equipo enciende, se abre Edge a **pantalla completa y con permiso de sonido**
+     (voz y campanilla sin tocar nada). Para abrirla a mano: `pantalla-tv.bat`. Para salir: **Alt + F4**.
+   - **Otro navegador:** si bloquea el sonido, aparece arriba el aviso *"🔇 Toca la pantalla o presiona cualquier tecla"*; con el primer
+     toque, clic o tecla del control remoto la voz queda activa.
+2. Desactiva el **apagado automático / ahorro de energía** del televisor y del equipo.
 3. Con cada turno nuevo: aviso grande a pantalla completa (2,6 s), confeti corto, borde amarillo que parpadea dos veces (ayuda a
    personas con dificultad auditiva), campanilla y la voz **dos veces como máximo**. Si llegan varios turnos seguidos se dicen en orden.
 4. El reloj está en formato 12 horas (5:54:09 PM). Muestra el logo oficial de GanaGana.
-5. Si sale el botón rojo *"El navegador bloqueó la voz"*, tócalo una vez.
+5. Si sale el aviso *"🔇 Toca la pantalla…"*, toca la pantalla o una tecla una vez (con pantalla-tv.bat no aparece).
 6. Muchos navegadores de televisor **no traen voz**: la pantalla lo avisa y anuncia solo con campanilla y en grande.
    Para tener voz, conecta al TV un dispositivo con Chrome (Chromecast con Google TV, Fire TV, mini-PC o portátil por HDMI).
 7. Si el sistema operativo tiene activado *reducir movimiento*, las animaciones se apagan.
@@ -349,6 +354,12 @@ No pongas `DATABASE_URL` ni `TELEGRAM_BOT_TOKEN` en tu PC mientras Render esté 
 
 - Contraseñas cifradas con **scrypt**; sesión en cookie **HttpOnly, firmada, de 8 horas**.
 - Bloqueo tras varios intentos fallidos de inicio de sesión (máx. 5 por minuto); los intentos quedan en *Actividad*.
+- **Salir** anula la sesión en el servidor: una cookie copiada deja de servir al instante.
+- No existe ninguna cuenta fija en el código. Si una cuenta guardada todavía tiene la contraseña que estuvo publicada en el repositorio
+  (cuenta `JUAN-PORRAS`, v2.5 y anteriores), al arrancar se bloquea con una clave aleatoria; se recupera con Telegram, Google o
+  *Restablecer clave* desde otro principal.
+- Dependencias del servidor sin vulnerabilidades conocidas (`npm audit`). En el cliente quedan avisos de `react-router` 6 y `socket.io-client`
+  que solo se arreglan con versiones mayores; no afectan al turnero (no usa redirecciones con datos del usuario ni render en servidor).
 - La sesión lleva una huella de la contraseña: al cambiarla, recuperarla o restablecerla, **todas** las sesiones anteriores de esa cuenta se cierran.
 - Recuperación de contraseña: código de 6 dígitos por Telegram, de un solo uso, 10 min, 5 intentos, sin revelar qué usuarios existen (sección 5.1).
 - Google: solo correos verificados por Google y vinculados a un administrador; `state` aleatorio en cookie HttpOnly contra CSRF.
@@ -452,7 +463,7 @@ Revisar Render cada 10 s también lo mantiene despierto: ya no tarda en abrir po
 - Revisa supabase.com/dashboard: si el proyecto dice *Paused*, pulsa *Restore*. Revisa también https://status.supabase.com.
 
 **C. "🚨 Pantalla de la TV: FALLA"** (solo en horario)
-- La TV se apagó, perdió internet o cerró la página. Enciéndela, abre `/pantalla` y toca *Activar pantalla*.
+- La TV se apagó, perdió internet o cerró la página. Enciende el equipo (se abre solo con `pantalla-tv.bat`) o abre `/pantalla`.
 
 **D. "🚨 Cajas: FALLA · sin respuesta: Caja N"**
 - Ese equipo perdió internet o se colgó. Revisa el cable/Wi-Fi y recarga con F5. Si dice *"Caja no disponible"*, en el panel: *Liberar caja*.
@@ -477,7 +488,7 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 | La caja se traba (PC viejo / todo en uno) | Abre la página una vez con `?animaciones=no` al final. El equipo lo recuerda. |
 | *"Caja X no disponible"* | Otro equipo la tiene abierta. Espera ~15 s o pide al administrador *Liberar caja*. |
 | La caja no deja llamar | Revisa si tiene una novedad pendiente o si está desactivada. |
-| La TV no suena | Toca *Activar pantalla* o el botón rojo; sube el volumen. Si el TV no tiene voz, usa un dispositivo con Chrome. |
+| La TV no suena | Abre la pantalla con `herramientas/pantalla-tv.bat` o toca la pantalla una vez; sube el volumen. Si el TV no tiene voz, usa un dispositivo con Chrome. |
 | No entro al admin | Revisa usuario y contraseña; espera unos minutos si hubo muchos intentos. ¿La olvidaste? Sección 5.1. |
 | El panel dice "Desconectado" | Recarga la página; revisa internet. |
 | Reportes sin datos de meses anteriores | Los turnos se guardan 1 año desde el 2 de diciembre de 2026; antes se borraban a los 7 días. |
@@ -490,6 +501,20 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 ## 14. Historial de cambios
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
+
+### 2.6 — diciembre de 2026 · Auditoría de seguridad y pantalla que se activa sola
+- **Pantalla de la TV sin intervención:** ya no hay botón *Activar pantalla*; arranca sola. Nuevo `herramientas/pantalla-tv.bat`
+  (Edge a pantalla completa con permiso de sonido, perfil propio) e `instalar-inicio-tv.bat` (se abre sola al encender el equipo).
+  Probado en Edge: sin el permiso la voz queda bloqueada (`not-allowed`); con el permiso habla sin ningún clic.
+  Si otro navegador bloquea el sonido, el primer toque o tecla lo activa.
+- **Seguridad (auditoría):**
+  - Se quitó la cuenta fija `JUAN-PORRAS` del código (su contraseña estaba publicada en el repositorio). Si una cuenta guardada aún la
+    tiene, al arrancar se bloquea con una clave aleatoria y se avisa en el log.
+  - Un principal puede *Restablecer clave* de otro principal (nunca la propia), para no quedar por fuera.
+  - **Salir** anula la sesión en el servidor (una cookie copiada deja de servir).
+  - `npm audit fix`: el servidor queda con 0 vulnerabilidades (socket.io / engine.io / ws actualizados).
+- Pruebas nuevas: cuenta con contraseña publicada (bloqueo, aviso, restablecer entre principales), cookie copiada tras *Salir*,
+  pantalla que abre sola en el navegador real.
 
 ### 2.5 — diciembre de 2026 · Google reCAPTCHA y Google listo en producción
 - **CAPTCHA cambiado de hCaptcha a Google reCAPTCHA v2** ("No soy un robot"), en el login y en *¿Olvidaste tu contraseña?*. Se verifica en el
@@ -592,6 +617,9 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 - [ ] Crear las claves de Google reCAPTCHA y poner `RECAPTCHA_SITEKEY` y `RECAPTCHA_SECRET` en Render (sección 5.3). Borrar `HCAPTCHA_*` si existen.
 - [ ] Vincular el Telegram de cada administrador (el token ya está en Render).
 - [ ] Cambiar la contraseña del administrador principal por una más larga (*Mi cuenta*).
+- [ ] Generar un secreto nuevo de Google y de reCAPTCHA (se escribieron en el chat) y cambiarlos en Render.
+- [ ] Decidir cómo proteger las cajas (hoy cualquiera con el enlace puede abrir una caja): PIN por caja o solo desde la red de la oficina.
+- [ ] En el equipo de la TV: ejecutar `herramientas/instalar-inicio-tv.bat` una vez.
 - [ ] Fijar el número real del rollo de papel en el panel antes de abrir.
 - [ ] Probar la voz y las animaciones en la Smart TV real.
 - [ ] Hacer privado el repositorio de GitHub (el historial antiguo tiene datos del dueño).
@@ -605,7 +633,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    ### 2.4 — DD de mes de AAAA · Título corto
    - Qué cambió, en una línea por cambio (lo que ve el usuario primero; lo técnico después).
    ```
-   Sube la versión: cambio pequeño o arreglo → `2.5 → 2.6`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
+   Sube la versión: cambio pequeño o arreglo → `2.6 → 2.7`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
 2. Actualiza la tabla del inicio (versión y fecha) y cualquier sección afectada (guías, tablas, variables, pruebas).
 3. Marca o agrega tareas en [Pendientes](#15-pendientes).
 4. Vuelve a crear `DOCUMENTACION.txt` (texto normal, sale de este README):

@@ -129,7 +129,7 @@ function avisarCambios(componentes) {
 const PRIMER_PASO = {
   baseDatos: '👉 Abre supabase.com → tu proyecto: revisa que no esté en pausa. El turnero sigue funcionando con el archivo local.',
   tiempoReal: '👉 Reinicia el servicio en Render (Manual Deploy → Restart).',
-  pantalla: '👉 Revisa que la TV esté encendida, con internet y con /pantalla abierta (toca "Activar pantalla").',
+  pantalla: '👉 Revisa que la TV esté encendida, con internet y con /pantalla abierta (se activa sola; si sale el aviso 🔇, toca la pantalla una vez).',
   cajas: '👉 Revisa el internet de esa caja y recarga la página (F5).',
   servidor: '👉 Revisa los Logs en Render.'
 };

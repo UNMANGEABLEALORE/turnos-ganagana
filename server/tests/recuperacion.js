@@ -127,6 +127,41 @@ function unitarias() {
   check('las contraseñas temporales no se repiten', new Set(temps).size === temps.length);
 }
 
+// ── 7) Cuenta vieja con la contraseña que quedó publicada en el repositorio ──
+async function cuentaPublicada() {
+  seccion('Cuenta vieja con contraseña publicada (se bloquea sola al arrancar)');
+  const { hashPassword } = require('../utils/sesion');
+  // Hash que estuvo publicado en el código (v2.4 y anteriores). Aquí solo sirve para comprobar que ya no abre.
+  const HASH_PUBLICO = '66afd5eb7e277ba2c60a51ba71959c7b:f8ca8938f1eaa943aa8279ea4a09c9fbf084a28e6fce1b0d8264beb3d3c2e05018ebfcd2b883d8c14dce89b079d72b0f1a62cbdaf680cb66e2a8e0e4cf305f91';
+  const dir = path.join(TMP, 'publica'); fs.mkdirSync(path.join(dir, 'cred'), { recursive: true });
+  const STORE2 = path.join(dir, 'store.json');
+  const base = { id: 0, nombre: 'J.D.P.', rol: 'Administrador Principal', saludo: 'Hola', avatar: '🧑‍💼', principal: true, emails: [], github: '', debeCambiar: false };
+  fs.writeFileSync(STORE2, JSON.stringify({ config: { contador: 0, establecimiento: 'GanaGana', volumen: 1, silencio: false, cajas_estado: { 1: 'activa' } }, historial: [],
+    admins: [{ ...base, id: 1, usuario: 'Ganaadmin', hash: hashPassword(CLAVE) }, { ...base, id: 2, usuario: 'JUAN-PORRAS', hash: HASH_PUBLICO }] }));
+  const P = PORT + 9, B = `http://localhost:${P}`;
+  const s2 = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
+    env: { ...process.env, PORT: String(P), STORE_PATH: STORE2, CREDENCIALES_DIR: path.join(dir, 'cred'), DATABASE_URL: '', NODE_ENV: 'test',
+      TELEGRAM_BOT_TOKEN: '', RECAPTCHA_SITEKEY: '', RECAPTCHA_SECRET: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  s2.log = ''; s2.stdout.on('data', d => s2.log += d); s2.stderr.on('data', d => s2.log += d);
+  try {
+    for (let i = 0; i < 60; i++) { try { if ((await fetch(`${B}/api/estado`)).ok) break; } catch {} await dormir(250); }
+    await dormir(400);
+    const guardado = JSON.parse(fs.readFileSync(STORE2, 'utf8')).admins.find(a => a.usuario === 'JUAN-PORRAS');
+    check('al arrancar, la cuenta con la contraseña publicada recibe una clave aleatoria y queda marcada para cambio',
+      guardado && guardado.hash !== HASH_PUBLICO && guardado.debeCambiar === true, JSON.stringify(guardado && { cambio: guardado.hash !== HASH_PUBLICO, debe: guardado.debeCambiar }));
+    check('el servidor lo avisa en su log (sin mostrar claves)', /contraseña publicada en el repositorio/.test(s2.log) && !s2.log.includes(HASH_PUBLICO), s2.log.slice(-300));
+    const lg = async (usuario, clave) => { const r = await fetch(`${B}/api/auth/login`, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ usuario, clave, captcha: CAP, consentimiento: true }) }); return { status: r.status, j: await r.json().catch(() => ({})), cookie: cookieDe(r) }; };
+    const prin = await lg('Ganaadmin', CLAVE);
+    const rs = await fetch(`${B}/api/auth/admins/2/restablecer`, { method: 'POST', headers: { cookie: prin.cookie } });
+    const rsj = await rs.json();
+    check('otro principal puede restablecer la cuenta bloqueada (también si es principal)', rs.status === 200 && /^[A-Za-z2-9]{12}$/.test(rsj.temporal || ''), JSON.stringify(rsj));
+    const jp = await lg('JUAN-PORRAS', rsj.temporal);
+    check('con la temporal vuelve a entrar y se le pide cambiarla', jp.status === 200 && jp.j.admin?.debeCambiar === true, JSON.stringify(jp.j));
+    const reinicio = JSON.parse(fs.readFileSync(STORE2, 'utf8')).admins.find(a => a.usuario === 'JUAN-PORRAS');
+    check('no se vuelve a crear ninguna cuenta fija (siguen siendo 2 administradores)', JSON.parse(fs.readFileSync(STORE2, 'utf8')).admins.length === 2 && !!reinicio);
+  } finally { await parar(s2); }
+}
 async function main() {
   unitarias();
 
@@ -288,6 +323,10 @@ async function main() {
     check('la sesión de Laura en el otro equipo se cierra', !(await sesionValida(otraPc)) && !(await sesionValida(ck)));
     check('contraseña actual incorrecta → 401', (await post('/api/auth/me/clave', { actual: 'mala', nueva: 'LauraNueva55' }, mio.cookie)).status === 401);
     ck = mio.cookie;
+    const copia = (await login('ana.adm', 'ClaveDeAna55')).cookie;     // alguien copió la cookie de Ana
+    check('antes de "Salir", la cookie copiada funciona', await sesionValida(copia));
+    await post('/api/auth/logout', {}, copia);
+    check('después de "Salir", esa misma cookie ya NO sirve (aunque alguien la haya copiado)', !(await sesionValida(copia)));
 
     // ── 6) Límite de intentos (al final: deja bloqueada la IP por 5 minutos) ─
     seccion('Límite de intentos desde la misma IP');
@@ -303,6 +342,7 @@ async function main() {
   } finally {
     await parar(srv);
     tg.close(); google.close();
+    try { await cuentaPublicada(); } catch (e) { check('la prueba de la cuenta publicada terminó sin errores', false, e.stack); }
     fs.rmSync(TMP, { recursive: true, force: true });
   }
   console.log('\n══════════════════════════════════════');

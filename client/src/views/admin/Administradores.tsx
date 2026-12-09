@@ -55,9 +55,9 @@ export default function Administradores({ admin }: { admin: Administrador }) {
               <tr key={a.id}>
                 <td>{a.avatar} {a.nombre}</td><td>{a.usuario}</td><td>{a.rol}</td>
                 <td className="historial-hora">{a.emails?.[0] || '—'}</td>
-                <td>{admin.principal && !a.principal && <>
-                  <button className="btn-link-danger" onClick={() => restablecer(a)}>Restablecer clave</button>{' · '}
-                  <button className="btn-link-danger" onClick={() => eliminar(a)}>Eliminar</button>
+                <td>{admin.principal && a.id !== admin.id && <>
+                  <button className="btn-link-danger" onClick={() => restablecer(a)}>Restablecer clave</button>
+                  {!a.principal && <>{' · '}<button className="btn-link-danger" onClick={() => eliminar(a)}>Eliminar</button></>}
                 </>}</td>
               </tr>
             ))}

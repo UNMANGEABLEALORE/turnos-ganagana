@@ -14,6 +14,7 @@
  *   2) variables ADMIN_PRINCIPAL_* (Render)
  *   3) si no hay nada, se crea el principal con una contraseña aleatoria y se guarda en credenciales/
  */
+const crypto = require('crypto');
 const store = require('./store');
 const db    = require('../config/postgres');
 const cred  = require('../config/credenciales');
@@ -27,13 +28,12 @@ const esIniciales = n => /^([A-ZÁÉÍÓÚÑ]\.){2,4}$/.test(String(n || '').tri
 
 const AVATARES = ['👨‍💼', '👩‍💼', '🧑‍💼'];
 
-// Super administrador fijo (decisión del dueño, para poder entrar también en Render sin configurar variables).
-// Se guarda SOLO el hash cifrado (scrypt), no la contraseña.
-const SUPER_ADMIN = {
-  usuario: 'JUAN-PORRAS', nombre: 'J.D.P.', rol: 'Super Administrador',
-  saludo: 'Tienes el control total del sistema de turnos.', avatar: '👨‍💼', principal: true,
-  hash: '66afd5eb7e277ba2c60a51ba71959c7b:f8ca8938f1eaa943aa8279ea4a09c9fbf084a28e6fce1b0d8264beb3d3c2e05018ebfcd2b883d8c14dce89b079d72b0f1a62cbdaf680cb66e2a8e0e4cf305f91'
-};
+// SEGURIDAD: antes existía aquí una cuenta fija "JUAN-PORRAS" cuyo hash (y la contraseña, en las pruebas) quedaron publicados
+// en el repositorio. Ya no se crea. Si alguna cuenta guardada todavía tiene ESE hash, al arrancar se le pone una clave
+// aleatoria imposible de adivinar y se marca para cambio (se recupera con Telegram, Google o "Restablecer clave").
+// Solo se guarda la huella SHA-256 del hash público, para reconocerlo.
+const HUELLAS_PUBLICAS = new Set(['5e21703ab72b25fa6a97ec2f3425099704f80141d6b26164383e905e6453e329']);
+const esClavePublica = hash => HUELLAS_PUBLICAS.has(crypto.createHash('sha256').update(String(hash || '')).digest('hex'));
 
 let cache = null;          // lista en memoria
 let modo  = 'archivo';     // 'postgres' | 'archivo'
@@ -77,12 +77,16 @@ function semilla() {
   });
 }
 
-function conSuperAdmin(lista) {
-  if (!lista.some(x => x.usuario.toLowerCase() === SUPER_ADMIN.usuario.toLowerCase())) {
-    lista.push({ ...SUPER_ADMIN, id: Math.max(0, ...lista.map(x => x.id)) + 1, emails: [], github: '', debeCambiar: true });
-    return true;
+/** Devuelve las cuentas que todavía tienen la contraseña publicada, ya neutralizadas (en memoria). */
+function neutralizarClavesPublicas(lista) {
+  const afectadas = lista.filter(a => esClavePublica(a.hash));
+  for (const a of afectadas) {
+    a.hash = hashPassword(crypto.randomBytes(32).toString('base64url'));   // nadie la conoce
+    a.debeCambiar = true;
+    console.warn(`🔐 Seguridad: la cuenta "${a.usuario}" tenía una contraseña publicada en el repositorio; se bloqueó. ` +
+      'Recupérala con "¿Olvidaste tu contraseña?" (Telegram), entrando con Google o con "Restablecer clave" de otro principal.');
   }
-  return false;
+  return afectadas;
 }
 
 // ── Postgres: conversión fila ↔ objeto ───────────────────────────────────────
@@ -124,14 +128,13 @@ async function iniciar() {
       if (lista.length === 0) {
         // Primera vez con la base de datos: se migran los administradores que ya existían en el archivo JSON
         const previos = store.datos.admins && store.datos.admins.length ? store.datos.admins : semilla();
-        conSuperAdmin(previos);
         for (const a of previos) await insertarFila(a, true);
         await ajustarSecuencia();
         console.log(`🗄️  ${previos.length} administradores migrados a la tabla "administradores".`);
         lista = await leerTodos();
-      } else if (conSuperAdmin(lista)) {
-        await insertarFila(lista[lista.length - 1]);
-        lista = await leerTodos();
+      }
+      for (const a of neutralizarClavesPublicas(lista)) {
+        await db.consulta('UPDATE administradores SET clave_hash = $1, debe_cambiar = true, actualizado_en = now() WHERE id = $2', [a.hash, a.id]);
       }
       cache = lista;
       modo = 'postgres';
@@ -152,7 +155,7 @@ function listar() {
   // Modo archivo: la lista vive dentro de store.json
   let lista = store.datos.admins;
   if (!lista) { lista = semilla(); store.datos.admins = lista; store.guardar(); }
-  let cambio = conSuperAdmin(lista);
+  let cambio = neutralizarClavesPublicas(lista).length > 0;
   for (const a of lista) if (a.nombre === NOMBRE_COMPLETO) { a.nombre = INICIALES; cambio = true; }
   if (cambio) store.guardar();
   cache = lista;

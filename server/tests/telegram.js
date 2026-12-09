@@ -124,7 +124,7 @@ async function main() {
     tv.close();
     const cae = await esperarMsg(555, /Pantalla de la TV: desconectada/, 8000);
     check('la TV se desconecta en horario: en segundos llega "⚠️ Pantalla de la TV: desconectada" con el primer paso a seguir',
-      !!cae && /Activar pantalla/.test(cae.text) && /\/admin\/estado/.test(cae.text), cae ? cae.text.slice(0, 200) : 'no llegó');
+      !!cae && /se activa sola/.test(cae.text) && /\/admin\/estado/.test(cae.text), cae ? cae.text.slice(0, 200) : 'no llegó');
     const salud = await (await fetch(`${BASE}/api/salud`)).json();
     check('/api/salud (lo que lee el vigilante externo) informa el estado general y de la TV', salud.ok === true && salud.tv === 'aviso' && salud.general === 'aviso', JSON.stringify(salud));
 

@@ -29,9 +29,12 @@ export default function DisplayPage() {
 
   // Audio
   const audioCtx   = useRef<AudioContext | null>(null);
-  const [activado, setActivado] = useState(false);
-  const activadoRef = useRef(false);            // la voz solo puede sonar después del clic en "Activar pantalla"
+  // La pantalla arranca SOLA (sin botón). Si el navegador bloquea el sonido, se desbloquea con el primer toque/tecla.
+  const [activado, setActivado] = useState(true);
+  const activadoRef = useRef(true);
   const [vozBloqueada, setVozBloqueada] = useState(false);
+  const vozBloqueadaRef = useRef(false);
+  useEffect(() => { vozBloqueadaRef.current = vozBloqueada; }, [vozBloqueada]);
   const silencioRef = useRef(false);
   const [silencio, setSilencio] = useState(false);
   const volumenRef = useRef(1);
@@ -57,10 +60,17 @@ export default function DisplayPage() {
 
   useEffect(() => { avisarSiSeBloquea(() => setVozBloqueada(true)); return () => avisarSiSeBloquea(null); }, []);
 
-  // /pantalla?auto=1 → se activa sola (útil en un equipo en modo kiosko con permiso de sonido).
-  // Si el navegador aun así bloquea la voz, aparece el botón rojo para activarla con un toque.
+  // Al abrir: intenta activar la voz sin que nadie toque nada (funciona con el acceso directo de la TV,
+  // que abre Edge con permiso de sonido). Si el navegador la bloquea, el PRIMER clic, toque o tecla —también
+  // del control remoto— la activa sola; mientras tanto se ve un aviso pequeño.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('auto') === '1') activar();
+    activar();
+    const alTocar = () => {
+      if (audioCtx.current?.state !== 'running' || vozBloqueadaRef.current) activar();
+    };
+    const eventos = ['pointerdown', 'keydown', 'touchstart'] as const;
+    eventos.forEach(ev => window.addEventListener(ev, alTocar, { passive: true }));
+    return () => eventos.forEach(ev => window.removeEventListener(ev, alTocar));
   }, []);
 
   // Animación y parpadeo cuando cambia el turno en pantalla
@@ -97,17 +107,30 @@ export default function DisplayPage() {
     return () => clearTimeout(aviso);
   }, [activado]);
 
+  /** Activa la voz y la campanilla. Se llama sola al abrir y otra vez con el primer toque si el navegador la bloqueó. */
   function activar() {
     activadoRef.current = true;
-    setVozBloqueada(false);
-    // Desbloquea la síntesis de voz con un gesto del usuario
+    setActivado(true);
+    let bloqueada = false;
+    // Frase silenciosa: si el navegador no deja hablar sin un toque, responde "not-allowed"
     if ('speechSynthesis' in window) {
       const u = new SpeechSynthesisUtterance(' ');
       u.volume = 0;
+      u.onerror = e => { if (e.error === 'not-allowed') setVozBloqueada(true); };
       window.speechSynthesis.speak(u);
     }
-    audioCtx.current = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    setActivado(true);
+    // Un solo AudioContext para la campanilla; si nació "suspendido", el navegador está bloqueando el sonido
+    try {
+      if (!audioCtx.current) {
+        audioCtx.current = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      }
+      const ctx = audioCtx.current;
+      if (ctx.state === 'suspended') {
+        bloqueada = true;
+        ctx.resume().then(() => { if (ctx.state === 'running') setVozBloqueada(false); }).catch(() => {});
+      }
+    } catch { /* equipo sin audio: la pantalla sigue funcionando */ }
+    setVozBloqueada(bloqueada);
   }
 
   // Campanilla fuerte: 3 notas repetidas 2 veces, onda triangular (más presencia que
@@ -144,24 +167,6 @@ export default function DisplayPage() {
     });
   }
 
-  if (!activado) {
-    return (
-      <div className="dp-overlay tema-vivo">
-        <div className="dp-activate-box">
-          <img className="dp-activate-logo dp-logo-gg" src="/logo-ganagana.png" alt="GanaGana" width="1024" height="410" />
-          <h1>Sistema de Turnos</h1>
-          <p>{config?.establecimiento || 'GanaGana'}</p>
-          <button className="dp-activate-btn" onClick={activar}>
-            ▶ Activar pantalla
-          </button>
-          <span className="dp-activate-hint">
-            Haz clic para habilitar la voz que llama los turnos
-          </span>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="dp-screen tema-vivo">
       {sinVoz && (
@@ -170,8 +175,8 @@ export default function DisplayPage() {
         </div>
       )}
       {vozBloqueada && (
-        <button className="dp-voz-bloqueada" onClick={() => { activar(); anunciar({ turno: actual?.turno ?? 22, caja: actual?.caja ?? 2 }); }}>
-          🔇 El navegador bloqueó la voz. Toca aquí para volver a activarla
+        <button className="dp-voz-bloqueada" onClick={activar}>
+          🔇 Toca la pantalla o presiona cualquier tecla para activar la voz
         </button>
       )}
       {/* Aviso visual para personas con dificultad auditiva: parpadea cada vez que se llama un turno */}

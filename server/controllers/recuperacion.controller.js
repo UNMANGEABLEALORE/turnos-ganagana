@@ -101,13 +101,13 @@ function claveTemporal() {
   return c.join('');
 }
 
-/** POST /api/auth/admins/:id/restablecer — solo el principal, y no sobre sí mismo ni sobre otro principal. */
+/** POST /api/auth/admins/:id/restablecer — solo un principal, sobre cualquier OTRO administrador (también otro principal). */
 async function restablecer(req, res) {
   if (!req.admin.principal) return error(res, 403, 'Solo el administrador principal puede restablecer contraseñas.');
   const id = parseInt(req.params.id, 10);
   const obj = Number.isInteger(id) ? adminModel.buscarPorId(id) : null;
   if (!obj) return error(res, 404, 'Ese administrador no existe.');
-  if (obj.id === req.admin.id || obj.principal) return error(res, 400, 'Tu propia contraseña se cambia en "Mi cuenta".');
+  if (obj.id === req.admin.id) return error(res, 400, 'Tu propia contraseña se cambia en "Mi cuenta".');
   const temporal = claveTemporal();
   try {
     await aplicarClave(obj, temporal, { temporal: true });
