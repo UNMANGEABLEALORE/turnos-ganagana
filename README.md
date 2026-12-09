@@ -26,7 +26,7 @@ con reportes, gestión de novedades y alertas al celular por Telegram.
 5. [Guía para administradores](#5-guía-para-administradores)
 6. [Reportes (dashboard)](#6-reportes-dashboard)
 7. [Alertas por Telegram](#7-alertas-por-telegram)
-8. [Tecnología y arquitectura](#8-tecnología-y-arquitectura)
+8. [Tecnología y arquitectura](#8-tecnología-y-arquitectura) · [8.1 Servicios y planes](#81-servicios-externos-y-planes-que-usamos) · [8.2 Traspaso a la empresa](#82-traspasar-las-cuentas-a-la-empresa)
 9. [Datos: dónde y cuánto tiempo se guardan](#9-datos-dónde-y-cuánto-tiempo-se-guardan)
 10. [Credenciales y variables de entorno](#10-credenciales-y-variables-de-entorno)
 11. [Seguridad](#11-seguridad)
@@ -302,6 +302,59 @@ el servidor emite `nuevo_turno` a todos → la TV anima y anuncia.
 
 **Estilos:** el panel administrativo conserva sus colores originales. El tema vivo y todas las animaciones solo se aplican a las
 clases `.tema-vivo` (cajas y TV), `.anim-inicio` (inicio) y `.rp-pagina` (reportes).
+
+### 8.1 Servicios externos y planes que usamos
+Precios oficiales en dólares, revisados en diciembre de 2026 ([render.com/pricing](https://render.com/pricing),
+[render.com/docs/free](https://render.com/docs/free), [supabase.com/pricing](https://supabase.com/pricing)). Pueden cambiar: revisar cada año.
+
+| Servicio | Para qué | Plan actual | Costo |
+|---|---|---|---|
+| **Render** | Servidor del turnero (`turnos-ganagana`, Web Service Node, `render.yaml`) | Workspace **Hobby** + instancia **Free** | $0 |
+| **Supabase** | Base de datos Postgres (turnos, admins, reportes 1 año) y vigilante externo | **Free** | $0 |
+| **GitHub** | Código (repositorio público) y página de estado externa (GitHub Pages) | Free | $0 |
+| **Google Cloud** | "Continuar con Google" (OAuth, app en modo *Prueba*) | Gratis | $0 |
+| **Google reCAPTCHA** | Casilla "No soy un robot" | Gratis (v2) | $0 |
+| **Telegram** | Bot de alertas `@TurneroGanaGanaBot` | Gratis | $0 |
+
+**Render: cómo es nuestro plan**
+- **Workspace Hobby ($0/mes):** 1 usuario, hasta 25 servicios, 5 GB de transferencia al mes (luego $0,15/GB), 500 min de compilación
+  al mes, 2 dominios propios, HTTPS y protección DDoS, logs de 7 días, soporte por chat y correo.
+- **Instancia Free ($0):** 512 MB de RAM y 0,1 CPU.
+  - Se **duerme tras 15 minutos sin visitas** y tarda **≈ 1 minuto** en despertar. En el turnero esto **no pasa**: el vigilante externo
+    (Supabase) consulta `/api/salud` cada 10 s y lo mantiene despierto.
+  - **750 horas gratis al mes por workspace.** Despierto 24/7 usa ≈ 720–744 h: alcanza justo para **un solo** servicio gratis.
+    No crear otro servicio Free en este workspace, o se acaban las horas y Render suspende todo hasta el mes siguiente.
+  - El disco se borra en cada reinicio (por eso los datos viven en Supabase). Render puede reiniciarlo en cualquier momento.
+  - Sin disco persistente, sin escalar a varias instancias, solo vuelve a las 2 últimas versiones.
+- **Si se necesita más (recomendado para producción formal):** cambiar la instancia a **Starter ($7/mes, 512 MB, sin dormirse y sin
+  límite de horas)**. Si la empresa quiere varios usuarios administrando Render: workspace **Pro ($25/mes + instancia)**, con usuarios
+  ilimitados, 25 GB de transferencia y logs de 14 días. Total típico para empresa: **$7/mes** (solo Starter) o **$32/mes** (Pro + Starter).
+
+**Supabase Free:** 500 MB de base de datos, 5 GB de transferencia, 2 proyectos activos, **sin copias de seguridad automáticas**, se
+pausa tras 1 semana sin actividad (el turnero lo usa a diario, así que no se pausa). **Pro: $25/mes** (8 GB, copias diarias de 7 días,
+nunca se pausa). Recomendado si la empresa necesita respaldo de los reportes.
+
+### 8.2 Traspasar las cuentas a la empresa
+Hoy todas las cuentas están a nombre personal del desarrollador. Para que el proyecto quede de GanaGana:
+
+1. **Crear un correo de la empresa** (ej. `sistemas.turnero@…`), con 2FA activado. Será el dueño de todo; el desarrollador queda solo
+   como invitado o se retira.
+2. **Render:** *Account Settings* → cambiar el correo de la cuenta por el de la empresa (Render lo permite) y poner contraseña + 2FA.
+   Si se entra con GitHub o Google, primero agregar el correo de la empresa como forma de entrar. El servicio, la URL y las variables
+   no cambian.
+3. **GitHub:** crear una cuenta u organización de la empresa → en el repositorio *Settings → General → Transfer ownership*.
+   Después: en Render, *Settings → Build & Deploy* → volver a conectar el repositorio; y actualizar la dirección de GitHub Pages en
+   `client/src/views/pages/EstadoPage.tsx`, `server/database/vigilante.sql` (`pagina_estado`) y este README.
+4. **Supabase:** crear una organización con el correo de la empresa → en el proyecto *Settings → General → Transfer project*.
+   `DATABASE_URL` no cambia.
+5. **Google Cloud (OAuth):** *IAM* → agregar el correo de la empresa como **Propietario**; en *Google Auth Platform → Información de la
+   marca* cambiar el correo de asistencia; luego quitar el correo personal.
+6. **reCAPTCHA:** https://www.google.com/recaptcha/admin → ⚙️ del sitio → *Propietarios* → agregar el correo de la empresa; quitar el personal.
+7. **Telegram:** en @BotFather, *Bot Settings → Transfer Ownership* a la cuenta de Telegram de la empresa (si no aparece, crear un bot nuevo
+   con esa cuenta y cambiar `TELEGRAM_BOT_TOKEN` en Render).
+8. **Turnero:** crear un administrador principal de la empresa con su Gmail vinculado; cambiar o quitar el Gmail personal de las cuentas
+   del desarrollador; cada admin vincula su propio Telegram.
+9. **Al terminar:** generar secretos nuevos (Google, reCAPTCHA, token de Telegram si cambió) y guardarlos solo en Render.
 
 ---
 
@@ -620,6 +673,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 - [ ] Vincular el Telegram de cada administrador (el token ya está en Render).
 - [ ] Cambiar la contraseña del administrador principal por una más larga (*Mi cuenta*).
 - [ ] Generar un secreto nuevo de Google y de reCAPTCHA (se escribieron en el chat) y cambiarlos en Render.
+- [ ] Traspasar todas las cuentas a un correo de la empresa (sección 8.2).
 - [ ] Decidir cómo proteger las cajas (hoy cualquiera con el enlace puede abrir una caja): PIN por caja o solo desde la red de la oficina.
 - [ ] En el equipo de la TV: ejecutar `herramientas/instalar-inicio-tv.bat` una vez.
 - [ ] Fijar el número real del rollo de papel en el panel antes de abrir.

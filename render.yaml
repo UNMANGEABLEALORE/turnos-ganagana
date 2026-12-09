@@ -20,17 +20,14 @@ services:
       # ── Completar en el panel de Render (sync: false = no se guarda en el repo) ──
       - key: PUBLIC_URL
         sync: false
-      - key: HCAPTCHA_SITEKEY
+      # Captcha (Google reCAPTCHA v2). Sin estas dos el captcha queda apagado
+      - key: RECAPTCHA_SITEKEY
         sync: false
-      - key: HCAPTCHA_SECRET
+      - key: RECAPTCHA_SECRET
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
-        sync: false
-      - key: GITHUB_CLIENT_ID
-        sync: false
-      - key: GITHUB_CLIENT_SECRET
         sync: false
       - key: ADMIN_PRINCIPAL_PASSWORD
         sync: false
