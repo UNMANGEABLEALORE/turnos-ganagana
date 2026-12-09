@@ -9,6 +9,7 @@ const crypto  = require('crypto');
 const sesion  = require('../utils/sesion');
 const captcha = require('../services/captcha.service');
 const oauth   = require('../services/oauth.service');
+const { esComprometida } = require('../utils/clavesComprometidas');
 const adminModel = require('../models/administrador.model');
 const actividad  = require('../models/actividad.model');
 const { getSessionSecret } = require('../models/configuracion.model');
@@ -50,6 +51,15 @@ async function login(req, res) {
     res.locals.fallo();
     if (a) await actividad.registrar(a, 'Intento de acceso fallido', 'Contraseña incorrecta', req.ip);
     return res.status(401).json({ ok: false, error: 'Usuario o contraseña incorrectos.' });
+  }
+  // Contraseña correcta pero PUBLICADA: no se deja entrar y la cuenta se bloquea al instante
+  if (esComprometida(clave)) {
+    await adminModel.actualizar(a.id, { hash: sesion.hashPassword(crypto.randomBytes(32).toString('base64url')), debeCambiar: true });
+    require('../services/tiempoReal.service').cerrarSesionesDeAdmin(a.id);
+    await actividad.registrar(a, 'Cuenta bloqueada por seguridad', 'Se usó una contraseña que quedó publicada', req.ip);
+    console.warn(`🔐 Seguridad: se intentó entrar a "${a.usuario}" con una contraseña publicada; la cuenta quedó bloqueada.`);
+    return res.status(403).json({ ok: false, error: 'Esa contraseña quedó publicada y se bloqueó por seguridad. ' +
+      'Entra con Google o usa "¿Olvidaste tu contraseña?", y luego pon una contraseña nueva.' });
   }
   res.locals.exito();
   iniciarSesion(req, res, a, 'clave');

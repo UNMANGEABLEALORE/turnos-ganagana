@@ -42,8 +42,9 @@ function validarUsuario(u) {
 }
 
 function validarClave(c, etiqueta = 'La contraseña') {
-  return typeof c === 'string' && c.length >= 8 && /[A-Za-z]/.test(c) && /\d/.test(c)
-    ? null : `${etiqueta} debe tener 8+ caracteres con letras y números.`;
+  if (!(typeof c === 'string' && c.length >= 8 && /[A-Za-z]/.test(c) && /\d/.test(c))) return `${etiqueta} debe tener 8+ caracteres con letras y números.`;
+  if (require('./clavesComprometidas').esComprometida(c)) return `${etiqueta} quedó publicada y no se puede usar. Elige otra.`;
+  return null;
 }
 
 function validarCorreo(c) {

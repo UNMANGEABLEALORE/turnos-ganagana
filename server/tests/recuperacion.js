@@ -137,11 +137,12 @@ async function cuentaPublicada() {
   const STORE2 = path.join(dir, 'store.json');
   const base = { id: 0, nombre: 'J.D.P.', rol: 'Administrador Principal', saludo: 'Hola', avatar: '🧑‍💼', principal: true, emails: [], github: '', debeCambiar: false };
   fs.writeFileSync(STORE2, JSON.stringify({ config: { contador: 0, establecimiento: 'GanaGana', volumen: 1, silencio: false, cajas_estado: { 1: 'activa' } }, historial: [],
-    admins: [{ ...base, id: 1, usuario: 'Ganaadmin', hash: hashPassword(CLAVE) }, { ...base, id: 2, usuario: 'JUAN-PORRAS', hash: HASH_PUBLICO }] }));
+    admins: [{ ...base, id: 1, usuario: 'Ganaadmin', hash: hashPassword(CLAVE) }, { ...base, id: 2, usuario: 'JUAN-PORRAS', hash: HASH_PUBLICO },
+      { ...base, id: 3, usuario: 'viejo.adm', principal: false, hash: hashPassword('ClavePublica77') }] }));
   const P = PORT + 9, B = `http://localhost:${P}`;
   const s2 = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
     env: { ...process.env, PORT: String(P), STORE_PATH: STORE2, CREDENCIALES_DIR: path.join(dir, 'cred'), DATABASE_URL: '', NODE_ENV: 'test',
-      TELEGRAM_BOT_TOKEN: '', RECAPTCHA_SITEKEY: '', RECAPTCHA_SECRET: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+      TELEGRAM_BOT_TOKEN: '', RECAPTCHA_SITEKEY: '', RECAPTCHA_SECRET: '', CLAVES_COMPROMETIDAS_PRUEBA: 'ClavePublica77' }, stdio: ['ignore', 'pipe', 'pipe'] });
   s2.log = ''; s2.stdout.on('data', d => s2.log += d); s2.stderr.on('data', d => s2.log += d);
   try {
     for (let i = 0; i < 60; i++) { try { if ((await fetch(`${B}/api/estado`)).ok) break; } catch {} await dormir(250); }
@@ -159,7 +160,15 @@ async function cuentaPublicada() {
     const jp = await lg('JUAN-PORRAS', rsj.temporal);
     check('con la temporal vuelve a entrar y se le pide cambiarla', jp.status === 200 && jp.j.admin?.debeCambiar === true, JSON.stringify(jp.j));
     const reinicio = JSON.parse(fs.readFileSync(STORE2, 'utf8')).admins.find(a => a.usuario === 'JUAN-PORRAS');
-    check('no se vuelve a crear ninguna cuenta fija (siguen siendo 2 administradores)', JSON.parse(fs.readFileSync(STORE2, 'utf8')).admins.length === 2 && !!reinicio);
+    check('no se vuelve a crear ninguna cuenta fija (siguen siendo los mismos 3 administradores)', JSON.parse(fs.readFileSync(STORE2, 'utf8')).admins.length === 3 && !!reinicio);
+    // Contraseña publicada guardada con OTRO cifrado: se detecta cuando alguien la escribe
+    const pub = await lg('viejo.adm', 'ClavePublica77');
+    check('entrar con una contraseña publicada (aunque sea correcta) → 403, sin sesión, con mensaje de qué hacer', pub.status === 403 && !pub.cookie && /publicada/.test(pub.j.error) && /Google/.test(pub.j.error), JSON.stringify(pub));
+    const pub2 = await lg('viejo.adm', 'ClavePublica77');
+    check('…y la cuenta queda bloqueada: la misma contraseña ya no funciona (401)', pub2.status === 401, String(pub2.status));
+    check('se registra "Cuenta bloqueada por seguridad" en la actividad', /Cuenta bloqueada por seguridad/.test(await (await fetch(`${B}/api/actividad`, { headers: { cookie: prin.cookie } })).text()));
+    const nuevaMala = await fetch(`${B}/api/auth/me/clave`, { method: 'POST', headers: { cookie: prin.cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ actual: CLAVE, nueva: 'ClavePublica77' }) });
+    check('no se puede elegir una contraseña publicada como contraseña nueva (400)', nuevaMala.status === 400 && /publicada/.test((await nuevaMala.json()).error));
   } finally { await parar(s2); }
 }
 async function main() {

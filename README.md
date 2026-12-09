@@ -510,6 +510,8 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 - **Seguridad (auditoría):**
   - Se quitó la cuenta fija `JUAN-PORRAS` del código (su contraseña estaba publicada en el repositorio). Si una cuenta guardada aún la
     tiene, al arrancar se bloquea con una clave aleatoria y se avisa en el log.
+  - **Contraseñas publicadas bloqueadas** (`utils/clavesComprometidas.js`, solo huellas SHA-256): si alguien entra con una, se rechaza (403)
+    y la cuenta se bloquea al instante; tampoco se pueden elegir como contraseña nueva. Funciona aunque esté guardada con cualquier cifrado.
   - Un principal puede *Restablecer clave* de otro principal (nunca la propia), para no quedar por fuera.
   - **Salir** anula la sesión en el servidor (una cookie copiada deja de servir).
   - `npm audit fix`: el servidor queda con 0 vulnerabilidades (socket.io / engine.io / ws actualizados).

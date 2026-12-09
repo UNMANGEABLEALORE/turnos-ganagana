@@ -465,6 +465,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    • Pantalla de la TV sin intervención: ya no hay botón Activar pantalla; arranca sola. Nuevo herramientas/pantalla-tv.bat (Edge a pantalla completa con permiso de sonido, perfil propio) e instalar-inicio-tv.bat (se abre sola al encender el equipo). Probado en Edge: sin el permiso la voz queda bloqueada (not-allowed); con el permiso habla sin ningún clic. Si otro navegador bloquea el sonido, el primer toque o tecla lo activa.
    • Seguridad (auditoría):
       - Se quitó la cuenta fija JUAN-PORRAS del código (su contraseña estaba publicada en el repositorio). Si una cuenta guardada aún la tiene, al arrancar se bloquea con una clave aleatoria y se avisa en el log.
+      - Contraseñas publicadas bloqueadas (utils/clavesComprometidas.js, solo huellas SHA-256): si alguien entra con una, se rechaza (403) y la cuenta se bloquea al instante; tampoco se pueden elegir como contraseña nueva. Funciona aunque esté guardada con cualquier cifrado.
       - Un principal puede Restablecer clave de otro principal (nunca la propia), para no quedar por fuera.
       - Salir anula la sesión en el servidor (una cookie copiada deja de servir).
       - npm audit fix: el servidor queda con 0 vulnerabilidades (socket.io / engine.io / ws actualizados).
