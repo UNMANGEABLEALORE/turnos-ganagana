@@ -240,26 +240,6 @@
 
 /* ═════════════════════════════ PANTALLA PÚBLICA (TV) ═════════════════════ */
 
-/* Pantalla de activación */
-.tema-vivo.dp-overlay {
-  background:
-    radial-gradient(circle at 85% 15%, rgba(255, 229, 0, 0.55) 0, transparent 45%),
-    linear-gradient(135deg, var(--gv-verde-osc) 0%, var(--gv-verde) 60%, #3CC46E 100%);
-}
-.tema-vivo .dp-activate-box {
-  border-top: 0.5rem solid var(--gv-amarillo);
-  box-shadow: 0 1.5rem 4rem rgba(0, 40, 20, 0.35);
-  animation: gv-ventana 0.6s var(--gv-rebote) both;
-}
-.tema-vivo .dp-activate-box h1 { color: var(--gv-verde-osc); }
-.tema-vivo .dp-activate-btn {
-  background: var(--gv-verde); color: #fff;
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 150, 70, 0.4);
-  transition: transform 0.2s var(--gv-ease), box-shadow 0.2s, background-color 0.2s;
-}
-.tema-vivo .dp-activate-btn:hover { background: var(--gv-verde-medio); transform: translateY(-3px); box-shadow: 0 0.875rem 2rem rgba(0, 150, 70, 0.45); }
-.tema-vivo .dp-activate-btn:active { transform: scale(0.98); }
-
 /* Fondo de la pantalla */
 .tema-vivo.dp-screen {
   background:
@@ -281,7 +261,6 @@
 /* Logo oficial GanaGana (ganagana.com.co): proporción original 1024×410, sin deformar */
 .tema-vivo .dp-logo-gg { display: block; width: auto; max-width: none; object-fit: contain; aspect-ratio: 1024 / 410; }
 .tema-vivo .dp-header-logo.dp-logo-gg { height: clamp(2.5rem, 6.5vh, 5.5rem); }
-.tema-vivo .dp-activate-logo { height: clamp(4.5rem, 14vh, 8rem); margin: 0 auto 1.25rem; }
 
 /* FUTURO (próximo número) con acento amarillo; PASADO con el color de su caja */
 .tema-vivo .dp-card-futuro { border-left-color: var(--gv-amarillo-osc); }
@@ -380,7 +359,7 @@
   .tema-vivo .caja-accion, .tema-vivo .estado-card, .tema-vivo .caja-error, .tema-vivo .caja-warn,
   .tema-vivo .caja-bloqueo-box, .tema-vivo .btn-llamar, .tema-vivo .btn-llamar::after,
   .tema-vivo .badge-conn .dot::after, .tema-vivo .dp-conn-dot::after,
-  .tema-vivo .dp-activate-box, .tema-vivo .dp-header, .tema-vivo .dp-current-wrap,
+  .tema-vivo .dp-header, .tema-vivo .dp-current-wrap,
   .tema-vivo .dp-current-num, .tema-vivo .dp-caja-pill, .tema-vivo .dp-next-card,
   .tema-vivo .turno-novedad-tag, .tema-vivo .caja-novedad, .tema-vivo .caja-resuelta {
     animation: none !important;

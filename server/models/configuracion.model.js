@@ -46,7 +46,7 @@ function setNumCajas(n) {
 // ── Clave para firmar sesiones ───────────────────────────────────────────────
 function getSessionSecret() {
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
-  // En Render el disco se borra al reiniciar: la clave va en el almacén (que se copia a MySQL) para no cerrar sesiones
+  // En Render el disco se borra al reiniciar: la clave va en el almacén (que se copia a Supabase) para no cerrar sesiones
   if (!process.env.RENDER) {
     const deCredenciales = cred.claveSesion();       // credenciales/sesion.secret (equipo local)
     if (deCredenciales) return deCredenciales;
@@ -58,7 +58,7 @@ function getSessionSecret() {
   return store.datos.sessionSecret;
 }
 
-/** 'mysql' si turnos y contador tienen copia permanente en MySQL; 'archivo' si solo están en disco. */
+/** 'postgres' si turnos y contador tienen copia permanente en Supabase; 'archivo' si solo están en disco. */
 const dondeSeGuardanTurnos = () => store.dondeGuarda();
 
 module.exports = { getConfig, setConfig, getConfigPublica, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };

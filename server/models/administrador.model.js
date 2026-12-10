@@ -3,7 +3,7 @@
  *
  * Dónde se guardan:
  *   · Postgres / Supabase (tabla `administradores`) si existe DATABASE_URL  ← modo principal
- *   · server/data/store.json si no hay MySQL (por ejemplo en Render sin base de datos)
+ *   · server/data/store.json si no hay base de datos (por ejemplo en tu PC sin DATABASE_URL)
  * En ambos casos se mantiene una copia en memoria para responder rápido; cada cambio se escribe
  * PRIMERO en la base de datos y solo si se guardó bien se actualiza la memoria.
  *
@@ -117,7 +117,7 @@ const ajustarSecuencia = () => db.consulta(
   `SELECT setval(pg_get_serial_sequence('administradores', 'id'), GREATEST((SELECT COALESCE(MAX(id), 0) FROM administradores), 1))`);
 
 // ── Arranque ─────────────────────────────────────────────────────────────────
-/** Se llama una vez al iniciar el servidor. Nunca lanza error: si MySQL falla, se usa el archivo JSON. */
+/** Se llama una vez al iniciar el servidor. Nunca lanza error: si la base de datos falla, se usa el archivo JSON. */
 async function iniciar() {
   if (db.configurado()) {
     try {
