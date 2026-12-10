@@ -25,7 +25,18 @@ function emitirACaja(caja, evento, datos) {
   const occ = ocupacion[caja];
   if (occ) io?.sockets.sockets.get(occ.socketId)?.emit(evento, datos);
 }
-function emitirPresencia() { emitir('presencia_actualizada', calcularPresencia(configModel.getNumCajas())); }
+// Presencia agrupada: si se conectan o desconectan muchos equipos a la vez, se envía UN solo aviso cada 300 ms
+// (antes, cada conexión avisaba a todas las demás: con 400 conexiones eran ~160 000 mensajes y el servidor se saturaba).
+const PRESENCIA_MS = 300;
+let presenciaPendiente = null;
+function emitirPresencia() {
+  if (presenciaPendiente) return;
+  presenciaPendiente = setTimeout(() => {
+    presenciaPendiente = null;
+    emitir('presencia_actualizada', calcularPresencia(configModel.getNumCajas()));
+  }, PRESENCIA_MS);
+  presenciaPendiente.unref?.();
+}
 
 const socketVivo = id => !!id && !!io && io.sockets.sockets.has(id);
 

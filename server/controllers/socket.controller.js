@@ -16,6 +16,13 @@ const { esCajaValida } = require('../utils/validaciones');
 const novedadModel = require('../models/novedad.model');
 
 const ANTIREBOTE_MS = 400;
+// En producción no se registra cada conexión/desconexión (llenaba los logs de Render); los turnos y novedades sí.
+const logConexion = process.env.NODE_ENV === 'production' ? () => {} : (...a) => console.log(...a);
+// "Devolver turno" está deshabilitado en las cajas; el servidor también lo bloquea (antes se podía usar enviando el evento a mano).
+// Para volver a habilitarlo: variable DEVOLVER_HABILITADO=si en Render y la constante del mismo nombre en CajaPage.tsx.
+const DEVOLVER_HABILITADO = /^(si|sí|true|1)$/i.test(process.env.DEVOLVER_HABILITADO || '');
+/** Mensaje para la caja: los errores esperados (con código) se muestran; los inesperados, no (sin detalles internos). */
+const mensajeError = (err, porDefecto) => (err && err.code === 'NEGOCIO' ? err.message : porDefecto);
 
 /** Mensaje si la caja está retenida por una novedad sin resolver (o null si puede seguir). */
 function bloqueoPorNovedad(caja) {
@@ -25,7 +32,7 @@ function bloqueoPorNovedad(caja) {
 
 function registrar(io) {
   io.on('connection', (socket) => {
-    console.log(`[+] ${socket.id}`);
+    logConexion(`[+] ${socket.id}`);
     let ultimoLlamado = 0;
 
     // Anti-inundación: un equipo legítimo envía ~1 evento cada 10 s (heartbeat). Más de 300 en 10 s es un abuso.
@@ -98,14 +105,15 @@ function registrar(io) {
         responder({ ok: true, ...resultado });
         console.log(`Turno ${formatTurno(resultado.turno)} → Caja ${caja}`);
       } catch (err) {
-        console.error('Error al asignar turno:', err.message);
-        responder({ ok: false, error: err.message });
+        if (err.code !== 'NEGOCIO') console.error('Error al asignar turno:', err.message);
+        responder({ ok: false, error: mensajeError(err, 'No se pudo llamar el turno. Inténtalo de nuevo.') });
       }
     });
 
     // La asesora deshace su último turno (el cliente ya pidió confirmación)
     socket.on('devolver_turno', (payload, callback) => {
       const responder = typeof callback === 'function' ? callback : () => {};
+      if (!DEVOLVER_HABILITADO) return responder({ ok: false, error: 'La opción de devolver turno está deshabilitada.' });
       try {
         const caja = parseInt(payload?.caja);
         if (!esCajaValida(caja, configModel.getNumCajas())) return responder({ ok: false, error: `Esa caja no existe: hay ${configModel.getNumCajas()} cajas.` });
@@ -126,7 +134,7 @@ function registrar(io) {
         responder({ ok: true, turno, caja });
         console.log(`Turno ${formatTurno(turno)} devuelto por Caja ${caja}`);
       } catch (err) {
-        responder({ ok: false, error: err.message });
+        responder({ ok: false, error: mensajeError(err, 'No se pudo devolver el turno.') });
       }
     });
 
@@ -164,7 +172,7 @@ function registrar(io) {
       tiempoReal.liberarSocket(socket.id);
       delete presencia[socket.id];
       tiempoReal.emitirPresencia();
-      console.log(`[-] ${socket.id}`);
+      logConexion(`[-] ${socket.id}`);
     });
   });
 

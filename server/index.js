@@ -33,10 +33,38 @@ function origenPermitido(req) {
   return false;
 }
 
+// Tope de conexiones en tiempo real por IP: la oficina usa < 15 (cajas, TV, paneles). Sin tope, un script con cientos de
+// conexiones podía saturar el servidor. En Render la IP real es la última de x-forwarded-for (la agrega su proxy).
+const MAX_CONEXIONES_IP = parseInt(process.env.MAX_CONEXIONES_IP) || 60;
+const conexionesPorIp = new Map();
+const ipDe = req => {
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
+  return xff.length ? xff[xff.length - 1] : (req.socket?.remoteAddress || 'desconocida');
+};
+
 const io = new Server(server, {
   cors: process.env.CORS_ORIGIN ? { origin: process.env.CORS_ORIGIN.split(','), credentials: true } : false,
-  allowRequest: (req, cb) => cb(null, origenPermitido(req)),
+  allowRequest: (req, cb) => {
+    if (!origenPermitido(req)) return cb(null, false);
+    if ((conexionesPorIp.get(ipDe(req)) || 0) >= MAX_CONEXIONES_IP) return cb('Demasiadas conexiones desde este equipo', false);
+    cb(null, true);
+  },
   maxHttpBufferSize: 1e5                                     // mensajes de máximo 100 KB
+});
+io.on('connection', socket => {
+  const ip = ipDe(socket.request);
+  const n = (conexionesPorIp.get(ip) || 0) + 1;
+  conexionesPorIp.set(ip, n);
+  // Primero se escucha la desconexión (disconnect(true) la dispara al instante; si no, el contador nunca bajaría)
+  socket.once('disconnect', () => {
+    const quedan = (conexionesPorIp.get(ip) || 1) - 1;
+    if (quedan <= 0) conexionesPorIp.delete(ip); else conexionesPorIp.set(ip, quedan);
+  });
+  // Si llegaron muchas a la vez, varias pasan el filtro antes de contarse: aquí se cortan las que sobran
+  if (n > MAX_CONEXIONES_IP) {
+    socket.emit('conexion_rechazada', { motivo: 'Demasiadas conexiones desde este equipo' });
+    socket.disconnect(true);
+  }
 });
 tiempoReal.setIo(io);
 socketController.registrar(io);

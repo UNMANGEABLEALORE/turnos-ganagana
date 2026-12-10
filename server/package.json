@@ -1,11 +1,12 @@
 {
   "name": "turnos-server",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Servidor del sistema de turnos GanaGana",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "node tests/pruebas.js && node tests/seguridad.js && node tests/operacion.js && node tests/telegram.js && node tests/vigilante.js && node tests/recuperacion.js",
+    "test": "node tests/pruebas.js && node tests/seguridad.js && node tests/operacion.js && node tests/telegram.js && node tests/vigilante.js && node tests/recuperacion.js && node tests/estres.js",
+    "test:estres": "node tests/estres.js",
     "test:navegador": "node tests/navegador.js",
     "test:rendimiento": "node tests/rendimiento.js"
   },

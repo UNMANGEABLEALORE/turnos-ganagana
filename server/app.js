@@ -16,7 +16,7 @@ app.use(cabeceras);
 app.use(express.json({ limit: '50kb' }));
 
 // Controladores (API)
-app.use('/api', limiteGeneral({ max: 600, ventanaMs: 60_000 }));   // anti-inundación
+app.use('/api', limiteGeneral({ max: parseInt(process.env.LIMITE_API_MINUTO) || 600, ventanaMs: 60_000 }));   // anti-inundación (por IP)
 app.use('/api/auth', authRoutes);
 app.use('/api', apiRoutes);
 app.use('/api', apiNoEncontrada);                                   // /api/lo-que-sea → 404 en JSON

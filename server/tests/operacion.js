@@ -36,7 +36,8 @@ function escribirStore(config) {
 
 function arrancar(envExtra = {}) {
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
-    env: { ...process.env, PORT: String(PORT), STORE_PATH: STORE, CREDENCIALES_DIR: CRED, GRACIA_MS: '500',
+    env: { ...process.env, PORT: String(PORT), STORE_PATH: STORE, CREDENCIALES_DIR: CRED, GRACIA_MS: '500', DEVOLVER_HABILITADO: 'si',   // aquí se prueba la lógica de devolver (en producción está apagada)
+     
            DATABASE_URL: '', ...envExtra },
     stdio: ['ignore', 'pipe', 'pipe']
   });

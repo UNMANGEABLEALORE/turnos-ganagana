@@ -221,13 +221,18 @@ async function main() {
     check('payloads de tipos raros no provocan caídas', await vivo());
     s.close();
 
-    // 150 conexiones simultáneas
+    // 150 conexiones simultáneas desde el MISMO equipo (tope: 60 por IP)
     const muchas = await Promise.allSettled(Array.from({ length: 150 }, () => conectar()));
     const abiertas2 = muchas.filter(m => m.status === 'fulfilled').map(m => m.value);
-    check('150 equipos conectados a la vez', abiertas2.length >= 140, `${abiertas2.length}/150`);
+    await dormir(800);
+    const vivas2 = abiertas2.filter(x => x.connected).length;
+    check('150 conexiones desde un mismo equipo: el servidor deja máximo 60 abiertas', vivas2 > 0 && vivas2 <= 60, `abiertas ${vivas2}`);
     abiertas2.forEach(x => x.close());
-    await dormir(300);
+    await dormir(500);
     check('servidor sano tras 150 conexiones', await vivo());
+    const otra = await conectar().catch(() => null);
+    check('después de cerrarlas, ese equipo puede volver a conectarse (el contador no se queda pegado)', !!otra?.connected);
+    otra?.close();
 
     // ───────────────────────────────────────────────────────────────────────
     seccion('Carga: 400 peticiones simultáneas');

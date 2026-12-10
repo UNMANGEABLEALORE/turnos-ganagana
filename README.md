@@ -10,7 +10,7 @@ con reportes, gestión de novedades y alertas al celular por Telegram.
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.6** (diciembre de 2026) |
+| Versión actual | **2.7** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -35,6 +35,7 @@ con reportes, gestión de novedades y alertas al celular por Telegram.
 14. [Historial de cambios](#14-historial-de-cambios)
 15. [Pendientes](#15-pendientes)
 16. [Cómo actualizar este README](#16-cómo-actualizar-este-readme)
+17. [Plan y registro de pruebas (QA)](#17-plan-y-registro-de-pruebas-qa)
 
 ---
 
@@ -445,15 +446,16 @@ npm test                              # lógica, seguridad, operación diaria y 
 npm run test:navegador --prefix server   # navegador real (Edge o Chrome)
 ```
 
-| Suite | Qué revisa | Resultado (v2.4) |
+| Suite | Qué revisa | Resultado (v2.7) |
 |---|---|---|
-| `pruebas.js` | Formato A–E, voz, validaciones, credenciales, exclusividad de caja, rutas | 107 |
-| `seguridad.js` | Ataques (SQL, inyección, fuerza bruta, inundación, cabeceras), cortes y datos dañados | 65 |
+| `pruebas.js` | Formato A–E, voz, validaciones, credenciales, exclusividad de caja, rutas | 106 |
+| `seguridad.js` | Ataques (SQL, inyección, fuerza bruta, inundación, cabeceras), cortes y datos dañados, tope de conexiones por equipo | 66 |
 | `operacion.js` | Reinicio diario, Supabase (PGlite), fijar número, cajas, actividad, novedades, reportes | 102 |
 | `telegram.js` | Bot contra un Telegram simulado: vinculación, alertas, comandos, seguridad, avisos del vigilante interno | 27 |
 | `vigilante.js` | Vigilante externo de Supabase con pg_net y pg_cron simulados: caída, aviso, recuperación, permisos | 17 |
-| `recuperacion.js` | Recuperar contraseña por Telegram, restablecer (principal), cierre de sesiones, solo Google (GitHub eliminado), límites | 70 |
-| `navegador.js` | F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, página de estado, login (Google y recuperar contraseña), consola sin errores | 55 |
+| `recuperacion.js` | Recuperar contraseña por Telegram, restablecer (principal), cierre de sesiones, solo Google (GitHub eliminado), límites, contraseñas publicadas, cookie copiada tras *Salir* | 89 |
+| `estres.js` | **Pruebas tiranas** (ver [17](#17-plan-y-registro-de-pruebas-qa)): carrera de 4 cajas, fuzzing, saltarse la interfaz, inundación, avalancha de conexiones, fuga de memoria, 1025 peticiones raras, carga y apagón brusco | 34 |
+| `navegador.js` | F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, página de estado, login (Google y recuperar contraseña), pantalla que se activa sola, reCAPTCHA, consola sin errores | 57 |
 | `rendimiento.js` | Caja y TV en un PC 6 veces más lento: fluidez, congelamientos y tiempo en mostrar el turno (`npm run test:rendimiento --prefix server`) | 7 |
 
 **Despliegue en Render**
@@ -689,7 +691,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    ### 2.4 — DD de mes de AAAA · Título corto
    - Qué cambió, en una línea por cambio (lo que ve el usuario primero; lo técnico después).
    ```
-   Sube la versión: cambio pequeño o arreglo → `2.6 → 2.7`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
+   Sube la versión: cambio pequeño o arreglo → `2.7 → 2.8`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
 2. Actualiza la tabla del inicio (versión y fecha) y cualquier sección afectada (guías, tablas, variables, pruebas).
 3. Marca o agrega tareas en [Pendientes](#15-pendientes).
 4. Vuelve a crear `DOCUMENTACION.txt` (texto normal, sale de este README):
@@ -699,3 +701,101 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    Para pasarlo a Word: copia y pega; las tablas vienen separadas por tabulaciones
    (en Word: seleccionarlas → *Insertar → Tabla → Convertir texto en tabla*).
 5. Sube todo junto: `git add -A && git commit -m "..." && git push origin main`.
+
+---
+
+## 17. Plan y registro de pruebas (QA)
+
+Todas las pruebas son automáticas, se corren en el PC contra un servidor local (nunca se ataca a Render: el plan gratis
+puede suspenderse por tráfico anormal) y deben dar **0 fallidas** antes de subir a GitHub.
+
+```bash
+npm test --prefix server               # pruebas, seguridad, operación, Telegram, vigilante, recuperación y estrés
+npm run test:navegador --prefix server # navegador real (Edge/Chrome sin ventana)
+npm run test:rendimiento --prefix server
+```
+
+### 17.1 Resultado de la entrega (v2.7, diciembre de 2026)
+
+| Suite | Pruebas | Tiempo aprox. | Tipo |
+|---|---|---|---|
+| `pruebas.js` | 106 | 30 s | Unitarias e integración (formato, voz, validaciones, rutas) |
+| `seguridad.js` | 66 | 10 s | Ataques y resiliencia |
+| `operacion.js` | 102 | 55 s | Casos de uso del día a día (con Postgres de laboratorio) |
+| `telegram.js` | 27 | 20 s | Integración con Telegram simulado |
+| `vigilante.js` | 17 | 5 s | Vigilante externo (SQL de Supabase simulado) |
+| `recuperacion.js` | 89 | 15 s | Acceso, Google, recuperación, sesiones |
+| `estres.js` | 34 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
+| `navegador.js` | 57 | 30 s | De punta a punta en un navegador real |
+| `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
+| **Total** | **505** | ≈ 6 min | **0 fallidas** |
+
+### 17.2 Qué se probó (casos de uso y ataques)
+
+**Uso normal (asesoras, TV, administradores)**
+- Llamar turnos con F9 y con el botón; letras A–E; número que coincide con el rollo; turnos de hoy por caja; reinicio diario a A00.
+- TV: ANTES / ACTUAL / DESPUÉS, logo, hora AM/PM, voz latina (Salomé), campanilla, varios turnos seguidos en orden, **se activa sola**.
+- Caja sin internet: aviso, la página sigue abriendo, se reconecta sola. Caja ocupada por otro equipo. Caja desactivada o eliminada.
+- Novedades: reportar, alerta al panel y a Telegram, resolver y liberar el turno (con el mismo número).
+- Panel: fijar número, agregar/quitar cajas, configuración, historial, actividad, reportes día/mes/año, página de estado.
+- Acceso: usuario y contraseña, Google (vinculado, no vinculado, no verificado, cancelado), reCAPTCHA, recuperar por Telegram,
+  restablecer por el principal, cambiar contraseña, *Salir*.
+
+**Ataques e intentos de tumbarlo (`seguridad.js`, `estres.js`, `recuperacion.js`)**
+- Inyección SQL, `<script>`, `__proto__` / `constructor` (contaminación de prototipos), JSON roto, JSON anidado 500 niveles,
+  cuerpos de 200 KB, tipos raros (listas, objetos, NaN, números enormes).
+- **1025 peticiones HTTP raras** a 24 rutas con 5 métodos: ninguna dio error 500 ni mostró detalles internos.
+- **208 eventos basura** en tiempo real a todos los eventos: ninguno llamó, devolvió ni reportó nada; el contador no se movió.
+- Saltarse la interfaz con un programa propio: llamar desde una caja ajena, robar una caja ocupada, hacerse pasar por administrador,
+  usar *Devolver turno* estando deshabilitado, llamar desde una caja desactivada. Todo rechazado.
+- **Carrera:** 4 cajas llamando a la vez (100 turnos): ningún número repetido ni saltado. Triple clic simultáneo: 1 solo turno.
+- Inundación: un equipo envía 2000 eventos de golpe → queda desconectado; las cajas reales siguen.
+- **Avalancha:** 400 conexiones a la vez desde un equipo → el servidor deja 60 y sigue respondiendo en 2 ms.
+- Fuga de memoria: 3 olas de conexiones y cierres → memoria estable (72 → 72 MB).
+- Fuerza bruta: login (5 por minuto), código de recuperación (se anula al 5.º error), límite por IP separado del login.
+- Sesiones: cookie copiada después de *Salir*, después de cambiar la contraseña, contraseña publicada en el repositorio.
+- **Apagón brusco** (kill -9) mientras se llaman turnos: al volver no se pierde ni se repite ningún número; el archivo queda sano.
+- Datos dañados: `store.json` corrupto se recupera de la copia; Supabase caído → sigue con el archivo; reinicio de Render.
+
+### 17.3 Mediciones (servidor local, 2000 turnos en el historial)
+
+| Medida | Resultado |
+|---|---|
+| `/api/estado` con 50 usuarios a la vez (mediana / p95 / máx.) | 67 / 79 / 85 ms |
+| `/api/salud` con 400 conexiones abiertas | 2 ms |
+| Llamar turno después de la avalancha | 11 ms |
+| 100 turnos en 4 cajas a la vez | 10,8 s (límite: anti-rebote de 0,4 s por caja) |
+| Memoria del servidor bajo estrés | 72 MB estable (Render Free tiene 512 MB) |
+
+### 17.4 Fallas encontradas y corregidas en esta ronda
+
+| # | Falla | Gravedad | Cómo se corrigió |
+|---|---|---|---|
+| 1 | Con 400 conexiones el servidor se saturaba (CPU al 100 %, `/api/salud` > 2 s): cada conexión recalculaba todo el historial con conversiones de fecha lentas | Alta | `getEstado` en una sola pasada y día de Colombia con aritmética (verificado igual al anterior en 209 000 fechas). 100 turnos: 35,6 s → 10,8 s |
+| 2 | Cada conexión avisaba a todas las demás (≈ 160 000 mensajes con 400 equipos) | Alta | Aviso de presencia agrupado cada 300 ms |
+| 3 | Sin tope de conexiones por equipo: un script podía tumbar el turnero | Alta | Máximo 60 conexiones por IP (`MAX_CONEXIONES_IP`) |
+| 4 | El contador del tope no bajaba al cortar conexiones sobrantes (el equipo quedaba bloqueado) | Alta (introducida y detectada en esta ronda) | Se escucha la desconexión antes de cortar; prueba de reconexión |
+| 5 | *Devolver turno* estaba deshabilitado solo en la pantalla: enviándolo a mano el servidor lo aceptaba | Media | El servidor también lo bloquea (`DEVOLVER_HABILITADO`, apagado) |
+| 6 | Errores inesperados se enviaban tal cual a la caja (posibles detalles internos) | Baja | Solo se muestran los mensajes previstos; el resto, un mensaje genérico |
+| 7 | Una línea de log por cada conexión y desconexión (llenaba los logs de Render) | Baja | En producción ya no se registran |
+| — | Rondas anteriores: cuenta fija con contraseña pública, sesión que no se anulaba al salir, librerías con fallas, captcha y Google | — | Ver historial 2.4–2.6 |
+
+### 17.5 Revisión de código (malas prácticas)
+- Sin `eval`, sin `innerHTML` / `dangerouslySetInnerHTML`, sin comandos del sistema, sin `catch` vacíos que oculten errores.
+- Consultas SQL siempre parametrizadas; validación en navegador **y** servidor; secretos solo en variables de entorno.
+- Errores globales capturados (`uncaughtException`, `unhandledRejection`): un fallo no tumba el servicio.
+- `npm audit` del servidor: 0 vulnerabilidades.
+
+### 17.6 Riesgos conocidos (aceptados para la entrega)
+- **Cajas sin clave:** quien tenga el enlace puede abrir una caja libre. Mitigación actual: una caja solo la usa un equipo a la vez y el
+  panel muestra quién está conectado. Mejora propuesta: PIN por caja o solo desde la red de la oficina.
+- Plan gratis de Render y Supabase: sin copias de seguridad automáticas y con límites de horas (ver 8.1).
+- Cliente: avisos de `react-router` 6 y `socket.io-client` que solo se arreglan con versiones mayores; no afectan al turnero.
+- La voz depende del navegador del equipo de la TV (mejor con Edge y `pantalla-tv.bat`).
+
+### 17.7 Lista de chequeo antes de entregar
+- [x] Suite completa en 0 fallidas (505 pruebas).
+- [x] Producción revisada: páginas, base de datos, login, Google, rutas privadas (401), cabeceras de seguridad.
+- [ ] Prueba en la oficina: 4 cajas reales + TV real durante una jornada.
+- [ ] Traspaso de cuentas a la empresa (8.2) y secretos nuevos.
+- [ ] Decidir la protección de las cajas (17.6).
