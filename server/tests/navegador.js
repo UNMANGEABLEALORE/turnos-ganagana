@@ -70,10 +70,23 @@ async function main() {
     const btnDev = (await cdp('Runtime.evaluate', { expression: `(() => { const b = [...document.querySelectorAll('button')].find(b => b.innerText.includes('Devolver turno')); return b ? b.disabled : 'no existe'; })()`, returnByValue: true })).result.result.value;
     chk('el botón "Devolver turno" sigue visible pero DESHABILITADO', btnDev === true, String(btnDev));
     await dormir(900);
-    await tecla('F8', 'F8', 119);
+    for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'F8', code: 'F8', windowsVirtualKeyCode: 119, modifiers: 8 });   // Mayús + F8
     await dormir(700);
     t = await texto();
-    chk('F8 no abre la ventana ni devuelve el turno (A00 se conserva)', !/¿Devolver el turno/.test(t) && !/devuelto/i.test(t) && /Turno en atención\s*\n?\s*A00/i.test(t), t.slice(0, 200));
+    chk('Mayús + F8 (devolver) no abre la ventana ni devuelve el turno (A00 se conserva)', !/¿Devolver el turno/.test(t) && !/devuelto/i.test(t) && /Turno en atención\s*\n?\s*A00/i.test(t), t.slice(0, 200));
+
+    console.log('\n▶ "Volver a llamar": botón junto a "Reportar novedad" y atajo F8');
+    const evl = async expr => (await cdp('Runtime.evaluate', { expression: expr, returnByValue: true })).result.result.value;
+    const pos = await evl(`(() => { const b = txt => [...document.querySelectorAll('button')].find(x => x.innerText.includes(txt)); const r = b('Volver a llamar'), n = b('Reportar novedad');
+      if (!r || !n) return null; const a = r.getBoundingClientRect(), z = n.getBoundingClientRect(); return { mismaFila: Math.abs(a.top - z.top) < 6, izquierda: a.right <= z.left + 1, deshab: r.disabled }; })()`);
+    chk('el botón "Volver a llamar" está al lado de "Reportar novedad" (misma fila) y activo con un turno en atención', !!pos && pos.mismaFila && pos.izquierda && pos.deshab === false, JSON.stringify(pos));
+    chk('la ayuda de teclas dice F8 para volver a llamar', /Volver a llamar:\s*F8/.test(await texto()));
+    await tecla('F8', 'F8', 119);
+    t = await esperarTexto(/llamado otra vez/, 4000);
+    chk('F8 vuelve a llamar el turno A00: avisa "llamado otra vez" y el turno sigue siendo A00', /Turno A00 llamado otra vez/.test(t) && /Turno en atención\s*\n?\s*A00/i.test(t), t.slice(0, 220));
+    chk('tras repetir, el botón espera unos segundos antes de poder usarse otra vez', await evl(`[...document.querySelectorAll('button')].find(x => x.innerText.includes('Volver a llamar')).disabled === true`));
+    const ctn = (await (await fetch(`${BASE}/api/estado`)).json()).contador;
+    chk('volver a llamar no gastó número (el próximo sigue siendo A01)', ctn === 1, String(ctn));
 
     console.log('\n▶ Pantalla de la TV: se activa sola (sin botón ni clic)');
     await cdp('Page.navigate', { url: `${BASE}/pantalla` });

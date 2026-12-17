@@ -24,7 +24,13 @@ export default function DisplayPage() {
   const { connected, estado, config } = useSocket({
     tipo: 'pantalla',
     alNuevoTurno: t => { if (activadoRef.current) anunciar(t); },
-    alTurnoDevuelto: t => cancelarLlamado(t.turno, t.caja)      // la asesora se equivocó: deja de anunciarse
+    alTurnoDevuelto: t => cancelarLlamado(t.turno, t.caja),     // la asesora se equivocó: deja de anunciarse
+    alTurnoRepetido: t => {                                      // "Volver a llamar": se anuncia otra vez el mismo turno
+      if (!activadoRef.current) return;
+      anunciar(t);
+      // El aviso grande solo si ese turno es el que está en pantalla (si no, mostraría uno equivocado)
+      if (actualRef.current && actualRef.current.turno === t.turno && actualRef.current.caja === t.caja) setAnimKey(k => k + 1);
+    }
   });
 
   // Audio
@@ -41,11 +47,13 @@ export default function DisplayPage() {
 
   // Animación
   const [animKey, setAnimKey] = useState(0);
+  const actualRef = useRef<{ turno: number; caja: number } | null>(null);   // el turno en pantalla (lo lee el aviso de "volver a llamar")
   const ultimoIdRef = useRef<string | null>(null);
 
   // Estado de pantalla
   const ultimos  = estado?.ultimos || [];
   const actual   = ultimos[0] || null;                  // ACTUAL: el turno que se está atendiendo (último llamado)
+  actualRef.current = actual;
   const pasado   = ultimos[1] || null;                  // ANTES: el turno llamado justo antes
   const futuro   = typeof estado?.contador === 'number' ? estado.contador : null;   // DESPUÉS: el próximo número que se llamará
 

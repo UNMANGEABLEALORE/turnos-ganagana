@@ -105,7 +105,7 @@ async function main() {
       { tipo: 'caja', caja: 1, clientId: { a: 1 } }, { tipo: ['caja'] }, { descripcion: 'x'.repeat(90_000), caja: 1 }, { caja: 1, descripcion: 12345 }];
     const intruso = await conectar(); sockets.push(intruso);
     let respuestas = 0, sinResponder = 0, aceptados = 0;
-    for (const ev of ['identificar', 'llamar_turno', 'devolver_turno', 'reportar_novedad', 'heartbeat', 'evento_inventado', '__proto__', 'constructor']) {
+    for (const ev of ['identificar', 'llamar_turno', 'devolver_turno', 'repetir_turno', 'reportar_novedad', 'heartbeat', 'evento_inventado', '__proto__', 'constructor']) {
       for (const d of basura) {
         const r = await emitir(intruso, ev, d, 800);
         if (r.timeout) sinResponder++; else { respuestas++; if (r.ok && ev !== 'identificar') aceptados++; }
@@ -130,11 +130,24 @@ async function main() {
     check('otro equipo no puede quitarle la caja 3 a quien la está usando', r1.ok !== true, JSON.stringify(r1));
     const adm = await emitir(robo, 'identificar', { tipo: 'admin' });
     check('hacerse pasar por administrador sin sesión → rechazado', adm.ok !== true);
+    // "Volver a llamar": ráfaga, caja ajena y caja desactivada
+    const tvR = await conectar(); sockets.push(tvR);
+    await emitir(tvR, 'identificar', { tipo: 'pantalla' });
+    let avisosTv = 0; tvR.on('turno_repetido', () => avisosTv++);
+    const cont0 = (await (await fetch(`${BASE}/api/estado`)).json()).contador;
+    const rafaga = await Promise.all(Array.from({ length: 30 }, () => emitir(cajas[1], 'repetir_turno', { caja: 2 })));
+    await dormir(500);
+    check('"Volver a llamar" 30 veces en el mismo instante: solo 1 pasa y la TV recibe 1 aviso (no 30)', rafaga.filter(r => r.ok).length === 1 && avisosTv === 1, `pasaron ${rafaga.filter(r => r.ok).length}, avisos ${avisosTv}`);
+    check('...y el contador de turnos no se movió', (await (await fetch(`${BASE}/api/estado`)).json()).contador === cont0);
+    const rpAjena = await emitir(cajas[0], 'repetir_turno', { caja: 2 });
+    check('la caja 1 no puede "volver a llamar" el turno de la caja 2', rpAjena.ok !== true && /no tiene asignada/.test(rpAjena.error || ''), JSON.stringify(rpAjena));
     const errInterno = await emitir(cajas[3], 'llamar_turno', { caja: 4 });
     await fetch(`${BASE}/api/caja/4/estado`, { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ estado: 'inactiva' }) });
     await dormir(450);
     const inact = await emitir(cajas[3], 'llamar_turno', { caja: 4 });
     check('una caja desactivada por el administrador no puede llamar', inact.ok !== true, JSON.stringify(inact));
+    const inactR = await emitir(cajas[3], 'repetir_turno', { caja: 4 });
+    check('una caja desactivada tampoco puede "volver a llamar"', inactR.ok !== true, JSON.stringify(inactR));
     await fetch(`${BASE}/api/caja/4/estado`, { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ estado: 'activa' }) });
     void errInterno;
 

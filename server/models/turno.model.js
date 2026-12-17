@@ -64,6 +64,19 @@ function getEstado() {
   return { contador: config.contador, cajas, cajasEstado: config.cajas_estado, ultimos, turnosHoy, hoyPorCaja, novedades };
 }
 
+/**
+ * "Volver a llamar": el turno que esta caja tiene en atención se anuncia otra vez en la TV.
+ * NO gasta un número nuevo: no toca el contador ni el historial ni los reportes.
+ * Devuelve { turno, caja } o lanza un error previsto (code 'NEGOCIO') con el motivo.
+ */
+function repetirTurno(caja) {
+  if (store.datos.config.cajas_estado[caja] !== 'activa') {
+    throw Object.assign(new Error(`Caja ${caja} está desactivada por el administrador`), { code: 'NEGOCIO' });
+  }
+  const actual = turnoActualDeCaja(caja);
+  if (!actual) throw Object.assign(new Error('Esta caja todavía no ha llamado ningún turno.'), { code: 'NEGOCIO' });
+  return { turno: actual.turno, caja };
+}
 /** Turno que está atendiendo una caja ahora (el último que llamó), con su id del historial; o null. */
 function turnoActualDeCaja(caja) {
   const h = store.datos.historial;
@@ -97,4 +110,4 @@ function fijarContador(n) {
   store.guardar();
 }
 
-module.exports = { turnoActualDeCaja, devolverTurno, fijarContador, asignarTurno, getHistorial, resetContador, getEstado };
+module.exports = { turnoActualDeCaja, repetirTurno, devolverTurno, fijarContador, asignarTurno, getHistorial, resetContador, getEstado };

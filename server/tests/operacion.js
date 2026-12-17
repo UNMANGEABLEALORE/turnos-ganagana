@@ -37,6 +37,7 @@ function escribirStore(config) {
 function arrancar(envExtra = {}) {
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
     env: { ...process.env, PORT: String(PORT), STORE_PATH: STORE, CREDENCIALES_DIR: CRED, GRACIA_MS: '500', DEVOLVER_HABILITADO: 'si',   // aquí se prueba la lógica de devolver (en producción está apagada)
+           REPETIR_ESPERA_MS: '1500',   // espera entre "volver a llamar" más corta para no alargar la prueba (en producción son 5 s)
      
            DATABASE_URL: '', ...envExtra },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -154,6 +155,8 @@ async function main() {
     await dormir(450);
     const dv2 = await new Promise(r => s5.emit('devolver_turno', { caja: 5 }, r));
     check('devolver turno: no se puede devolver un turno ajeno / sin turno propio', dv2.ok === false, JSON.stringify(dv2));
+    const rpSin = await new Promise(r => s5.emit('repetir_turno', { caja: 5 }, r));
+    check('volver a llamar: una caja que todavía no ha llamado ningún turno no puede repetir', rpSin.ok === false && /todavía no ha llamado/.test(rpSin.error), JSON.stringify(rpSin));
     const sx = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false });
     await new Promise(r => sx.on('connect', r));
     const dvx = await new Promise(r => sx.emit('devolver_turno', { caja: 5 }, r));
@@ -162,6 +165,34 @@ async function main() {
     await dormir(450);
     const ll5b = await new Promise(r => s5.emit('llamar_turno', { caja: 5 }, r));
     check('tras devolver, el siguiente llamado repite el mismo número (C23)', ll5b.ok === true && ll5b.turno === 223, JSON.stringify(ll5b));
+    // ── Volver a llamar: la TV anuncia otra vez el turno en atención, sin gastar número ──
+    const sTvR = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false });
+    await new Promise(r => sTvR.on('connect', r));
+    await new Promise(r => sTvR.emit('identificar', { tipo: 'pantalla' }, r));
+    const repetidos = [], nuevosR = [];
+    sTvR.on('turno_repetido', d => repetidos.push(d)); sTvR.on('nuevo_turno', d => nuevosR.push(d));
+    const ehR0 = await estado();
+    const rp = await new Promise(r => s5.emit('repetir_turno', { caja: 5 }, r));
+    await dormir(300);
+    const ehR1 = await estado();
+    check('volver a llamar: responde ok con el mismo turno (C23) y la misma caja', rp.ok === true && rp.turno === 223 && rp.caja === 5, JSON.stringify(rp));
+    check('volver a llamar: la TV recibe el aviso del mismo turno y NO llega como turno nuevo', repetidos.length === 1 && repetidos[0].turno === 223 && repetidos[0].caja === 5 && nuevosR.length === 0, JSON.stringify([repetidos, nuevosR.length]));
+    check('volver a llamar: no gasta número (contador, turnos de hoy y últimos llamados quedan igual)',
+      ehR1.contador === ehR0.contador && ehR1.turnosHoy === ehR0.turnosHoy && JSON.stringify(ehR1.ultimos) === JSON.stringify(ehR0.ultimos), JSON.stringify([ehR0.contador, ehR1.contador]));
+    const rp2 = await new Promise(r => s5.emit('repetir_turno', { caja: 5 }, r));
+    await dormir(200);
+    check('volver a llamar: dos seguidas → la segunda espera (no se llena la TV de avisos)', rp2.ok === false && /Espera \d+ s/.test(rp2.error) && repetidos.length === 1, JSON.stringify(rp2));
+    await dormir(1500);
+    const rp3 = await new Promise(r => s5.emit('repetir_turno', { caja: 5 }, r));
+    await dormir(200);
+    check('volver a llamar: pasada la espera se puede repetir otra vez', rp3.ok === true && repetidos.length === 2, JSON.stringify(rp3));
+    const sy = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false });
+    await new Promise(r => sy.on('connect', r));
+    const rpy = await new Promise(r => sy.emit('repetir_turno', { caja: 5 }, r));
+    check('volver a llamar: un equipo que no tiene esa caja es rechazado', rpy.ok === false && /no tiene asignada/.test(rpy.error) && repetidos.length === 2, JSON.stringify(rpy));
+    const rpMal = await Promise.all([undefined, null, {}, { caja: 0 }, { caja: 99 }, { caja: 'abc' }].map(d => new Promise(r => s5.emit('repetir_turno', d, r))));
+    check('volver a llamar: datos inválidos se rechazan sin romper nada', rpMal.every(x => x && x.ok === false), JSON.stringify(rpMal));
+    sy.close(); sTvR.close();
 
     // Quitar una caja en uso: se le cierra a la asesora al instante
     const despl = new Promise(r => s5.once('caja_desplazada', r));

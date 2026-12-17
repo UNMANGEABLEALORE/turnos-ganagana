@@ -16,6 +16,8 @@ const { esCajaValida } = require('../utils/validaciones');
 const novedadModel = require('../models/novedad.model');
 
 const ANTIREBOTE_MS = 400;
+// Tiempo mínimo entre dos "Volver a llamar" de la misma caja (en pruebas se puede acortar con REPETIR_ESPERA_MS)
+const REPETIR_ESPERA_MS = parseInt(process.env.REPETIR_ESPERA_MS) || 5000;
 // En producción no se registra cada conexión/desconexión (llenaba los logs de Render); los turnos y novedades sí.
 const logConexion = process.env.NODE_ENV === 'production' ? () => {} : (...a) => console.log(...a);
 // "Devolver turno" está deshabilitado en las cajas; el servidor también lo bloquea (antes se podía usar enviando el evento a mano).
@@ -107,6 +109,34 @@ function registrar(io) {
       } catch (err) {
         if (err.code !== 'NEGOCIO') console.error('Error al asignar turno:', err.message);
         responder({ ok: false, error: mensajeError(err, 'No se pudo llamar el turno. Inténtalo de nuevo.') });
+      }
+    });
+
+    // "Volver a llamar": la asesora tiene un turno en atención y el usuario no se presentó o no escuchó.
+    // Se anuncia OTRA VEZ en la TV el mismo turno; no se gasta un número nuevo.
+    let ultimaRepeticion = 0;
+    socket.on('repetir_turno', (payload, callback) => {
+      const responder = typeof callback === 'function' ? callback : () => {};
+      try {
+        const caja = parseInt(payload?.caja);
+        if (!esCajaValida(caja, configModel.getNumCajas())) return responder({ ok: false, error: `Esa caja no existe: hay ${configModel.getNumCajas()} cajas.` });
+        const occ = ocupacion[caja];
+        if (!occ || occ.socketId !== socket.id) return responder({ ok: false, error: `Este equipo no tiene asignada la Caja ${caja}.` });
+        const retenida = bloqueoPorNovedad(caja);
+        if (retenida) return responder({ ok: false, error: retenida, novedad: true });
+        // Espera entre repeticiones: la TV tarda ~10 s en decir un turno; sin esto se podía llenar de avisos
+        const ahora = Date.now();
+        if (ahora - ultimaRepeticion < REPETIR_ESPERA_MS) {
+          return responder({ ok: false, error: `Espera ${Math.ceil((REPETIR_ESPERA_MS - (ahora - ultimaRepeticion)) / 1000)} s antes de volver a llamar.` });
+        }
+        const { turno } = turnoModel.repetirTurno(caja);
+        ultimaRepeticion = ahora;
+        io.emit('turno_repetido', { turno, caja });       // solo lo anuncia la TV; no cambia contador, historial ni reportes
+        responder({ ok: true, turno, caja });
+        console.log(`🔁 Turno ${formatTurno(turno)} llamado otra vez → Caja ${caja}`);
+      } catch (err) {
+        if (err.code !== 'NEGOCIO') console.error('Error al repetir turno:', err.message);
+        responder({ ok: false, error: mensajeError(err, 'No se pudo volver a llamar el turno.') });
       }
     });
 

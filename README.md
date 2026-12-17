@@ -10,7 +10,7 @@ con reportes, gestión de novedades y alertas al celular por Telegram.
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.7** (diciembre de 2026) |
+| Versión actual | **2.8** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -60,7 +60,7 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 
 - **Turnos A00 → E99:** una letra (A, B, C, D o E) y dos números. Después de E99 vuelve a A00 (500 turnos por vuelta).
   La numeración **no se reinicia sola** al otro día: sigue el rollo de papel. El administrador puede fijar el número.
-- **Cajas:** cada asesora llama el siguiente turno con un botón o la tecla **F9**. Una caja solo la usa un equipo a la vez.
+- **Cajas:** cada asesora llama el siguiente turno con un botón o la tecla **F9**, y puede volver a llamar el mismo turno con **F8**. Una caja solo la usa un equipo a la vez.
 - **Pantalla pública:** muestra **ACTUAL** (turno en atención), **DESPUÉS** (próximo número) y **ANTES** (turno anterior),
   con campanilla, voz en español latino ("Turno A cero uno. Diríjase a la caja número dos.") y animaciones.
 - **Novedades:** la asesora reporta un inconveniente con su turno; el administrador lo resuelve y libera el turno.
@@ -446,16 +446,16 @@ npm test                              # lógica, seguridad, operación diaria y 
 npm run test:navegador --prefix server   # navegador real (Edge o Chrome)
 ```
 
-| Suite | Qué revisa | Resultado (v2.7) |
+| Suite | Qué revisa | Resultado (v2.8) |
 |---|---|---|
 | `pruebas.js` | Formato A–E, voz, validaciones, credenciales, exclusividad de caja, rutas | 106 |
 | `seguridad.js` | Ataques (SQL, inyección, fuerza bruta, inundación, cabeceras), cortes y datos dañados, tope de conexiones por equipo | 66 |
-| `operacion.js` | Reinicio diario, Supabase (PGlite), fijar número, cajas, actividad, novedades, reportes | 102 |
+| `operacion.js` | Reinicio diario, Supabase (PGlite), fijar número, cajas, actividad, novedades, reportes, volver a llamar | 110 |
 | `telegram.js` | Bot contra un Telegram simulado: vinculación, alertas, comandos, seguridad, avisos del vigilante interno | 27 |
 | `vigilante.js` | Vigilante externo de Supabase con pg_net y pg_cron simulados: caída, aviso, recuperación, permisos | 17 |
 | `recuperacion.js` | Recuperar contraseña por Telegram, restablecer (principal), cierre de sesiones, solo Google (GitHub eliminado), límites, contraseñas publicadas, cookie copiada tras *Salir* | 89 |
-| `estres.js` | **Pruebas tiranas** (ver [17](#17-plan-y-registro-de-pruebas-qa)): carrera de 4 cajas, fuzzing, saltarse la interfaz, inundación, avalancha de conexiones, fuga de memoria, 1025 peticiones raras, carga y apagón brusco | 34 |
-| `navegador.js` | F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, página de estado, login (Google y recuperar contraseña), pantalla que se activa sola, reCAPTCHA, consola sin errores | 57 |
+| `estres.js` | **Pruebas tiranas** (ver [17](#17-plan-y-registro-de-pruebas-qa)): carrera de 4 cajas, fuzzing, saltarse la interfaz, inundación, avalancha de conexiones, fuga de memoria, 1025 peticiones raras, carga y apagón brusco, ráfaga de "volver a llamar" | 38 |
+| `navegador.js` | F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, página de estado, login (Google y recuperar contraseña), pantalla que se activa sola, reCAPTCHA, volver a llamar (F8), consola sin errores | 62 |
 | `rendimiento.js` | Caja y TV en un PC 6 veces más lento: fluidez, congelamientos y tiempo en mostrar el turno (`npm run test:rendimiento --prefix server`) | 7 |
 
 **Despliegue en Render**
@@ -691,7 +691,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    ### 2.4 — DD de mes de AAAA · Título corto
    - Qué cambió, en una línea por cambio (lo que ve el usuario primero; lo técnico después).
    ```
-   Sube la versión: cambio pequeño o arreglo → `2.7 → 2.8`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
+   Sube la versión: cambio pequeño o arreglo → `2.8 → 2.9`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
 2. Actualiza la tabla del inicio (versión y fecha) y cualquier sección afectada (guías, tablas, variables, pruebas).
 3. Marca o agrega tareas en [Pendientes](#15-pendientes).
 4. Vuelve a crear `DOCUMENTACION.txt` (texto normal, sale de este README):
@@ -715,25 +715,25 @@ npm run test:navegador --prefix server # navegador real (Edge/Chrome sin ventana
 npm run test:rendimiento --prefix server
 ```
 
-### 17.1 Resultado de la entrega (v2.7, diciembre de 2026)
+### 17.1 Resultado de la entrega (v2.8, diciembre de 2026)
 
 | Suite | Pruebas | Tiempo aprox. | Tipo |
 |---|---|---|---|
 | `pruebas.js` | 106 | 30 s | Unitarias e integración (formato, voz, validaciones, rutas) |
 | `seguridad.js` | 66 | 10 s | Ataques y resiliencia |
-| `operacion.js` | 102 | 55 s | Casos de uso del día a día (con Postgres de laboratorio) |
+| `operacion.js` | 110 | 55 s | Casos de uso del día a día (con Postgres de laboratorio) |
 | `telegram.js` | 27 | 20 s | Integración con Telegram simulado |
 | `vigilante.js` | 17 | 5 s | Vigilante externo (SQL de Supabase simulado) |
 | `recuperacion.js` | 89 | 15 s | Acceso, Google, recuperación, sesiones |
-| `estres.js` | 34 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
-| `navegador.js` | 57 | 30 s | De punta a punta en un navegador real |
+| `estres.js` | 38 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
+| `navegador.js` | 62 | 30 s | De punta a punta en un navegador real |
 | `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
-| **Total** | **505** | ≈ 6 min | **0 fallidas** |
+| **Total** | **522** | ≈ 6 min | **0 fallidas** |
 
 ### 17.2 Qué se probó (casos de uso y ataques)
 
 **Uso normal (asesoras, TV, administradores)**
-- Llamar turnos con F9 y con el botón; letras A–E; número que coincide con el rollo; turnos de hoy por caja; reinicio diario a A00.
+- Llamar turnos con F9 y con el botón; **volver a llamar** el turno en atención con F8 y con el botón (no gasta número, espera de 5 s); letras A–E; número que coincide con el rollo; turnos de hoy por caja; reinicio diario a A00.
 - TV: ANTES / ACTUAL / DESPUÉS, logo, hora AM/PM, voz latina (Salomé), campanilla, varios turnos seguidos en orden, **se activa sola**.
 - Caja sin internet: aviso, la página sigue abriendo, se reconecta sola. Caja ocupada por otro equipo. Caja desactivada o eliminada.
 - Novedades: reportar, alerta al panel y a Telegram, resolver y liberar el turno (con el mismo número).
@@ -794,7 +794,7 @@ npm run test:rendimiento --prefix server
 - La voz depende del navegador del equipo de la TV (mejor con Edge y `pantalla-tv.bat`).
 
 ### 17.7 Lista de chequeo antes de entregar
-- [x] Suite completa en 0 fallidas (505 pruebas).
+- [x] Suite completa en 0 fallidas (522 pruebas).
 - [x] Producción revisada: páginas, base de datos, login, Google, rutas privadas (401), cabeceras de seguridad.
 - [ ] Prueba en la oficina: 4 cajas reales + TV real durante una jornada.
 - [ ] Traspaso de cuentas a la empresa (8.2) y secretos nuevos.

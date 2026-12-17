@@ -25,7 +25,7 @@ export default function CajaPage() {
   }
 
   const [resuelta, setResuelta] = useState<{ turno: number; solucion: string } | null>(null);   // aviso "el admin liberó el turno"
-  const { connected, sinInternet, estado, config, cajasEstado, llamarTurno, devolverTurno, reportarNovedad, bloqueoCaja: bloqueoServidor, reintentarCaja } = useSocket({
+  const { connected, sinInternet, estado, config, cajasEstado, llamarTurno, devolverTurno, repetirTurno, reportarNovedad, bloqueoCaja: bloqueoServidor, reintentarCaja } = useSocket({
     tipo: 'caja', caja: cajaNum,
     alNovedadResuelta: d => setResuelta({ turno: d.turno, solucion: d.solucion })
   });
@@ -43,6 +43,7 @@ export default function CajaPage() {
   const [confirmando, setConfirmando] = useState(false);   // ventana "¿devolver el turno?"
   const [aviso, setAviso]     = useState('');
   const [reportando, setReportando] = useState(false);   // ventana "Reportar novedad"
+  const [repitiendo, setRepitiendo] = useState(false);   // espera entre dos "Volver a llamar" (la TV tarda en decir el turno)
 
   // Anti-rebote: evitar múltiples pulsaciones de F9
   const bloqueado = useRef(false);
@@ -79,6 +80,25 @@ export default function CajaPage() {
       setTimeout(() => { bloqueado.current = false; }, 800);
     }
   }, [cajaNum, cargando, connected, sinInternet, llamarTurno, bloqueoCaja, novedadAbierta, reportando]);
+
+  // "Volver a llamar" (botón y F8): la TV anuncia otra vez el turno que esta caja tiene en atención; no gasta un número nuevo
+  const ejecutarRepetir = useCallback(async () => {
+    if (repitiendo || bloqueado.current || cargando || !connected || sinInternet || !estaActiva || bloqueoCaja || reportando || ultimoTurno == null) return;
+    if (novedadAbierta) { setError(`El turno ${formatTurno(novedadAbierta.turno)} tiene una novedad pendiente: no se puede volver a llamar.`); return; }
+    setRepitiendo(true); setError(''); setResuelta(null);
+    let espera = 1500;
+    try {
+      const resp = await repetirTurno(cajaNum);
+      setAviso(`🔁 Turno ${formatTurno(resp.turno ?? ultimoTurno)} llamado otra vez.`);
+      clearTimeout(timerAviso.current);
+      timerAviso.current = setTimeout(() => setAviso(''), 4000);
+      espera = 5000;                                   // igual que el servidor: 5 s entre repeticiones
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo volver a llamar el turno');
+    } finally {
+      setTimeout(() => setRepitiendo(false), espera);
+    }
+  }, [cajaNum, repitiendo, cargando, connected, sinInternet, estaActiva, bloqueoCaja, reportando, ultimoTurno, novedadAbierta, repetirTurno]);
 
   // Enviar la novedad (el servidor toma la caja y el turno de esta sesión)
   async function enviarNovedad(descripcion: string) {
@@ -118,17 +138,19 @@ export default function CajaPage() {
         return;
       }
       if (e.key === 'F8') {
-        if (!DEVOLVER_HABILITADO) return;             // deshabilitado: F8 no hace nada
         const tag = document.activeElement?.tagName?.toLowerCase() ?? '';
         if (['input', 'select', 'textarea'].includes(tag)) return;
         e.preventDefault();
+        // F8 = Volver a llamar el turno en atención.  Mayús + F8 = Devolver turno (deshabilitado por el momento).
+        if (!e.shiftKey) { ejecutarRepetir(); return; }
+        if (!DEVOLVER_HABILITADO) return;
         if (novedadAbierta) { setError(`El turno ${formatTurno(novedadAbierta.turno)} tiene una novedad pendiente: no se puede devolver.`); return; }
         if (ultimoTurno != null && !bloqueoCaja) setConfirmando(true);
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmando, ejecutarDevolver, ultimoTurno, bloqueoCaja, novedadAbierta, reportando]);
+  }, [confirmando, ejecutarDevolver, ejecutarRepetir, ultimoTurno, bloqueoCaja, novedadAbierta, reportando]);
 
   // Tecla F9 — solo cuando el foco NO está en un input/select/textarea
   useEffect(() => {
@@ -289,17 +311,28 @@ export default function CajaPage() {
             ↩️ Devolver turno
           </button>
 
-          <button
-            className="btn btn-novedad"
-            onClick={() => { setError(''); setReportando(true); }}
-            disabled={!connected || sinInternet || ultimoTurno == null || !!bloqueoCaja || !!novedadAbierta}
-            title={ultimoTurno == null ? 'Primero llama un turno' : novedadAbierta ? 'Ya hay una novedad abierta para este turno' : 'Informar un inconveniente con el turno en atención'}
-          >
-            📝 Reportar novedad
-          </button>
+          <div className="caja-fila-botones">
+            <button
+              className="btn btn-repetir"
+              onClick={ejecutarRepetir}
+              disabled={!connected || sinInternet || ultimoTurno == null || !estaActiva || !!bloqueoCaja || !!novedadAbierta || repitiendo}
+              title={ultimoTurno == null ? 'Primero llama un turno' : 'La pantalla vuelve a anunciar el turno en atención (F8)'}
+            >
+              🔁 Volver a llamar
+            </button>
+
+            <button
+              className="btn btn-novedad"
+              onClick={() => { setError(''); setReportando(true); }}
+              disabled={!connected || sinInternet || ultimoTurno == null || !!bloqueoCaja || !!novedadAbierta}
+              title={ultimoTurno == null ? 'Primero llama un turno' : novedadAbierta ? 'Ya hay una novedad abierta para este turno' : 'Informar un inconveniente con el turno en atención'}
+            >
+              📝 Reportar novedad
+            </button>
+          </div>
 
           <div className="tecla-hint">
-            Llamar: <kbd>F9</kbd>{DEVOLVER_HABILITADO && <> · Devolver el último turno: <kbd>F8</kbd></>}
+            Llamar: <kbd>F9</kbd> · Volver a llamar: <kbd>F8</kbd>{DEVOLVER_HABILITADO && <> · Devolver el último turno: <kbd>Mayús</kbd>+<kbd>F8</kbd></>}
           </div>
           <div className="caja-hoy">Hoy has atendido <strong key={estado?.hoyPorCaja?.[cajaNum] ?? 0}>{estado?.hoyPorCaja?.[cajaNum] ?? 0}</strong> {(estado?.hoyPorCaja?.[cajaNum] ?? 0) === 1 ? 'turno' : 'turnos'}</div>
         </div>
