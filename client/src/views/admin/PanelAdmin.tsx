@@ -16,7 +16,7 @@ import EstadoSistema from './EstadoSistema';
 import FijarNumero from './FijarNumero';
 import CajasAdmin from './CajasAdmin';
 import Actividad from './Actividad';
-import Novedades from './Novedades';
+import Ayudas from './Ayudas';
 import TelegramAlertas from './TelegramAlertas';
 import { listaCajas, colorGG } from '../../models/cajas';
 
@@ -25,17 +25,17 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
   admin: Administrador; onLogout: (aviso?: string) => void; onActualizar: (a: Administrador) => void; recienIngresado: boolean;
 }) {
   const navigate = useNavigate();
-  const [recargaNov, setRecargaNov] = useState(0);              // sube con cada aviso de novedades
-  const [alertaNov,  setAlertaNov]  = useState('');             // aviso de la novedad recién llegada
+  const [recargaNov, setRecargaNov] = useState(0);              // sube con cada aviso de ayudas
+  const [alertaNov,  setAlertaNov]  = useState('');             // aviso de la ayuda recién llegada
   const { connected, estado, config, presencia, cajasEstado } = useSocket({
     tipo: 'admin',
     alSesionCerrada: motivo => onLogout(motivo),      // el administrador principal eliminó este usuario
     alNovedades: d => {
       setRecargaNov(k => k + 1);
-      if (d.nueva) setAlertaNov(`La Caja ${d.nueva.caja} reportó una novedad con el turno ${formatTurno(d.nueva.turno)}.`);
+      if (d.nueva) setAlertaNov(`La Caja ${d.nueva.caja} pidió ayuda${d.nueva.turno != null ? ` (turno ${formatTurno(d.nueva.turno)})` : ''}.`);
     }
   });
-  // Novedades sin liberar (llega en vivo con el estado general)
+  // Ayudas sin resolver (llega en vivo con el estado general)
   const novAbiertas = Object.entries(estado?.novedades || {});
   const verNovedades = () => document.getElementById('gestion-novedades')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const [historial,    setHistorial]    = useState<RegistroHistorial[]>([]);
@@ -186,19 +186,19 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
           </div>
         )}
 
-        {/* Alerta de novedades: aparece sola, sin recargar */}
+        {/* Alerta de ayudas: aparece sola, sin recargar */}
         {(novAbiertas.length > 0 || alertaNov) && (
           <div className="nv-alerta" role="alert">
             <div className="nv-alerta-txt">
-              <strong>🔔 {novAbiertas.length === 1 ? 'Hay 1 novedad sin liberar' : `Hay ${novAbiertas.length} novedades sin liberar`}</strong>
+              <strong>🆘 {novAbiertas.length === 1 ? 'Hay 1 ayuda sin resolver' : `Hay ${novAbiertas.length} ayudas sin resolver`}</strong>
               {alertaNov && <span>{alertaNov}</span>}
               {novAbiertas.length > 0 && (
                 <span className="nv-alerta-lista">
-                  {novAbiertas.map(([caja, n]) => `Caja ${caja}: ${formatTurno(n.turno)}`).join(' · ')}
+                  {novAbiertas.map(([caja, n]) => `Caja ${caja}: ${n.turno != null ? formatTurno(n.turno) : 'sin turno'}${n.categoria ? ` (${n.categoria})` : ''}`).join(' · ')}
                 </span>
               )}
             </div>
-            <button className="btn-gg-primary" onClick={() => { setAlertaNov(''); verNovedades(); }}>Ver novedades</button>
+            <button className="btn-gg-primary" onClick={() => { setAlertaNov(''); verNovedades(); }}>Ver ayudas</button>
           </div>
         )}
 
@@ -223,7 +223,7 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
                 estadoAdmin={cajasEstado[num] || 'activa'}
                 turno={estado?.cajas?.[num]?.turno ?? null}
                 hoy={estado?.hoyPorCaja?.[num] ?? 0}
-                novedad={estado?.novedades?.[num] ? `Novedad: ${formatTurno(estado.novedades[num].turno)}` : ''}
+                novedad={estado?.novedades?.[num] ? `Ayuda${estado.novedades[num].estado === 'en_revision' ? ` · ${estado.novedades[num].atendidaNombre || 'en camino'}` : ' pedida'}${estado.novedades[num].bloquea ? ' · caja detenida' : ''}` : ''}
                 onToggle={() => toggleCaja(num)}
                 onLiberar={() => liberarCaja(num)}
               />
@@ -259,8 +259,8 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
           </div>
         </section>
 
-        {/* GESTIÓN DE NOVEDADES */}
-        <Novedades recargar={recargaNov + novAbiertas.length} onPendientes={() => {}} onSesionVencida={() => onLogout()} />
+        {/* AYUDAS DE LAS CAJAS */}
+        <Ayudas recargar={recargaNov + novAbiertas.length} onPendientes={() => {}} onSesionVencida={() => onLogout()} />
 
         {/* Botón ROJO reset */}
         <section className="card admin-section admin-reset-section">

@@ -10,6 +10,24 @@ function setConfig(key, value) {
   store.guardar();
 }
 
+// ── Categorías de ayuda (las edita el administrador desde el panel) ──────────
+// bloquea:    true = la caja no puede llamar otro turno hasta que un administrador la resuelva o la suelte.
+// exigeTexto: true = la asesora tiene que escribir qué pasa (en las demás es opcional).
+const CATEGORIAS_AYUDA_INICIALES = [
+  { id: 'sistema',    nombre: 'Falla del sistema / no puedo atender',          bloquea: true,  exigeTexto: false },
+  { id: 'documentos', nombre: 'Problema con documentos o datos del cliente',   bloquea: false, exigeTexto: false },
+  { id: 'apoyo',      nombre: 'Necesito apoyo presencial',                     bloquea: false, exigeTexto: false },
+  { id: 'otro',       nombre: 'Otro (cuéntanos qué pasa)',                     bloquea: false, exigeTexto: true }
+];
+const MAX_CATEGORIAS_AYUDA = 8;
+function getCategoriasAyuda() {
+  const c = store.datos.config.ayuda_categorias;
+  return Array.isArray(c) && c.length ? c : CATEGORIAS_AYUDA_INICIALES;
+}
+function setCategoriasAyuda(lista) {
+  store.datos.config.ayuda_categorias = lista;
+  store.guardar();
+}
 /** Configuración pública que se envía a los clientes (pantalla, cajas, admin). */
 function getConfigPublica() {
   return {
@@ -18,7 +36,8 @@ function getConfigPublica() {
     silencio:        getConfig('silencio') === true || getConfig('silencio') === 'true',
     numCajas:        getNumCajas(),
     reinicioDiario:  getConfig('reinicio_diario') === true,           // por defecto: NO (los turnos son de papel y siguen al otro día)
-    horaReinicio:    getConfig('hora_reinicio') || '06:00'
+    horaReinicio:    getConfig('hora_reinicio') || '06:00',
+    ayudaCategorias: getCategoriasAyuda()                             // lo que la asesora ve al pedir ayuda
   };
 }
 
@@ -61,4 +80,4 @@ function getSessionSecret() {
 /** 'postgres' si turnos y contador tienen copia permanente en Supabase; 'archivo' si solo están en disco. */
 const dondeSeGuardanTurnos = () => store.dondeGuarda();
 
-module.exports = { getConfig, setConfig, getConfigPublica, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };
+module.exports = { getConfig, setConfig, getConfigPublica, getCategoriasAyuda, setCategoriasAyuda, CATEGORIAS_AYUDA_INICIALES, MAX_CATEGORIAS_AYUDA, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };

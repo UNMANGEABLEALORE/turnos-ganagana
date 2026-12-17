@@ -36,7 +36,7 @@ interface OpcionesSocket {
   alNovedades?: (d: { nueva?: { id: number; turno: number; caja: number }; pendientes?: number }) => void;
 }
 
-type AckNovedad = AckSocket & { novedad?: { id: number; turno: number; caja: number } };
+type AckAyuda = AckSocket & { ayuda?: { id: number; turno: number | null; caja: number; categoria: string; bloquea: boolean; estado: string; creadoEn: string } };
 
 interface NuevoTurnoEvento { turno: number; caja: number; estado?: EstadoSistema; }
 
@@ -216,16 +216,16 @@ export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno, alTurnoDev
     });
   }
 
-  /** La asesora reporta una novedad del turno en atención (el servidor decide caja y turno). */
-  function reportarNovedad(numCaja: number, descripcion: string): Promise<AckNovedad> {
+  /** La asesora pide ayuda: elige una categoría y, si quiere, escribe qué pasa. El servidor decide el turno y si la caja se detiene. */
+  function pedirAyuda(numCaja: number, categoria: string, texto: string): Promise<AckAyuda> {
     return new Promise((resolve, reject) => {
       const errCaja = validarCaja(numCaja, MAX_CAJAS);
       if (errCaja) { reject(new Error(errCaja)); return; }
       if (!socket.connected) { reject(new Error('Sin conexión con el servidor')); return; }
-      socket.timeout(10000).emit('reportar_novedad', { caja: numCaja, descripcion }, (err: unknown, resp?: AckNovedad) => {
+      socket.timeout(10000).emit('pedir_ayuda', { caja: numCaja, categoria, texto }, (err: unknown, resp?: AckAyuda) => {
         if (err) reject(new Error('El servidor no respondió. Revisa la conexión e inténtalo de nuevo.'));
         else if (resp?.ok) resolve(resp);
-        else reject(new Error(resp?.error || 'No se pudo enviar el reporte'));
+        else reject(new Error(resp?.error || 'No se pudo enviar la ayuda'));
       });
     });
   }
@@ -233,5 +233,5 @@ export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno, alTurnoDev
   // Reintentar tomar la caja (botón "Reintentar" cuando estaba ocupada)
   function reintentarCaja() { desplazadaRef.current = false; if (socket.connected) identificar(); }
 
-  return { connected, sinInternet, estado, config, presencia, cajasEstado, llamarTurno, devolverTurno, repetirTurno, reportarNovedad, bloqueoCaja, reintentarCaja };
+  return { connected, sinInternet, estado, config, presencia, cajasEstado, llamarTurno, devolverTurno, repetirTurno, pedirAyuda, bloqueoCaja, reintentarCaja };
 }

@@ -1,11 +1,14 @@
 /**
- * models/novedad.model.js — Novedades que reportan las asesoras sobre un turno.
+ * models/novedad.model.js — Peticiones de AYUDA de las asesoras (antes "novedades"; el nombre del código no cambió
+ * para no perder el historial ni romper los reportes).
  *
- * Flujo:  pendiente → en_revision → solucionado → liberado (lo hace SOLO un administrador).
- *  · Mientras una novedad NO está liberada, su caja queda retenida en ese mismo turno:
- *    no puede llamar otro (F9) ni devolverlo (F8). El número NO cambia ni avanza.
- *  · "Resolver y liberar" guarda la solución, la fecha y quién lo autorizó, y suelta la caja.
- *  · Nunca se borran: quedan como historial.
+ * Flujo:  pendiente (esperando) → en_revision (un admin va para allá) → liberado (resuelta).
+ *         ("solucionado" solo existe en las ayudas antiguas.)
+ *  · Cada ayuda tiene una CATEGORÍA y una marca `bloquea`: si es true, la caja no puede llamar otro turno hasta que un
+ *    administrador la resuelva o la suelte. Las ayudas que no bloquean dejan seguir atendiendo.
+ *  · Se puede pedir ayuda sin turno en atención (turno = null).
+ *  · "Resolver" guarda la solución, la fecha y quién la atendió. Un admin puede retener o soltar la caja cuando quiera.
+ *  · Nunca se borran: quedan como historial. Cada ayuda guarda el número de ticket de GLPI si hay integración.
  *
  * Dónde se guarda: tabla `novedades` de Supabase (si hay DATABASE_URL) o el archivo local store.json.
  * En la base de datos se escribe PRIMERO; la memoria solo cambia si se guardó bien.
@@ -16,6 +19,7 @@ const store = require('./store');
 const ESTADOS = ['pendiente', 'en_revision', 'solucionado', 'liberado'];
 const ABIERTOS = new Set(['pendiente', 'en_revision', 'solucionado']);   // retienen la caja
 const MAX_DESCRIPCION = 500;
+const MAX_CATEGORIA = 80;
 const MAX_SOLUCION    = 1000;
 
 let lista = [];                 // todas las novedades en memoria (son pocas)
@@ -30,11 +34,14 @@ const iso = v => (v ? new Date(v).toISOString() : null);
 
 /** Fila de Postgres o del archivo → objeto uniforme. */
 const normalizar = r => ({
-  id: Number(r.id), turno: Number(r.turno), turnoId: r.turno_id != null ? Number(r.turno_id) : null, caja: Number(r.caja),
+  id: Number(r.id), turno: r.turno != null ? Number(r.turno) : null, turnoId: r.turno_id != null ? Number(r.turno_id) : null, caja: Number(r.caja),
   descripcion: r.descripcion, estado: r.estado,
   creadoEn: iso(r.creado_en), actualizadoEn: iso(r.actualizado_en),
   solucion: r.solucion || '', revisadoPor: r.revisado_por || '',
-  resueltoEn: iso(r.resuelto_en), resueltoPor: r.resuelto_por || '', resueltoNombre: r.resuelto_nombre || ''
+  resueltoEn: iso(r.resuelto_en), resueltoPor: r.resuelto_por || '', resueltoNombre: r.resuelto_nombre || '',
+  categoria: r.categoria || '', bloquea: r.bloquea == null ? true : !!r.bloquea,        // las antiguas retenían la caja
+  atendidaPor: r.atendida_por || '', atendidaNombre: r.atendida_nombre || '', atendidaEn: iso(r.atendida_en),
+  glpiTicket: r.glpi_ticket || '', glpiEstado: r.glpi_estado || ''
 });
 
 const errorCon = (msg, code) => Object.assign(new Error(msg), { code });
@@ -60,38 +67,48 @@ function guardarArchivo() {
   store.datos.novedades = lista.map(n => ({
     id: n.id, turno: n.turno, turno_id: n.turnoId, caja: n.caja, descripcion: n.descripcion, estado: n.estado,
     creado_en: n.creadoEn, actualizado_en: n.actualizadoEn, solucion: n.solucion, revisado_por: n.revisadoPor,
-    resuelto_en: n.resueltoEn, resuelto_por: n.resueltoPor, resuelto_nombre: n.resueltoNombre
+    resuelto_en: n.resueltoEn, resuelto_por: n.resueltoPor, resuelto_nombre: n.resueltoNombre,
+    categoria: n.categoria, bloquea: n.bloquea, atendida_por: n.atendidaPor, atendida_nombre: n.atendidaNombre, atendida_en: n.atendidaEn,
+    glpi_ticket: n.glpiTicket, glpi_estado: n.glpiEstado
   }));
   store.guardar();
 }
 
-/** Novedad abierta (no liberada) de una caja, o null. */
-function abiertaDeCaja(caja) {
+/** Ayuda abierta (no resuelta) de una caja, bloquee o no, o null. */
+function ayudaAbiertaDeCaja(caja) {
   for (let i = lista.length - 1; i >= 0; i--) if (lista[i].caja === caja && ABIERTOS.has(lista[i].estado)) return lista[i];
   return null;
 }
+/** Ayuda abierta que DETIENE la caja (no puede llamar otro turno), o null. */
+function abiertaDeCaja(caja) {
+  const a = ayudaAbiertaDeCaja(caja);
+  return a && a.bloquea ? a : null;
+}
 
-/** Resumen público para cajas, TV y panel: qué caja tiene una novedad abierta (sin la descripción). */
+/** Resumen público para cajas, TV y panel: qué caja tiene una ayuda abierta (sin la descripción, que solo ve el administrador). */
 function resumenCajas() {
   const r = {};
-  for (const n of lista) if (ABIERTOS.has(n.estado)) r[n.caja] = { id: n.id, turno: n.turno, estado: n.estado };
+  for (const n of lista) if (ABIERTOS.has(n.estado)) {
+    r[n.caja] = { id: n.id, turno: n.turno, estado: n.estado, bloquea: n.bloquea, categoria: n.categoria, atendidaNombre: n.atendidaNombre };
+  }
   return r;
 }
 
 const pendientes = () => lista.filter(n => ABIERTOS.has(n.estado)).length;
 
 /**
- * La asesora reporta una novedad del turno que tiene en atención.
+ * La asesora pide ayuda. El turno es el que tenga en atención (puede ser null: se puede pedir ayuda sin turno).
+ * La categoría y si bloquea la caja las decide el servicio con la configuración (la asesora solo elige la categoría).
  * Lanza Error con code: VALIDACION | DUPLICADO | BD
  */
-async function crear({ caja, turno, turnoId, descripcion }) {
+async function crear({ caja, turno, turnoId, descripcion, categoria, bloquea }) {
   const texto = limpiar(descripcion, MAX_DESCRIPCION + 1);
-  if (texto.length < 5) throw errorCon('Describe qué sucedió (mínimo 5 caracteres).', 'VALIDACION');
-  if (texto.length > MAX_DESCRIPCION) throw errorCon(`La descripción no puede pasar de ${MAX_DESCRIPCION} caracteres.`, 'VALIDACION');
-  const ya = abiertaDeCaja(caja);
-  if (ya) throw Object.assign(errorCon(`Ya hay una novedad abierta para el turno de esta caja. Espera a que el administrador la resuelva.`, 'DUPLICADO'), { novedad: ya });
-  if (creando.has(caja)) throw errorCon('El reporte ya se está enviando.', 'DUPLICADO');
-
+  if (texto.length > MAX_DESCRIPCION) throw errorCon(`El mensaje no puede pasar de ${MAX_DESCRIPCION} caracteres.`, 'VALIDACION');
+  const cat = limpiar(categoria, MAX_CATEGORIA);
+  const bloq = bloquea !== false;
+  const ya = ayudaAbiertaDeCaja(caja);
+  if (ya) throw Object.assign(errorCon('Ya pediste ayuda y sigue abierta. Un administrador la está atendiendo.', 'DUPLICADO'), { novedad: ya });
+  if (creando.has(caja)) throw errorCon('La ayuda ya se está enviando.', 'DUPLICADO');
   creando.add(caja);
   try {
     const ahora = new Date().toISOString();
@@ -99,16 +116,16 @@ async function crear({ caja, turno, turnoId, descripcion }) {
     if (modoDb) {
       try {
         const r = await db.consulta(
-          `INSERT INTO novedades (turno, turno_id, caja, descripcion, estado, creado_en, actualizado_en)
-           VALUES ($1, $2, $3, $4, 'pendiente', $5, $5) RETURNING *`, [turno, turnoId ?? null, caja, texto, ahora]);
+          `INSERT INTO novedades (turno, turno_id, caja, descripcion, estado, creado_en, actualizado_en, categoria, bloquea)
+           VALUES ($1, $2, $3, $4, 'pendiente', $5, $5, $6, $7) RETURNING *`, [turno ?? null, turnoId ?? null, caja, texto, ahora, cat, bloq]);
         nueva = normalizar(r.rows[0]);
       } catch (e) {
-        console.error('⚠️  Novedad (guardar):', e.code || e.message);
-        throw errorCon('No se pudo guardar el reporte: la base de datos no respondió. Inténtalo de nuevo.', 'BD');
+        console.error('⚠  Ayuda (guardar):', e.code || e.message);
+        throw errorCon('No se pudo guardar la ayuda: la base de datos no respondió. Inténtalo de nuevo.', 'BD');
       }
     } else {
       nueva = normalizar({ id: (lista.length ? lista[lista.length - 1].id : 0) + 1, turno, turno_id: turnoId, caja,
-        descripcion: texto, estado: 'pendiente', creado_en: ahora, actualizado_en: ahora });
+        descripcion: texto, estado: 'pendiente', creado_en: ahora, actualizado_en: ahora, categoria: cat, bloquea: bloq });
     }
     lista.push(nueva);
     if (!modoDb) guardarArchivo();
@@ -117,7 +134,6 @@ async function crear({ caja, turno, turnoId, descripcion }) {
     creando.delete(caja);
   }
 }
-
 const buscar = id => lista.find(n => n.id === id) || null;
 
 /** Escribe los cambios (primero en la base de datos) y los aplica en memoria. */
@@ -127,8 +143,10 @@ async function aplicar(n, cambios) {
     try {
       await db.consulta(
         `UPDATE novedades SET estado = $2, solucion = $3, revisado_por = $4, resuelto_en = $5, resuelto_por = $6,
-                resuelto_nombre = $7, actualizado_en = $8 WHERE id = $1`,
-        [n.id, nuevo.estado, nuevo.solucion, nuevo.revisadoPor, nuevo.resueltoEn, nuevo.resueltoPor, nuevo.resueltoNombre, nuevo.actualizadoEn]);
+                resuelto_nombre = $7, actualizado_en = $8, bloquea = $9, atendida_por = $10, atendida_nombre = $11,
+                atendida_en = $12, glpi_ticket = $13, glpi_estado = $14 WHERE id = $1`,
+        [n.id, nuevo.estado, nuevo.solucion, nuevo.revisadoPor, nuevo.resueltoEn, nuevo.resueltoPor, nuevo.resueltoNombre, nuevo.actualizadoEn,
+         nuevo.bloquea, nuevo.atendidaPor || null, nuevo.atendidaNombre || null, nuevo.atendidaEn, nuevo.glpiTicket || '', nuevo.glpiEstado || '']);
     } catch (e) {
       console.error('⚠️  Novedad (actualizar):', e.code || e.message);
       throw errorCon('No se pudo guardar: la base de datos no respondió. Inténtalo de nuevo.', 'BD');
@@ -139,6 +157,30 @@ async function aplicar(n, cambios) {
   return n;
 }
 
+/** Un administrador toma la ayuda ("voy para allá"). Si ya la tomó otro, se avisa quién la atiende. */
+async function tomar(id, admin) {
+  const n = buscar(id);
+  if (!n) throw errorCon('Esa ayuda no existe.', 'NO_EXISTE');
+  if (n.estado === 'liberado') throw errorCon('Esta ayuda ya fue resuelta.', 'CERRADA');
+  if (n.estado === 'en_revision' && n.atendidaPor && n.atendidaPor !== admin?.usuario) {
+    throw errorCon(`Ya la atiende ${n.atendidaNombre || n.atendidaPor}.`, 'YA_TOMADA');
+  }
+  return aplicar(n, { estado: 'en_revision', revisadoPor: admin?.usuario || '', atendidaPor: admin?.usuario || '',
+    atendidaNombre: admin?.nombre || '', atendidaEn: n.atendidaEn || new Date().toISOString() });
+}
+/** Un administrador retiene (true) o suelta (false) la caja de esta ayuda, sin resolverla. */
+async function cambiarBloqueo(id, bloquea) {
+  const n = buscar(id);
+  if (!n) throw errorCon('Esa ayuda no existe.', 'NO_EXISTE');
+  if (n.estado === 'liberado') throw errorCon('Esta ayuda ya fue resuelta.', 'CERRADA');
+  return aplicar(n, { bloquea: !!bloquea });
+}
+/** Guarda el resultado de la integración con GLPI (número de ticket y estado). */
+async function registrarGlpi(id, { ticket = '', estado = '' }) {
+  const n = buscar(id);
+  if (!n) return null;
+  return aplicar(n, { glpiTicket: String(ticket).slice(0, 30), glpiEstado: String(estado).slice(0, 16) });
+}
 /** El administrador cambia el estado (pendiente / en revisión / solucionado) y escribe un comentario. */
 async function actualizar(id, { estado, solucion }, admin) {
   const n = buscar(id);
@@ -175,6 +217,7 @@ function listar({ estado = '', limite = 200 } = {}) {
 }
 
 module.exports = {
-  iniciar, crear, actualizar, liberar, listar, buscar, abiertaDeCaja, resumenCajas, pendientes,
-  ESTADOS, MAX_DESCRIPCION, MAX_SOLUCION
+  iniciar, crear, actualizar, liberar, tomar, cambiarBloqueo, registrarGlpi, listar, buscar,
+  abiertaDeCaja, ayudaAbiertaDeCaja, resumenCajas, pendientes, limpiar,
+  ESTADOS, ABIERTOS, MAX_DESCRIPCION, MAX_SOLUCION, MAX_CATEGORIA
 };

@@ -79,6 +79,7 @@ async function apagar() {
   console.log('Apagando el servidor…');
   require('./services/telegram.service').detener();
   require('./services/vigilancia.service').detener();
+  require('./services/ayuda.service').detener();
   io.close();
   server.close();
   setTimeout(() => process.exit(0), 6000).unref();
@@ -113,6 +114,7 @@ server.on('error', e => {
   await require('./models/novedad.model').iniciar();  // novedades reportadas por las asesoras
   await require('./models/telegram.model').iniciar(); // quién recibe alertas en Telegram
   require('./services/telegram.service').iniciar();   // bot de Telegram (solo si hay TELEGRAM_BOT_TOKEN)
+  require('./services/ayuda.service').iniciarRecordatorios();   // recordatorios de ayudas sin tomar y reintentos de GLPI
   require('./services/vigilancia.service').iniciar(io); // revisa todo cada 30 s y avisa por Telegram
   require('./services/vigilanteExterno.service').instalar(); // instala/actualiza el vigilante de Supabase (no bloquea)
   actividad.depurar();                                // el reporte de actividad guarda 90 días

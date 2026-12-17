@@ -37,7 +37,7 @@ function escribirStore(config) {
 function arrancar(envExtra = {}) {
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
     env: { ...process.env, PORT: String(PORT), STORE_PATH: STORE, CREDENCIALES_DIR: CRED, GRACIA_MS: '500', DEVOLVER_HABILITADO: 'si',   // aquí se prueba la lógica de devolver (en producción está apagada)
-           REPETIR_ESPERA_MS: '1500',   // espera entre "volver a llamar" más corta para no alargar la prueba (en producción son 5 s)
+           REPETIR_ESPERA_MS: '1500', AYUDA_ESPERA_MS: '1500',   // espera entre "volver a llamar" más corta para no alargar la prueba (en producción son 5 s)
      
            DATABASE_URL: '', ...envExtra },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -265,7 +265,7 @@ async function main() {
       body: JSON.stringify({ nombre: 'Andrés Rodríguez', usuario: 'andres.rod', clave: 'Clave2026', rol: 'Supervisor' }) });
     check('se llaman 3 turnos y se crea un administrador (control)', (await estado()).contador === 3 && nuevo.status === 200);
 
-    // ── Novedades: la asesora reporta, el panel recibe la alerta y la caja queda retenida ──
+    // ── Ayuda (antes "novedades"): la asesora pide ayuda, el panel recibe la alerta y, si la categoría bloquea, la caja queda detenida ──
     const HA = { cookie: cookie2, 'Content-Type': 'application/json' };
     const sAdm = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false, extraHeaders: { cookie: cookie2 } });
     const sTv  = ioc(BASE, { transports: ['websocket'], forceNew: true, reconnection: false });
@@ -276,12 +276,12 @@ async function main() {
     await new Promise(r => sTv.emit('identificar', { tipo: 'pantalla' }, r));
     await new Promise(r => sC1.emit('identificar', { tipo: 'caja', caja: 1, clientId: 'eq-op' }, r));
     await new Promise(r => sC2.emit('identificar', { tipo: 'caja', caja: 2, clientId: 'eq-op2' }, r));
-    const repSinTurno = await new Promise(r => sC2.emit('reportar_novedad', { caja: 2, descripcion: 'El usuario no se presentó.' }, r));
-    check('novedad: una caja que no ha llamado turno no puede reportar', repSinTurno.ok === false && /no ha llamado/.test(repSinTurno.error), JSON.stringify(repSinTurno));
-    const repCorto = await new Promise(r => sC1.emit('reportar_novedad', { caja: 1, descripcion: '  ab ' }, r));
-    check('novedad: descripción vacía o muy corta → rechazada', repCorto.ok === false && /mínimo 5/.test(repCorto.error), JSON.stringify(repCorto));
-    const repAjeno = await new Promise(r => sC2.emit('reportar_novedad', { caja: 1, descripcion: 'Intento desde otra caja.' }, r));
-    check('novedad: otra caja NO puede reportar por la Caja 1', repAjeno.ok === false && /no tiene asignada/.test(repAjeno.error), JSON.stringify(repAjeno));
+    const repCorto = await new Promise(r => sC1.emit('pedir_ayuda', { caja: 1, categoria: 'otro', texto: '  ab ' }, r));
+    check('ayuda: la categoría "Otro" con un mensaje vacío o muy corto → rechazada', repCorto.ok === false && /mínimo 5/.test(repCorto.error), JSON.stringify(repCorto));
+    const repSinCat = await new Promise(r => sC1.emit('pedir_ayuda', { caja: 1, categoria: 'no-existe', texto: 'hola hola' }, r));
+    check('ayuda: una categoría que no existe → rechazada', repSinCat.ok === false && /tipo de ayuda/.test(repSinCat.error), JSON.stringify(repSinCat));
+    const repAjeno = await new Promise(r => sC2.emit('pedir_ayuda', { caja: 1, categoria: 'sistema', texto: 'Intento desde otra caja.' }, r));
+    check('ayuda: otra caja NO puede pedir ayuda por la Caja 1', repAjeno.ok === false && /no tiene asignada/.test(repAjeno.error), JSON.stringify(repAjeno));
 
     const antesNov = await estado();
     const alertaAdm = new Promise(r => sAdm.once('novedad_nueva', r));
@@ -289,11 +289,11 @@ async function main() {
     await dormir(1600);                                   // anti-rebote del reporte
     // Doble clic: dos envíos casi a la vez → se guarda UNA sola novedad
     const [rep1, rep2] = await Promise.all([
-      new Promise(r => sC1.emit('reportar_novedad', { caja: 1, descripcion: 'El usuario tiene un inconveniente con sus documentos <b>x</b>' }, r)),
-      new Promise(r => sC1.emit('reportar_novedad', { caja: 1, descripcion: 'El usuario tiene un inconveniente con sus documentos <b>x</b>' }, r))
+      new Promise(r => sC1.emit('pedir_ayuda', { caja: 1, categoria: 'sistema', texto: 'El usuario tiene un inconveniente con sus documentos <b>x</b>' }, r)),
+      new Promise(r => sC1.emit('pedir_ayuda', { caja: 1, categoria: 'sistema', texto: 'El usuario tiene un inconveniente con sus documentos <b>x</b>' }, r))
     ]);
     const okRep = [rep1, rep2].filter(x => x.ok);
-    check('novedad: la asesora recibe confirmación con su turno (A02) y caja', okRep.length === 1 && okRep[0].novedad.turno === 2 && okRep[0].novedad.caja === 1 && okRep[0].novedad.estado === 'pendiente', JSON.stringify([rep1, rep2]));
+    check('ayuda: la asesora recibe confirmación con su turno (A02), caja y que detiene la caja', okRep.length === 1 && okRep[0].ayuda.turno === 2 && okRep[0].ayuda.caja === 1 && okRep[0].ayuda.estado === 'pendiente' && okRep[0].ayuda.bloquea === true && /Falla del sistema/.test(okRep[0].ayuda.categoria), JSON.stringify([rep1, rep2]));
     check('novedad: el doble envío no la duplica', [rep1, rep2].filter(x => !x.ok).length === 1);
     const alerta = await Promise.race([alertaAdm, dormir(2000).then(() => null)]);
     check('novedad: el panel admin recibe la alerta AL INSTANTE (sin recargar), sin la descripción', alerta && alerta.caja === 1 && alerta.turno === 2 && alerta.pendientes === 1 && !('descripcion' in alerta), JSON.stringify(alerta));
@@ -308,8 +308,8 @@ async function main() {
     check('novedad: las demás cajas siguen atendiendo normalmente', (await new Promise(r => sC2.emit('llamar_turno', { caja: 2 }, r))).ok === true && (await estado()).contador === 4);
     await dormir(450);
     await new Promise(r => sC2.emit('devolver_turno', { caja: 2 }, r));   // deja el contador como estaba (A03) para las pruebas siguientes
-    const rep3 = await new Promise(r => setTimeout(() => sC1.emit('reportar_novedad', { caja: 1, descripcion: 'Otra novedad del mismo turno.' }, r), 1600));
-    check('novedad: mientras esté abierta no se puede registrar otra de la misma caja', rep3.ok === false && /Ya hay una novedad abierta/.test(rep3.error), JSON.stringify(rep3));
+    const rep3 = await new Promise(r => setTimeout(() => sC1.emit('pedir_ayuda', { caja: 1, categoria: 'apoyo', texto: 'Otra ayuda de la misma caja.' }, r), 1600));
+    check('ayuda: mientras esté abierta no se puede pedir otra desde la misma caja', rep3.ok === false && /sigue abierta/.test(rep3.error), JSON.stringify(rep3));
 
     check('novedad: GET /api/novedades sin sesión → 401', (await fetch(`${BASE}/api/novedades`)).status === 401);
     check('novedad: cambiar estado o liberar sin sesión → 401', (await fetch(`${BASE}/api/novedades/1`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"estado":"en_revision"}' })).status === 401 &&
@@ -319,12 +319,13 @@ async function main() {
     check('novedad: el admin consulta turno, caja, fecha, descripción y estado', lsNov.novedades.length === 1 && nov.turno === 2 && nov.caja === 1 && nov.estado === 'pendiente' &&
       nov.descripcion === 'El usuario tiene un inconveniente con sus documentos <b>x</b>' && !isNaN(Date.parse(nov.creadoEn)), JSON.stringify(nov));
     const enRev = await fetch(`${BASE}/api/novedades/${nov.id}`, { method: 'POST', headers: HA, body: JSON.stringify({ estado: 'en_revision', solucion: 'Revisando con la asesora.' }) });
-    check('novedad: el admin la pasa a "En revisión" con un comentario (la caja sigue retenida)', enRev.status === 200 && (await enRev.json()).novedad.estado === 'en_revision' && (await estado()).novedades[1].estado === 'en_revision');
+    const enRevJ = await enRev.json();
+    check('ayuda: el admin la toma ("voy para allá"): queda "En camino" a su nombre y la caja sigue detenida', enRev.status === 200 && enRevJ.novedad.estado === 'en_revision' && enRevJ.novedad.atendidaPor === 'Ganaadmin' && (await estado()).novedades[1].estado === 'en_revision' && (await estado()).novedades[1].atendidaNombre === enRevJ.novedad.atendidaNombre);
     check('novedad: estado inválido o "liberado" por la vía normal → 400', (await fetch(`${BASE}/api/novedades/${nov.id}`, { method: 'POST', headers: HA, body: '{"estado":"liberado"}' })).status === 400 &&
       (await fetch(`${BASE}/api/novedades/${nov.id}`, { method: 'POST', headers: HA, body: '{"estado":"borrar"}' })).status === 400);
     check('novedad: id raro o inexistente → 400 / 404', (await fetch(`${BASE}/api/novedades/abc`, { method: 'POST', headers: HA, body: '{"estado":"en_revision"}' })).status === 400 &&
       (await fetch(`${BASE}/api/novedades/99999/liberar`, { method: 'POST', headers: HA, body: '{"solucion":"ok ok"}' })).status === 404);
-    check('novedad: no se puede liberar sin escribir la solución', (await fetch(`${BASE}/api/novedades/${nov.id}/liberar`, { method: 'POST', headers: HA, body: '{"solucion":" "}' })).status === 400);
+    check('ayuda: no se puede resolver sin escribir cómo se resolvió', (await fetch(`${BASE}/api/novedades/${nov.id}/liberar`, { method: 'POST', headers: HA, body: '{"solucion":" "}' })).status === 400);
     [sAdm, sTv, sC1, sC2].forEach(x => x.close());
     await dormir(800);   // deja terminar la escritura en la base de datos
 
@@ -378,7 +379,7 @@ async function main() {
     const hist = await (await fetch(`${BASE}/api/novedades`, { headers: { cookie: cookie2 } })).json();
     check('novedad: el historial conserva la novedad resuelta (no se borra)', hist.novedades.some(n => n.id === idNov && n.estado === 'liberado' && n.descripcion.includes('documentos')));
     const actN = (await (await fetch(`${BASE}/api/actividad?limite=50`, { headers: { cookie: cookie2 } })).json()).filas.map(f => f.accion);
-    check('novedad: el reporte de actividad anota la gestión y la liberación', actN.includes('Gestionó una novedad') && actN.includes('Resolvió y liberó un turno'), actN.join(' | '));
+    check('ayuda: el reporte de actividad anota quién la tomó y quién la resolvió', actN.includes('Tomó una ayuda') && actN.includes('Resolvió una ayuda'), actN.join(' | '));
     c1b.close(); admB.close();
     await parar(srv);
 

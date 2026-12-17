@@ -143,13 +143,14 @@ async function reporte(consulta = {}) {
   const novs = novedadModel.listar({ limite: 1000 }).filter(n => { const t = Date.parse(n.creadoEn); return t >= ini && t < fin; });
   const porEstado = { pendiente: 0, en_revision: 0, solucionado: 0, liberado: 0 };
   const novPorCaja = {};
-  const tipos = new Map(TIPOS_NOVEDAD.map(([t]) => [t, 0])); tipos.set('Otra', 0);
+  const tipos = new Map();   // categoría de la ayuda (o, en las antiguas, el tipo deducido del texto)
   let sumaRes = 0, nRes = 0;
   for (const n of novs) {
     porEstado[n.estado] = (porEstado[n.estado] || 0) + 1;
     novPorCaja[n.caja] = (novPorCaja[n.caja] || 0) + 1;
-    const tipo = (TIPOS_NOVEDAD.find(([, re]) => re.test(n.descripcion)) || ['Otra'])[0];
-    tipos.set(tipo, tipos.get(tipo) + 1);
+    // Las ayudas nuevas traen su categoría; las antiguas (sin categoría) se clasifican por las frases de antes
+    const tipo = n.categoria || (TIPOS_NOVEDAD.find(([, re]) => re.test(n.descripcion)) || ['Otra'])[0];
+    tipos.set(tipo, (tipos.get(tipo) || 0) + 1);
     if (n.resueltoEn) { sumaRes += (Date.parse(n.resueltoEn) - Date.parse(n.creadoEn)) / 60000; nRes++; }
   }
 

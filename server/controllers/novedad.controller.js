@@ -1,30 +1,28 @@
 /**
- * controllers/novedad.controller.js — Gestión de novedades (SOLO administradores; las rutas usan requireAdmin).
+ * controllers/novedad.controller.js — Gestión de ayudas (antes "novedades"). SOLO administradores: las rutas usan requireAdmin.
  *   GET  /api/novedades?estado=abiertas|pendiente|en_revision|solucionado|liberado&limite=
- *   POST /api/novedades/:id          { estado, solucion }   → pendiente / en_revision / solucionado
- *   POST /api/novedades/:id/liberar  { solucion }           → RESOLVER Y LIBERAR TURNO
+ *   POST /api/novedades/:id          { estado, solucion }   → pendiente / en_revision (la toma) / solucionado
+ *   POST /api/novedades/:id/tomar                            → "voy para allá"
+ *   POST /api/novedades/:id/bloqueo  { bloquea: true|false } → retener o soltar la caja sin resolver
+ *   POST /api/novedades/:id/liberar  { solucion }            → RESOLVER (suelta la caja)
+ *   POST /api/ayuda/categorias       { categorias: [...] }   → categorías que ve la asesora y cuáles bloquean la caja
+ * Las acciones pasan por ayuda.service (el mismo camino que usa Telegram), así todo queda igual venga de donde venga.
  */
 const novedadModel = require('../models/novedad.model');
-const turnoModel   = require('../models/turno.model');
+const ayudaService = require('../services/ayuda.service');
+const configModel  = require('../models/configuracion.model');
 const actividad    = require('../models/actividad.model');
 const tiempoReal   = require('../services/tiempoReal.service');
+const turnoModel   = require('../models/turno.model');
 const { formatTurno } = require('../utils/turno');
-
-const ETIQUETA = { pendiente: 'Pendiente de revisión', en_revision: 'En revisión', solucionado: 'Solucionado', liberado: 'Liberado' };
-const STATUS = { VALIDACION: 400, NO_EXISTE: 404, CERRADA: 409, BD: 503 };
-
+const ETIQUETA = { pendiente: 'Esperando', en_revision: 'En camino', solucionado: 'Solucionada', liberado: 'Resuelta' };
+const STATUS = { VALIDACION: 400, NO_EXISTE: 404, CERRADA: 409, YA_TOMADA: 409, BD: 503 };
 function fallo(res, e) {
-  if (!STATUS[e.code]) console.error('Error en novedades:', e.message);
+  if (!STATUS[e.code]) console.error('Error en ayudas:', e.message);
   return res.status(STATUS[e.code] || 500).json({ ok: false, error: STATUS[e.code] ? e.message : 'Error interno' });
 }
-
-/** Avisa a todos los paneles y actualiza la marca de "novedad" en cajas y panel. */
-function difundir() {
-  tiempoReal.emitirAdmins('novedades_actualizadas', { pendientes: novedadModel.pendientes() });
-  tiempoReal.emitir('estado_actualizado', turnoModel.getEstado());
-}
-
 const idValido = v => { const n = Number(v); return Number.isInteger(n) && n > 0 && n < 1e12 ? n : null; };
+const turnoTxt = n => (n.turno != null ? `Turno ${formatTurno(n.turno)}` : 'Sin turno');
 
 /** GET /api/novedades */
 function listar(req, res) {
@@ -35,35 +33,53 @@ function listar(req, res) {
 /** POST /api/novedades/:id */
 async function actualizar(req, res) {
   const id = idValido(req.params.id);
-  if (!id) return res.status(400).json({ ok: false, error: 'Novedad inválida.' });
+  if (!id) return res.status(400).json({ ok: false, error: 'Ayuda inválida.' });
   const { estado, solucion } = req.body || {};
   if (typeof estado !== 'string' || (solucion !== undefined && typeof solucion !== 'string')) {
     return res.status(400).json({ ok: false, error: 'Datos inválidos.' });
   }
   try {
+    if (estado === 'en_revision') return res.json({ ok: true, novedad: await ayudaService.tomar(id, req.admin) });
     const n = await novedadModel.actualizar(id, { estado, solucion }, req.admin);
-    await actividad.registrar(req.admin, 'Gestionó una novedad', `Turno ${formatTurno(n.turno)} · Caja ${n.caja} → ${ETIQUETA[n.estado]}`, req.ip);
-    difundir();
+    await actividad.registrar(req.admin, 'Gestionó una ayuda', `${turnoTxt(n)} · Caja ${n.caja} → ${ETIQUETA[n.estado]}`, req.ip);
+    tiempoReal.emitirAdmins('novedades_actualizadas', { pendientes: novedadModel.pendientes() });
+    tiempoReal.emitir('estado_actualizado', turnoModel.getEstado());
     tiempoReal.emitirACaja(n.caja, 'novedad_estado', { caja: n.caja, turno: n.turno, estado: n.estado });
     res.json({ ok: true, novedad: n });
   } catch (e) { fallo(res, e); }
 }
 
-/** POST /api/novedades/:id/liberar — guarda la solución, marca quién autorizó y suelta la caja (mismo número). */
-async function liberar(req, res) {
+/** POST /api/novedades/:id/tomar — "voy para allá". */
+async function tomar(req, res) {
   const id = idValido(req.params.id);
-  if (!id) return res.status(400).json({ ok: false, error: 'Novedad inválida.' });
-  const solucion = req.body?.solucion;
-  if (typeof solucion !== 'string') return res.status(400).json({ ok: false, error: 'Escribe la solución administrativa.' });
-  try {
-    const n = await novedadModel.liberar(id, solucion, req.admin);
-    await actividad.registrar(req.admin, 'Resolvió y liberó un turno', `Turno ${formatTurno(n.turno)} · Caja ${n.caja}: ${n.solucion.slice(0, 200)}`, req.ip);
-    difundir();
-    // Confirmación visual a la asesora de esa caja
-    tiempoReal.emitirACaja(n.caja, 'novedad_resuelta', { caja: n.caja, turno: n.turno, solucion: n.solucion, resueltoPor: n.resueltoNombre || n.resueltoPor });
-    require('../services/telegram.service').avisarResuelta(n);
-    res.json({ ok: true, novedad: n });
-  } catch (e) { fallo(res, e); }
+  if (!id) return res.status(400).json({ ok: false, error: 'Ayuda inválida.' });
+  try { res.json({ ok: true, novedad: await ayudaService.tomar(id, req.admin) }); } catch (e) { fallo(res, e); }
 }
 
-module.exports = { listar, actualizar, liberar };
+/** POST /api/novedades/:id/bloqueo — retener o soltar la caja sin resolver la ayuda. */
+async function bloqueo(req, res) {
+  const id = idValido(req.params.id);
+  if (!id) return res.status(400).json({ ok: false, error: 'Ayuda inválida.' });
+  if (typeof req.body?.bloquea !== 'boolean') return res.status(400).json({ ok: false, error: 'Indica si la caja se retiene o se suelta.' });
+  try { res.json({ ok: true, novedad: await ayudaService.fijarBloqueo(id, req.body.bloquea, req.admin) }); } catch (e) { fallo(res, e); }
+}
+
+/** POST /api/novedades/:id/liberar — resuelve la ayuda (suelta la caja si estaba detenida). */
+async function liberar(req, res) {
+  const id = idValido(req.params.id);
+  if (!id) return res.status(400).json({ ok: false, error: 'Ayuda inválida.' });
+  const solucion = req.body?.solucion;
+  if (typeof solucion !== 'string') return res.status(400).json({ ok: false, error: 'Escribe cómo se resolvió.' });
+  if (solucion.trim().length < 3) return res.status(400).json({ ok: false, error: 'Escribe cómo se resolvió (mínimo 3 caracteres).' });
+  try { res.json({ ok: true, novedad: await ayudaService.resolver(id, req.admin, solucion) }); } catch (e) { fallo(res, e); }
+}
+
+/** POST /api/ayuda/categorias — el administrador define las categorías y cuáles detienen la caja. */
+async function guardarCategorias(req, res) {
+  try { res.json({ ok: true, categorias: await ayudaService.guardarCategorias(req.body?.categorias, req.admin, req.ip) }); }
+  catch (e) { fallo(res, e); }
+}
+/** GET /api/ayuda/categorias */
+function categorias(_req, res) { res.json({ ok: true, categorias: configModel.getCategoriasAyuda(), glpi: require('../services/glpi.service').activo() }); }
+
+module.exports = { listar, actualizar, tomar, bloqueo, liberar, guardarCategorias, categorias };

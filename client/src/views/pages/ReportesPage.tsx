@@ -135,7 +135,7 @@ export default function ReportesPage() {
     };
     const novTipo: ChartConfiguration = {
       type: 'bar',
-      data: { labels: datos.novedades.porTipo.map(t => t.tipo), datasets: [{ label: 'Novedades', data: datos.novedades.porTipo.map(t => t.n), backgroundColor: degradado(NARANJA, '#FFD199') as never, borderRadius: 10 }] },
+      data: { labels: datos.novedades.porTipo.map(t => t.tipo), datasets: [{ label: 'Ayudas', data: datos.novedades.porTipo.map(t => t.n), backgroundColor: degradado(NARANJA, '#FFD199') as never, borderRadius: 10 }] },
       options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } }, plugins: { legend: { display: false } } }
     };
     return { principal, porCaja, perfilHora, semana, ritmo, novEstado, novTipo, hayCajas: cajas.length > 0, hayNov: est.length > 0 };
@@ -238,9 +238,9 @@ export default function ReportesPage() {
               </div>
               <div className="rp-kpi rp-kpi--naranja">
                 <span className="rp-kpi-icono">📝</span>
-                <span className="rp-kpi-label">Novedades</span>
+                <span className="rp-kpi-label">Ayudas pedidas</span>
                 <strong className="rp-kpi-valor"><Contador valor={r.novedades} /></strong>
-                <span className="rp-kpi-var">{r.novedadesAbiertas ? `${r.novedadesAbiertas} sin liberar` : 'todas resueltas'}{r.resolucionMin != null ? ` · ${r.resolucionMin} min en resolver` : ''}</span>
+                <span className="rp-kpi-var">{r.novedadesAbiertas ? `${r.novedadesAbiertas} sin resolver` : 'todas resueltas'}{r.resolucionMin != null ? ` · ${r.resolucionMin} min en resolver` : ''}</span>
               </div>
             </section>
 
@@ -281,15 +281,15 @@ export default function ReportesPage() {
               )}
 
               <article className="rp-tarjeta">
-                <h2>Novedades por estado</h2>
+                <h2>Ayudas por estado</h2>
                 <p className="rp-desc">Reportes de las asesoras.</p>
-                {g.hayNov ? <Grafico config={g.novEstado} etiqueta="Novedades por estado" /> : <p className="rp-vacio">✅ Sin novedades en este periodo.</p>}
+                {g.hayNov ? <Grafico config={g.novEstado} etiqueta="Ayudas por estado" /> : <p className="rp-vacio">✅ Nadie pidió ayuda en este periodo.</p>}
               </article>
 
               <article className="rp-tarjeta">
-                <h2>Tipos de novedad</h2>
+                <h2>Ayudas por categoría</h2>
                 <p className="rp-desc">Qué inconvenientes se repiten.</p>
-                {g.hayNov ? <Grafico config={g.novTipo} etiqueta="Novedades por tipo" /> : <p className="rp-vacio">✅ Sin novedades en este periodo.</p>}
+                {g.hayNov ? <Grafico config={g.novTipo} etiqueta="Ayudas por categoría" /> : <p className="rp-vacio">✅ Nadie pidió ayuda en este periodo.</p>}
               </article>
             </section>
 

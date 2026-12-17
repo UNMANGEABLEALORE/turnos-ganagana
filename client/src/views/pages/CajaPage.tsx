@@ -7,7 +7,7 @@ import { colorCaja, listaCajas, MAX_CAJAS } from '../../models/cajas';
 import './CajaPage.css';
 import '../styles/tema-vivo.css'; // tema vivo GanaGana (solo cajas y pantalla pública)
 import '../styles/animaciones.css'; // animaciones extra (burbujas, confeti…)
-import ReportarNovedad from '../components/ReportarNovedad';
+import PedirAyuda from '../components/PedirAyuda';
 
 // "Devolver turno" (botón y F8) está DESHABILITADO por decisión del dueño. El botón se sigue viendo.
 // Para volver a activarlo basta con cambiar esto a true.
@@ -24,13 +24,15 @@ export default function CajaPage() {
     return null;
   }
 
-  const [resuelta, setResuelta] = useState<{ turno: number; solucion: string } | null>(null);   // aviso "el admin liberó el turno"
-  const { connected, sinInternet, estado, config, cajasEstado, llamarTurno, devolverTurno, repetirTurno, reportarNovedad, bloqueoCaja: bloqueoServidor, reintentarCaja } = useSocket({
+  const [resuelta, setResuelta] = useState<{ turno: number | null; solucion: string } | null>(null);   // aviso "tu ayuda fue resuelta"
+  const { connected, sinInternet, estado, config, cajasEstado, llamarTurno, devolverTurno, repetirTurno, pedirAyuda, bloqueoCaja: bloqueoServidor, reintentarCaja } = useSocket({
     tipo: 'caja', caja: cajaNum,
     alNovedadResuelta: d => setResuelta({ turno: d.turno, solucion: d.solucion })
   });
-  // Novedad sin liberar en esta caja: el turno queda retenido (no se puede llamar otro ni devolverlo)
-  const novedadAbierta = estado?.novedades?.[cajaNum] ?? null;
+  // Ayuda abierta de esta caja (la haya pedido o no esta pantalla). Solo DETIENE la caja si su categoría bloquea:
+  // en ese caso no se puede llamar otro turno, volver a llamar ni devolver hasta que un administrador la resuelva o la suelte.
+  const ayudaAbierta = estado?.novedades?.[cajaNum] ?? null;
+  const novedadAbierta = ayudaAbierta?.bloquea ? ayudaAbierta : null;
   // Si el administrador quitó esta caja, la pantalla se bloquea aunque el aviso en vivo no haya llegado
   const cajaEliminada = config?.numCajas != null && cajaNum > config.numCajas;
   const bloqueoCaja = bloqueoServidor || (cajaEliminada ? 'El administrador eliminó esta caja.' : '');
@@ -42,7 +44,7 @@ export default function CajaPage() {
   const [cargando, setCargando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);   // ventana "¿devolver el turno?"
   const [aviso, setAviso]     = useState('');
-  const [reportando, setReportando] = useState(false);   // ventana "Reportar novedad"
+  const [pidiendoAyuda, setPidiendoAyuda] = useState(false);   // ventana "Pedir ayuda"
   const [repitiendo, setRepitiendo] = useState(false);   // espera entre dos "Volver a llamar" (la TV tarda en decir el turno)
 
   // Anti-rebote: evitar múltiples pulsaciones de F9
@@ -56,8 +58,8 @@ export default function CajaPage() {
   }, [estado, cajaNum]);
 
   const ejecutarLlamado = useCallback(async () => {
-    if (bloqueado.current || cargando || !connected || sinInternet || !estaActiva || bloqueoCaja || reportando) return;
-    if (novedadAbierta) { setError(`El turno ${formatTurno(novedadAbierta.turno)} tiene una novedad pendiente: espera a que el administrador la resuelva.`); return; }
+    if (bloqueado.current || cargando || !connected || sinInternet || !estaActiva || bloqueoCaja || pidiendoAyuda) return;
+    if (novedadAbierta) { setError('Tu caja está detenida por una ayuda pendiente: espera a que un administrador la resuelva o la suelte.'); return; }
 
     bloqueado.current = true;
     setResuelta(null);
@@ -79,12 +81,12 @@ export default function CajaPage() {
       // Desbloquear después de 800 ms para evitar rebote
       setTimeout(() => { bloqueado.current = false; }, 800);
     }
-  }, [cajaNum, cargando, connected, sinInternet, llamarTurno, bloqueoCaja, novedadAbierta, reportando]);
+  }, [cajaNum, cargando, connected, sinInternet, llamarTurno, bloqueoCaja, novedadAbierta, pidiendoAyuda]);
 
   // "Volver a llamar" (botón y F8): la TV anuncia otra vez el turno que esta caja tiene en atención; no gasta un número nuevo
   const ejecutarRepetir = useCallback(async () => {
-    if (repitiendo || bloqueado.current || cargando || !connected || sinInternet || !estaActiva || bloqueoCaja || reportando || ultimoTurno == null) return;
-    if (novedadAbierta) { setError(`El turno ${formatTurno(novedadAbierta.turno)} tiene una novedad pendiente: no se puede volver a llamar.`); return; }
+    if (repitiendo || bloqueado.current || cargando || !connected || sinInternet || !estaActiva || bloqueoCaja || pidiendoAyuda || ultimoTurno == null) return;
+    if (novedadAbierta) { setError('Tu caja está detenida por una ayuda pendiente: no se puede volver a llamar.'); return; }
     setRepitiendo(true); setError(''); setResuelta(null);
     let espera = 1500;
     try {
@@ -98,14 +100,16 @@ export default function CajaPage() {
     } finally {
       setTimeout(() => setRepitiendo(false), espera);
     }
-  }, [cajaNum, repitiendo, cargando, connected, sinInternet, estaActiva, bloqueoCaja, reportando, ultimoTurno, novedadAbierta, repetirTurno]);
+  }, [cajaNum, repitiendo, cargando, connected, sinInternet, estaActiva, bloqueoCaja, pidiendoAyuda, ultimoTurno, novedadAbierta, repetirTurno]);
 
-  // Enviar la novedad (el servidor toma la caja y el turno de esta sesión)
-  async function enviarNovedad(descripcion: string) {
-    const resp = await reportarNovedad(cajaNum, descripcion);   // si falla, la ventana muestra el error
-    setReportando(false);
+  // Enviar la ayuda (el servidor toma la caja y el turno de esta sesión; la categoría decide si la caja se detiene)
+  async function enviarAyuda(categoriaId: string, texto: string) {
+    const resp = await pedirAyuda(cajaNum, categoriaId, texto);   // si falla, la ventana muestra el error
+    setPidiendoAyuda(false);
     setError(''); setResuelta(null);
-    setAviso(`✅ Novedad del turno ${formatTurno(resp.novedad?.turno ?? ultimoTurno)} enviada al administrador. Queda pendiente de revisión.`);
+    setAviso(resp.ayuda?.bloquea
+      ? '🆘 Ayuda enviada. Tu caja queda detenida hasta que un administrador te ayude.'
+      : '🆘 Ayuda enviada. Un administrador ya fue avisado; mientras tanto puedes seguir atendiendo.');
     clearTimeout(timerAviso.current);
     timerAviso.current = setTimeout(() => setAviso(''), 8000);
   }
@@ -131,7 +135,7 @@ export default function CajaPage() {
   // F8 abre la confirmación. Con la ventana abierta: Enter = sí, Esc = no.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (reportando) return;                         // la ventana de novedad maneja sus teclas
+      if (pidiendoAyuda) return;                         // la ventana de novedad maneja sus teclas
       if (confirmando) {
         if (e.key === 'Enter')  { e.preventDefault(); ejecutarDevolver(); }
         if (e.key === 'Escape') { e.preventDefault(); setConfirmando(false); }
@@ -144,18 +148,18 @@ export default function CajaPage() {
         // F8 = Volver a llamar el turno en atención.  Mayús + F8 = Devolver turno (deshabilitado por el momento).
         if (!e.shiftKey) { ejecutarRepetir(); return; }
         if (!DEVOLVER_HABILITADO) return;
-        if (novedadAbierta) { setError(`El turno ${formatTurno(novedadAbierta.turno)} tiene una novedad pendiente: no se puede devolver.`); return; }
+        if (novedadAbierta) { setError('Tu caja está detenida por una ayuda pendiente: no se puede devolver.'); return; }
         if (ultimoTurno != null && !bloqueoCaja) setConfirmando(true);
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmando, ejecutarDevolver, ejecutarRepetir, ultimoTurno, bloqueoCaja, novedadAbierta, reportando]);
+  }, [confirmando, ejecutarDevolver, ejecutarRepetir, ultimoTurno, bloqueoCaja, novedadAbierta, pidiendoAyuda]);
 
   // Tecla F9 — solo cuando el foco NO está en un input/select/textarea
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (confirmando || reportando) return;
+      if (confirmando || pidiendoAyuda) return;
       if (e.key === 'F9') {
         const tag = document.activeElement?.tagName?.toLowerCase() ?? '';
         if (['input', 'select', 'textarea'].includes(tag)) return;
@@ -165,7 +169,7 @@ export default function CajaPage() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [ejecutarLlamado, confirmando, reportando]);
+  }, [ejecutarLlamado, confirmando, pidiendoAyuda]);
 
   const color = colorCaja(cajaNum);
 
@@ -206,9 +210,9 @@ export default function CajaPage() {
           </div>
         </div>
       )}
-      {/* Ventana "Reportar novedad" */}
-      {reportando && ultimoTurno != null && (
-        <ReportarNovedad caja={cajaNum} turno={ultimoTurno} onEnviar={enviarNovedad} onCerrar={() => setReportando(false)} />
+      {/* Ventana "Pedir ayuda" */}
+      {pidiendoAyuda && (
+        <PedirAyuda caja={cajaNum} turno={ultimoTurno} categorias={config?.ayudaCategorias ?? []} onEnviar={enviarAyuda} onCerrar={() => setPidiendoAyuda(false)} />
       )}
       {/* Header */}
       <header className="caja-header">
@@ -221,9 +225,16 @@ export default function CajaPage() {
             <span className="caja-estab">{config.establecimiento}</span>
           )}
         </div>
-        <div className={`badge-conn ${connected ? 'online' : 'offline'}`}>
-          <span className="dot" />
-          {connected ? 'Conectada' : 'Sin conexión'}
+        <div className="caja-header-der">
+          <div className={`badge-conn ${connected ? 'online' : 'offline'}`}>
+            <span className="dot" />
+            <span className="badge-conn-texto">{connected ? 'Conectada' : 'Sin conexión'}</span>
+          </div>
+          <button className="btn-ayuda" onClick={() => { setError(''); setPidiendoAyuda(true); }}
+            disabled={!connected || sinInternet || !!bloqueoCaja || !!ayudaAbierta}
+            title={ayudaAbierta ? 'Ya pediste ayuda: un administrador la está atendiendo' : 'Pedir ayuda a un administrador'}>
+            🆘 Ayuda
+          </button>
         </div>
       </header>
 
@@ -238,7 +249,7 @@ export default function CajaPage() {
               {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--i': i } as React.CSSProperties} />)}
             </div>
           )}
-          {novedadAbierta && <span className="turno-novedad-tag">⚠️ Con novedad</span>}
+          {novedadAbierta && <span className="turno-novedad-tag">⛔ Caja detenida</span>}
           <p className="turno-label">Turno en atención</p>
           {/* La key hace que el número se anime cada vez que cambia */}
           <div className={`turno-numero ${ultimoTurno == null ? 'turno-numero--vacio' : ''}`} key={ultimoTurno ?? 'vacio'}>
@@ -258,18 +269,21 @@ export default function CajaPage() {
             <div className="caja-warn caja-warn--ok" role="status">{aviso}</div>
           )}
 
-          {/* Turno retenido por una novedad sin resolver */}
-          {novedadAbierta && (
-            <div className="caja-novedad" role="status">
-              <strong>⚠️ Turno {formatTurno(novedadAbierta.turno)} con novedad {novedadAbierta.estado === 'en_revision' ? 'en revisión' : novedadAbierta.estado === 'solucionado' ? 'solucionada (falta liberar)' : 'pendiente de revisión'}.</strong>
-              <span>No puedes llamar otro turno ni devolverlo hasta que el administrador lo resuelva y lo libere.</span>
+          {/* Ayuda pedida y sin resolver: quién la atiende y si la caja está detenida */}
+          {ayudaAbierta && (
+            <div className={`caja-novedad ${ayudaAbierta.bloquea ? '' : 'caja-novedad--info'}`} role="status">
+              <strong>🆘 Ayuda pedida{ayudaAbierta.categoria ? `: ${ayudaAbierta.categoria}` : ''}</strong>
+              <span>
+                {ayudaAbierta.estado === 'en_revision' ? `🙋 ${ayudaAbierta.atendidaNombre || 'Un administrador'} va para tu caja.` : '⏳ Esperando a que un administrador la tome.'}
+                {ayudaAbierta.bloquea ? ' Tu caja está detenida hasta que te ayuden.' : ' Puedes seguir atendiendo.'}
+              </span>
             </div>
           )}
 
           {/* El administrador liberó el turno */}
-          {resuelta && !novedadAbierta && (
+          {resuelta && !ayudaAbierta && (
             <div className="caja-resuelta" role="status">
-              <strong>✅ El administrador resolvió la novedad y liberó el turno {formatTurno(resuelta.turno)}.</strong>
+              <strong>✅ Tu ayuda fue resuelta{resuelta.turno != null ? ` (turno ${formatTurno(resuelta.turno)})` : ''}.</strong>
               <span>Solución: {resuelta.solucion}</span>
               <span>Puedes continuar con la atención.</span>
               <button className="caja-resuelta-cerrar" onClick={() => setResuelta(null)} aria-label="Cerrar aviso">✕</button>
@@ -319,15 +333,6 @@ export default function CajaPage() {
               title={ultimoTurno == null ? 'Primero llama un turno' : 'La pantalla vuelve a anunciar el turno en atención (F8)'}
             >
               🔁 Volver a llamar
-            </button>
-
-            <button
-              className="btn btn-novedad"
-              onClick={() => { setError(''); setReportando(true); }}
-              disabled={!connected || sinInternet || ultimoTurno == null || !!bloqueoCaja || !!novedadAbierta}
-              title={ultimoTurno == null ? 'Primero llama un turno' : novedadAbierta ? 'Ya hay una novedad abierta para este turno' : 'Informar un inconveniente con el turno en atención'}
-            >
-              📝 Reportar novedad
             </button>
           </div>
 

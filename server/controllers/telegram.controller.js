@@ -28,7 +28,7 @@ async function prueba(req, res) {
   const d = telegramModel.deAdmin(req.admin.id);
   if (!d) return res.status(409).json({ ok: false, error: 'Primero vincula tu Telegram.' });
   const ok = await telegram.enviar(req.admin.id, d.chatId,
-    `🧪 <b>Prueba del turnero GanaGana</b>\nHola ${telegram.esc(req.admin.nombre)}: así te llegarán las novedades que reporten las asesoras.`);
+    `🧪 <b>Prueba del turnero GanaGana</b>\nHola ${telegram.esc(req.admin.nombre)}: así te llegarán las ayudas que pidan las asesoras.`);
   if (!ok) return res.status(502).json({ ok: false, error: 'Telegram no aceptó el mensaje. Vuelve a vincular tu cuenta.' });
   res.json({ ok: true });
 }

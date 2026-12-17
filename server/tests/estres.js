@@ -102,10 +102,10 @@ async function main() {
     const basura = [undefined, null, 0, -1, 1e308, NaN, '', 'x'.repeat(90_000), [], [1, 2], { caja: '1; DROP TABLE turnos' },
       { caja: { $gt: 0 } }, { caja: '1e3' }, { caja: 1.5 }, { caja: -0 }, { caja: '０１' }, { caja: [1] }, { caja: true },
       { __proto__: { caja: 1 } }, { constructor: { prototype: { admin: true } } }, { tipo: 'admin' }, { tipo: 'caja', caja: 99, clientId: 'x' },
-      { tipo: 'caja', caja: 1, clientId: { a: 1 } }, { tipo: ['caja'] }, { descripcion: 'x'.repeat(90_000), caja: 1 }, { caja: 1, descripcion: 12345 }];
+      { tipo: 'caja', caja: 1, clientId: { a: 1 } }, { tipo: ['caja'] }, { descripcion: 'x'.repeat(90_000), caja: 1 }, { caja: 1, descripcion: 12345 }, { caja: 1, categoria: 'sistema', texto: 'x'.repeat(90_000) }, { caja: 1, categoria: { a: 1 } }];
     const intruso = await conectar(); sockets.push(intruso);
     let respuestas = 0, sinResponder = 0, aceptados = 0;
-    for (const ev of ['identificar', 'llamar_turno', 'devolver_turno', 'repetir_turno', 'reportar_novedad', 'heartbeat', 'evento_inventado', '__proto__', 'constructor']) {
+    for (const ev of ['identificar', 'llamar_turno', 'devolver_turno', 'repetir_turno', 'pedir_ayuda', 'reportar_novedad', 'heartbeat', 'evento_inventado', '__proto__', 'constructor']) {
       for (const d of basura) {
         const r = await emitir(intruso, ev, d, 800);
         if (r.timeout) sinResponder++; else { respuestas++; if (r.ok && ev !== 'identificar') aceptados++; }

@@ -1,7 +1,7 @@
 /**
  * services/vigilancia.service.js — Vigilante INTERNO: revisa cada 30 s que todo funcione y avisa por Telegram.
  *
- * Revisa: base de datos (y cuánto tarda), tiempo real (Socket.IO), TV, cajas, memoria, bot de Telegram y novedades.
+ * Revisa: base de datos (y cuánto tarda), tiempo real (Socket.IO), TV, cajas, memoria, bot de Telegram y ayudas de las cajas.
  * Avisa a los administradores vinculados en Telegram cuando algo FALLA y cuando se RECUPERA.
  * TV y cajas solo se vigilan en horario de atención (6:00 a. m. – 11:00 p. m., hora de Colombia).
  *
@@ -84,7 +84,7 @@ async function revisar() {
     detalle: `${Object.values(cajas).filter(c => c.estado === 'ok').length} de ${numCajas} en uso` + (cajasConFalla.length ? ` · sin respuesta: Caja ${cajasConFalla.join(', ')}` : '')
   };
   const abiertas = novedadModel.pendientes();
-  componentes.novedades = { nombre: 'Novedades', estado: abiertas ? 'aviso' : 'ok', detalle: abiertas ? `${abiertas} sin liberar` : 'Ninguna pendiente' };
+  componentes.novedades = { nombre: 'Ayudas de las cajas', estado: abiertas ? 'aviso' : 'ok', detalle: abiertas ? `${abiertas} sin resolver` : 'Ninguna pendiente' };
 
   // Estado general: falla > aviso > ok (lo "apagado" no cuenta)
   const lista = Object.values(componentes);

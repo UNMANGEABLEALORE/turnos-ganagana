@@ -87,6 +87,16 @@ resuelto_nombre VARCHAR(60)
 
 CREATE INDEX IF NOT EXISTS idx_novedades_estado ON novedades (estado, caja);
 
+-- Ayuda (v2.9): la novedad pasa a ser una petición de ayuda con categoría (el servidor aplica esto solo; es seguro repetirlo)
+ALTER TABLE novedades ALTER COLUMN turno DROP NOT NULL;
+ALTER TABLE novedades ADD COLUMN IF NOT EXISTS categoria       VARCHAR(80) NOT NULL DEFAULT '';
+ALTER TABLE novedades ADD COLUMN IF NOT EXISTS bloquea         BOOLEAN     NOT NULL DEFAULT true;
+ALTER TABLE novedades ADD COLUMN IF NOT EXISTS atendida_por    VARCHAR(24);
+ALTER TABLE novedades ADD COLUMN IF NOT EXISTS atendida_nombre VARCHAR(60);
+ALTER TABLE novedades ADD COLUMN IF NOT EXISTS atendida_en     TIMESTAMPTZ;
+ALTER TABLE novedades ADD COLUMN IF NOT EXISTS glpi_ticket     VARCHAR(30) NOT NULL DEFAULT '';
+ALTER TABLE novedades ADD COLUMN IF NOT EXISTS glpi_estado     VARCHAR(16) NOT NULL DEFAULT '';
+
 ALTER TABLE novedades       ENABLE ROW LEVEL SECURITY;
 
 -- Chats de Telegram que reciben las alertas de novedades (uno por administrador)

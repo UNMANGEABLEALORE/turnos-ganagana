@@ -2,7 +2,7 @@
 
 Sistema de turnos para la oficina de **GanaGana (Ibagué, Tolima)**: las asesoras llaman turnos desde su caja,
 una pantalla pública (Smart TV) los anuncia con voz y animaciones, y los administradores controlan todo desde un panel
-con reportes, gestión de novedades y alertas al celular por Telegram.
+con reportes, ayuda de las cajas (con ticket automático en GLPI) y alertas al celular por Telegram.
 
 > **Este es el único documento del proyecto.** Cada vez que haya un cambio, se actualiza la sección
 > [Historial de cambios](#14-historial-de-cambios) siguiendo las instrucciones de [Cómo actualizar este README](#16-cómo-actualizar-este-readme).
@@ -10,7 +10,7 @@ con reportes, gestión de novedades y alertas al celular por Telegram.
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.8** (diciembre de 2026) |
+| Versión actual | **2.9** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -63,10 +63,10 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 - **Cajas:** cada asesora llama el siguiente turno con un botón o la tecla **F9**, y puede volver a llamar el mismo turno con **F8**. Una caja solo la usa un equipo a la vez.
 - **Pantalla pública:** muestra **ACTUAL** (turno en atención), **DESPUÉS** (próximo número) y **ANTES** (turno anterior),
   con campanilla, voz en español latino ("Turno A cero uno. Diríjase a la caja número dos.") y animaciones.
-- **Novedades:** la asesora reporta un inconveniente con su turno; el administrador lo resuelve y libera el turno.
-- **Panel de administración:** estado en vivo, fijar número, cajas, administradores, actividad, novedades, configuración.
-- **Reportes:** gráficos por día, mes y año (turnos, horas pico, cajas, ritmo, novedades) e impresión a PDF.
-- **Alertas al celular:** Telegram avisa a los administradores cuando hay una novedad.
+- **Ayuda:** la asesora toca **🆘 Ayuda**, elige el tipo y envía (un solo paso). Llega a Telegram con botones, queda registrada y, si GLPI está conectado, se crea su ticket sola. Según la categoría, la caja se detiene o sigue atendiendo.
+- **Panel de administración:** estado en vivo, fijar número, cajas, administradores, actividad, ayudas, configuración.
+- **Reportes:** gráficos por día, mes y año (turnos, horas pico, cajas, ritmo, ayudas) e impresión a PDF.
+- **Alertas al celular:** Telegram avisa a los administradores cuando una caja pide ayuda, con botones para atenderla.
 - **Siempre disponible:** si una caja pierde internet, la página sigue abierta y se reconecta sola sin perder turnos.
 
 ---
@@ -83,15 +83,17 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 
 **Devolver turno**
 - El botón **↩️ Devolver turno** se ve, pero está **deshabilitado** por decisión de la administración (la tecla F8 tampoco hace nada).
-  Si te equivocas al llamar, reporta una novedad o avisa al administrador.
+  Si te equivocas al llamar, pide ayuda o avisa al administrador.
 
-**Reportar una novedad** (el usuario no se presentó, problema con documentos, error en la atención…)
-1. Pulsa **📝 Reportar novedad**. El turno y la caja salen solos.
-2. Escribe qué pasó (o toca una frase sugerida) y pulsa **Enviar reporte**. **Esc** = cancelar.
-3. El turno queda marcado **"⚠️ Con novedad"** y **no puedes llamar otro** hasta que el administrador lo resuelva.
-   El número no se pierde ni avanza.
-4. Cuando el administrador lo libere verás un aviso verde con su solución y continúas con **el mismo turno**.
-
+**Pedir ayuda** (falla del sistema, problema con documentos, necesitas a alguien en la caja…) — reemplaza al antiguo "Reportar novedad"
+1. Pulsa **🆘 Ayuda** (arriba a la derecha). Caja y turno salen solos; **puedes pedirla aunque no tengas un turno en atención**.
+2. Toca el tipo de ayuda. Si quieres, cuéntanos más (en **Otro** es obligatorio). **No escribas cédulas ni datos personales del cliente.**
+3. Pulsa **Enviar ayuda** (o **Ctrl + Enter**; **Esc** cancela). Con eso ya está: no hay que reportarlo en otro lado,
+   a los administradores les llega a Telegram y, si GLPI está conectado, **el ticket se crea solo**.
+4. Verás qué pasa: *"⏳ Esperando a que un administrador la tome"* y luego *"🙋 Laura va para tu caja"*.
+5. Si el tipo de ayuda dice **⛔ Detiene tu caja**, no puedes llamar otro turno hasta que un administrador la resuelva o la suelte;
+   en las demás **sigues atendiendo**. Cuando la resuelvan verás un aviso verde.
+6. Solo puedes tener **una ayuda abierta** a la vez y hay una espera de 30 segundos entre una y otra.
 **Si el computador es lento (todo en uno viejo)**
 - Abre una vez tu caja con `?animaciones=no` al final (ejemplo: `…/caja/2?animaciones=no`). El equipo lo recuerda y la caja queda sin animaciones, más rápida. Para volver: `?animaciones=si`.
 - En equipos con 2 núcleos o 4 GB de RAM o menos se activa solo.
@@ -134,66 +136,42 @@ Mientras Render no tenga las claves de Google reCAPTCHA, se entra sin captcha (c
 
 | Sección | Para qué |
 |---|---|
-| 🔔 Alerta de novedades | Aparece sola arriba cuando una asesora reporta algo. *Ver novedades* lleva a la gestión. |
+| 🆘 Alerta de ayudas | Aparece sola arriba cuando una asesora pide ayuda. *Ver ayudas* lleva a la gestión. |
 | Operación del día | Si los datos están en Supabase, hora de Colombia, enlaces de cada caja y de la TV. |
-| Estado en tiempo real | Tarjeta por caja (conectada, último turno, turnos de hoy, novedad) y de la pantalla. ⏸/▶ activa o desactiva; 🔓 libera la caja. |
+| Estado en tiempo real | Tarjeta por caja (conectada, último turno, turnos de hoy, ayuda) y de la pantalla. ⏸/▶ activa o desactiva; 🔓 libera la caja. |
 | Contador global | Turnos de hoy y próximo número. |
-| Gestión de novedades | Tabla con turno, caja, hora, descripción y estado. *Gestionar* → escribir solución → *Guardar estado* o **RESOLVER Y LIBERAR TURNO** (conserva el mismo número). Filtro *Historial completo*. |
+| Ayudas de las cajas | Tabla con caja, turno, categoría, mensaje, estado, quién atiende y el ticket de GLPI. *Gestionar* → **🙋 Voy para allá**, **🔒 Retener / 🔓 Soltar caja** o **✅ RESOLVER** (con cómo se resolvió). Filtro *Historial completo*. |
+| Categorías de ayuda | Debajo de las ayudas: las categorías que ve la asesora, cuáles **detienen la caja** y cuáles piden mensaje obligatorio. Máximo 8; las cajas ven los cambios al instante. |
 | Fijar número actual | Escribe el próximo turno (ej. `C23`) para que coincida con el rollo de papel. Solo letras A–E. |
 | Cajas | *Agregar Caja N* (hasta 12, con enlace para copiar) o quitar la última (si alguien la usa, se le cierra al instante). |
 | Reiniciar contador | Vuelve a A00 (también con Ctrl+Shift+R). Úsalo solo si estás seguro. |
 | Configuración | Nombre del establecimiento, volumen, silencio y reinicio diario automático (apagado por defecto). |
 | Historial de turnos | Últimos turnos llamados. |
 | Mi cuenta | Cambiar contraseña y vincular tu correo de Google. Al cambiar la contraseña se cierran tus sesiones en otros equipos. |
-| 📱 Alertas en Telegram | Vincular tu celular para recibir las novedades. |
+| 📱 Alertas en Telegram | Vincular tu celular para recibir las ayudas (con botones). |
 | Administradores | Solo el principal crea, elimina o **restablece la contraseña** de otros administradores (nombre real, usuario 4–24, contraseña 8+). Al eliminar o restablecer, sus sesiones se cierran al instante. |
 | Actividad | Quién entró y qué cambió, con fecha y hora (90 días). El principal ve a todos; los demás solo lo suyo. |
 | 📊 Reportes | Botón arriba a la derecha → dashboard con gráficos. |
 
-Estados de una novedad: **Pendiente de revisión** (naranja) → **En revisión** (azul) → **Solucionado** (verde, la caja sigue retenida) →
-**Liberado** (gris, la caja continúa). Las novedades nunca se borran.
+Estados de una ayuda: **Esperando** (naranja) → **En camino** (azul, ya la tomó un administrador) → **Resuelta** (gris). Las ayudas nunca se borran.
+Las ayudas antiguas ("novedades" de versiones anteriores) siguen en el historial; las que estaban abiertas siguen deteniendo su caja hasta resolverlas.
 
-### 5.1 ¿Olvidaste tu contraseña?
-**Opción A · Por Telegram (tú mismo):** requiere tener el Telegram vinculado (sección 7).
-1. `/admin` → **¿Olvidaste tu contraseña?** → escribe tu usuario → CAPTCHA → **Enviar código a Telegram**.
-2. Te llega un código de **6 dígitos** (vale **10 minutos**, sirve **una sola vez**).
-3. Escribe el código y la contraseña nueva dos veces → **Cambiar contraseña** → entra con la nueva.
-
-**Opción C · El administrador principal te la restablece** (si no tienes Telegram):
-1. El principal: panel → *Administradores* → **Restablecer clave** en tu fila.
-2. Le aparece una **contraseña temporal** (se muestra una sola vez) y te la entrega en persona.
-3. Entras con la temporal y la cambias en *Mi cuenta* (escribe la temporal en "Contraseña actual").
-
-**Si el principal es quien la olvidó:** usa la opción A, o entra con Google y cámbiala en *Mi cuenta*.
-Si nada de eso sirve, pide soporte (sección 13.4).
-
-Seguridad de la recuperación: la respuesta es igual exista o no el usuario; 5 códigos errados anulan el código; máximo 5 intentos por
-minuto por equipo (luego 5 min de espera, sin bloquear el login normal); al cambiar la contraseña se cierran **todas** las sesiones de esa
-cuenta y llega un aviso al Telegram del dueño. Ni el código ni la temporal quedan guardados en registros.
-
-### 5.2 Activar "Entrar con Google" (una sola vez)
-1. Entra a https://console.cloud.google.com → crea un proyecto **Turnero GanaGana**.
-2. **Google Auth Platform → Branding** (pantalla de consentimiento): nombre *Turnero GanaGana*, tu correo de soporte → Guardar.
-   En **Audience**: tipo *External* y pulsa **Publish app** (los permisos que usamos —correo y nombre— no necesitan revisión de Google).
-3. **Clients → Create client** → *Web application*:
-   - *Authorized JavaScript origins*: `https://turnos-ganagana.onrender.com`
-   - *Authorized redirect URIs*: `https://turnos-ganagana.onrender.com/api/auth/oauth/google/callback`
-     (para probar en local agrega también `http://localhost:3001/api/auth/oauth/google/callback`)
-4. Copia el **Client ID** y el **Client secret** → Render → Environment Group *TURNERO GANAGANA* → agrega `GOOGLE_CLIENT_ID`,
-   `GOOGLE_CLIENT_SECRET` y `PUBLIC_URL=https://turnos-ganagana.onrender.com` → Save (Render redespliega solo). **No los pegues en el chat.**
-5. Cada administrador: *Mi cuenta* → **Correo de Google** → *Guardar correo de Google*. Solo entran correos vinculados y verificados por Google.
-6. Mientras la app esté en modo **Prueba** en Google, cada Gmail de administrador debe estar en *Público → Usuarios de prueba*.
-7. **Importante:** el Environment Group debe estar **vinculado al servicio** (servicio *turnos-ganagana* → *Environment* → *Linked Environment Groups*).
-   Si no, el botón de Google se queda gris. Al pegar valores en Render revisa que no se cuelen espacios ni saltos de línea.
-
-### 5.3 Activar el CAPTCHA (Google reCAPTCHA, una sola vez)
-1. Entra a https://www.google.com/recaptcha/admin/create con tu Gmail.
-2. *Etiqueta:* `Turnero GanaGana` · *Tipo:* **reCAPTCHA v2 → Casilla de verificación "No soy un robot"**.
-3. *Dominios:* `turnos-ganagana.onrender.com` (y `localhost` si quieres probar en tu PC con claves reales) → **Enviar**.
-4. Copia la **clave del sitio** y la **clave secreta** → Render → Environment Group *TURNERO GANAGANA* → agrega
-   `RECAPTCHA_SITEKEY` y `RECAPTCHA_SECRET` → *Save Changes* (Render redespliega solo).
-5. Abre `/admin` con **Ctrl + F5**: debe aparecer la casilla *No soy un robot*. En tu PC, sin claves, sale la casilla de **prueba** de Google
-   (con un aviso rojo "solo para pruebas"); es normal.
+### 5.4 Conectar GLPI (para que el ticket se cree solo)
+Sin esto todo funciona igual (la ayuda llega a Telegram y queda registrada); GLPI solo agrega el ticket automático.
+**Lo hace el área de sistemas de GanaGana (quien administra GLPI)**; las claves van directo a Render, nunca por el chat.
+1. **¿GLPI es alcanzable desde internet?** Render está en la nube: si GLPI solo existe dentro de la red de la oficina, Render no puede llegar.
+   Hay que publicarlo de forma segura (https) o usar otra salida. En producción la dirección **debe empezar por `https://`**.
+2. En GLPI: *Configuración → General → API* → **Habilitar la API REST** y habilitar el acceso con **token de usuario**.
+   En *Clientes de la API* crea uno para el turnero y copia su **token de aplicación**.
+3. Crea un **usuario de servicio** (ej. `turnero`) con permiso para **crear tickets** y copia su **token de API** (*Preferencias → Claves de acceso remoto*).
+4. En Render → Environment Group → agrega: `GLPI_URL` (ej. `https://glpi.miempresa.com`), `GLPI_APP_TOKEN` y `GLPI_USER_TOKEN`.
+   Opcionales: `GLPI_ENTIDAD_ID` (entidad de los tickets), `GLPI_CATEGORIA_ID` (categoría por defecto) y `GLPI_TIPO` (1 incidente, 2 solicitud).
+5. Pide una ayuda de prueba desde una caja: en el panel (*Ayudas de las cajas*) aparece la columna **GLPI** con `🎫 #número`.
+   Si dice *error (reintenta)*, el servidor lo vuelve a intentar solo cada minuto (hasta 5 veces); el mensaje del error está en los *Logs* de Render.
+**Qué se envía:** título `[Turnero] Caja N · categoría`, caja, turno (o "sin turno"), hora, categoría, si la caja quedó detenida y el mensaje de la asesora
+(escapado). Urgencia alta si detiene la caja. Al tomarla o resolverla se agrega un **seguimiento** al ticket con el nombre del administrador.
+**Importante:** la integración se probó contra un GLPI **simulado** que sigue la API oficial; la primera vez contra el GLPI real puede pedir un ajuste
+(por ejemplo, la entidad o la categoría ITIL). Revisa el primer ticket de prueba.
 
 ---
 
@@ -202,9 +180,9 @@ cuenta y llega un aviso al Telegram del dueño. Ni el código ni la temporal que
 `/admin/reportes` (solo administradores). Arriba: **Día / Mes / Año**, selector de fecha, flechas ‹ › y *Hoy*.
 
 - **Indicadores:** turnos atendidos (con % frente al periodo anterior), hora pico, caja con más turnos,
-  minutos promedio entre llamados y novedades (abiertas y tiempo de resolución).
+  minutos promedio entre llamados y ayudas (abiertas y tiempo de resolución).
 - **Gráficos:** turnos por hora/día/mes comparados con el periodo anterior · turnos por caja · ritmo de atención por caja ·
-  horas con más gente y días de la semana (en mes y año) · novedades por estado y por tipo.
+  horas con más gente y días de la semana (en mes y año) · ayudas por estado y por categoría.
 - **🖨️ Imprimir / PDF:** saca el reporte limpio. Se actualiza solo cada minuto.
 - Los datos salen de Supabase, que guarda los turnos **1 año**. Sin base de datos solo hay 7 días.
   Los reportes por mes y año empezaron a acumular datos el 2 de diciembre de 2026.
@@ -213,8 +191,11 @@ cuenta y llega un aviso al Telegram del dueño. Ni el código ni la temporal que
 
 ## 7. Alertas por Telegram
 
-**Qué llega al celular:** *🔔 Nueva novedad* (turno, caja, hora, descripción y enlace al panel) y *✅ Novedad resuelta*
-(quién liberó y la solución). Comandos del bot: `/pendientes`, `/hoy` (resumen del día) y `/salir`.
+**Qué llega al celular:** *🆘 Ayuda pedida en el turnero* (caja, turno, categoría, hora, mensaje y enlace al panel) **con botones**:
+**🙋 Voy para allá** (la deja asignada a ti y la asesora lo ve), **✅ Resuelto**, y **🔒 Retener / 🔓 Soltar caja**.
+Cuando alguien toca un botón, el mensaje se actualiza **en el celular de todos** (nadie la atiende dos veces). Si en 2 minutos nadie la toma,
+el aviso **se repite** (hasta 5 veces). Solo los chats vinculados pueden usar los botones.
+Comandos del bot: `/pendientes` (ayudas sin resolver), `/hoy` (resumen del día) y `/salir`.
 
 **Activarlo (una sola vez)**
 1. En Telegram, escribe a **@BotFather** → `/newbot` → nombre y usuario (debe terminar en `bot`) → copia el **token**.
@@ -266,12 +247,12 @@ PROJEC GANAGANA/
 │   │   ├── administrador.model.js       administradores (clave cifrada) y super administrador
 │   │   ├── presencia.model.js           equipos conectados y ocupación de cajas
 │   │   ├── actividad.model.js           reporte de acciones de los administradores (90 días)
-│   │   ├── novedad.model.js             novedades de las asesoras
+│   │   ├── novedad.model.js             ayudas de las asesoras (antes "novedades"; el código conserva el nombre)
 │   │   ├── estadistica.model.js         datos del dashboard (día, mes, año)
 │   │   └── telegram.model.js            chats de Telegram vinculados y códigos
 │   ├── controllers/                 C — reciben la petición y usan los modelos
 │   │   ├── auth · administradores · config · turno · caja · sistema · actividad   (HTTP)
-│   │   ├── novedad · reporte · telegram                                           (HTTP)
+│   │   ├── novedad (ayudas) · reporte · telegram                                  (HTTP)
 │   │   └── socket.controller.js                                                   (tiempo real)
 │   ├── routes/                      auth.routes.js · api.routes.js
 │   ├── middlewares/                 seguridad.js (CSP, HTTPS, límites) · autenticacion.js · errores.js
@@ -289,13 +270,13 @@ PROJEC GANAGANA/
         ├── controllers/                 C — api, socket, useSocket, useCaptcha, voz, efectos
         └── views/                       V — lo que ve el usuario
             ├── pages/                       Selector, Caja, Pantalla, Admin, Reportes (+ su CSS)
-            ├── admin/                       Login, Panel y sus secciones (Novedades, Telegram, Actividad…)
-            ├── components/                  CookieBanner, ReportarNovedad, Grafico
+            ├── admin/                       Login, Panel y sus secciones (Ayudas, Telegram, Actividad…)
+            ├── components/                  CookieBanner, PedirAyuda, Grafico
             └── styles/                      global · tema-vivo · animaciones · animaciones-pro
 ```
 
 **Flujo de un llamado:** la caja emite `llamar_turno` por Socket.IO → `socket.controller` valida que ese equipo ocupe la caja,
-que no tenga novedad abierta y el anti-rebote → `turno.model.asignarTurno` → se guarda en memoria, en el archivo y en Postgres →
+que no tenga una ayuda que la detenga y el anti-rebote → `turno.model.asignarTurno` → se guarda en memoria, en el archivo y en Postgres →
 el servidor emite `nuevo_turno` a todos → la TV anima y anuncia.
 
 **Animaciones (modo liviano):** pensadas para computadores viejos. Solo hay animaciones cortas que ocurren una vez (al entrar a una página o al llamar un turno), animando solo movimiento y transparencia; no hay animaciones en bucle, desenfoques ni efectos que sigan al mouse. Archivos: `styles/animaciones.css` y `styles/animaciones-pro.css`.
@@ -371,7 +352,7 @@ Las tablas se crean solas al arrancar y todas tienen **RLS activado** (la API p�
 | `configuracion` | Nombre, volumen, estado de cajas, cantidad de cajas | Siempre |
 | `administradores` | Usuarios del panel (clave cifrada con scrypt) | Siempre |
 | `actividad` | Qué hizo cada administrador | 90 días |
-| `novedades` | Reportes de las asesoras con su solución | Siempre (historial) |
+| `novedades` | Ayudas de las asesoras: categoría, quién la atendió, solución y ticket de GLPI (antes "novedades") | Siempre (historial) |
 | `telegram_destinos` | Qué administrador recibe alertas en qué chat | Hasta que se desvincule |
 
 Dos cajas **no pueden recibir el mismo número**: Node.js asigna cada turno en un solo paso. Si la base de datos falla, el turnero sigue
@@ -396,6 +377,7 @@ con el archivo local y sube los turnos cuando vuelve la conexión; el contador n
 | `PUBLIC_URL` | Dirección pública (enlaces de Telegram y regreso desde Google) | Recomendada |
 | `RECAPTCHA_SITEKEY`, `RECAPTCHA_SECRET` | Google reCAPTCHA v2 en el login y en *¿Olvidaste tu contraseña?* (guía en 5.3) | No (sin ellas el captcha está desactivado en Render) |
 | `TELEGRAM_BOT_TOKEN` | Alertas por Telegram | No |
+| `GLPI_URL`, `GLPI_APP_TOKEN`, `GLPI_USER_TOKEN` | Ticket automático en GLPI al pedir ayuda (guía en 5.4). Opcionales: `GLPI_ENTIDAD_ID`, `GLPI_CATEGORIA_ID`, `GLPI_TIPO` | No (sin ellas, GLPI queda apagado) |
 | `GOOGLE_CLIENT_ID/SECRET` | Entrar con Google (guía en 5.2). GitHub ya no se usa: `GITHUB_CLIENT_*` se puede borrar | No |
 | `ADMIN_PRINCIPAL_USER/NAME/PASSWORD/EMAIL` | Administrador inicial si no hay `administradores.json` | No |
 | `RETENER_TURNOS_DB_DIAS`, `RETENER_TURNOS_DIAS` | Días que se guardan los turnos en la base (365) y en memoria (7) | No |
@@ -423,7 +405,8 @@ No pongas `DATABASE_URL` ni `TELEGRAM_BOT_TOKEN` en tu PC mientras Render esté 
 - Cabeceras de seguridad (CSP, HSTS, X-Frame-Options, nosniff), HTTPS obligatorio en producción, CORS cerrado,
   WebSocket solo desde el mismo sitio, límite contra inundación de eventos, errores sin detalles internos.
 - Solo el equipo que ocupa una caja puede llamar, devolver o reportar desde ella; el servidor decide caja y turno.
-- Las funciones de novedades, reportes y Telegram exigen sesión de administrador (401 sin ella).
+- Las funciones de ayudas, reportes y Telegram exigen sesión de administrador (401 sin ella). Los botones de Telegram solo funcionan en chats vinculados.
+- El texto de la asesora se escapa en Telegram, en el panel y en GLPI (no se puede inyectar formato ni HTML). Los tokens de GLPI nunca salen en los logs.
 
 ---
 
@@ -446,16 +429,18 @@ npm test                              # lógica, seguridad, operación diaria y 
 npm run test:navegador --prefix server   # navegador real (Edge o Chrome)
 ```
 
-| Suite | Qué revisa | Resultado (v2.8) |
+| Suite | Qué revisa | Resultado (v2.9) |
 |---|---|---|
 | `pruebas.js` | Formato A–E, voz, validaciones, credenciales, exclusividad de caja, rutas | 106 |
 | `seguridad.js` | Ataques (SQL, inyección, fuerza bruta, inundación, cabeceras), cortes y datos dañados, tope de conexiones por equipo | 66 |
 | `operacion.js` | Reinicio diario, Supabase (PGlite), fijar número, cajas, actividad, novedades, reportes, volver a llamar | 110 |
-| `telegram.js` | Bot contra un Telegram simulado: vinculación, alertas, comandos, seguridad, avisos del vigilante interno | 27 |
+| `telegram.js` | Bot contra un Telegram simulado: vinculación, ayudas con botones, recordatorio, comandos, seguridad, avisos del vigilante interno | 38 |
 | `vigilante.js` | Vigilante externo de Supabase con pg_net y pg_cron simulados: caída, aviso, recuperación, permisos | 17 |
+| `ayuda.js` | **Pedir ayuda**: base de datos antigua (migración), con y sin turno, categorías que detienen o no la caja, tomar / retener / soltar / resolver, categorías editables, reportes y reinicio | 45 |
+| `glpi.js` | **GLPI simulado**: ticket automático, texto escapado, seguimientos, reintentos sin duplicar, tokens malos, seguridad de la dirección | 28 |
 | `recuperacion.js` | Recuperar contraseña por Telegram, restablecer (principal), cierre de sesiones, solo Google (GitHub eliminado), límites, contraseñas publicadas, cookie copiada tras *Salir* | 89 |
 | `estres.js` | **Pruebas tiranas** (ver [17](#17-plan-y-registro-de-pruebas-qa)): carrera de 4 cajas, fuzzing, saltarse la interfaz, inundación, avalancha de conexiones, fuga de memoria, 1025 peticiones raras, carga y apagón brusco, ráfaga de "volver a llamar" | 38 |
-| `navegador.js` | F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, página de estado, login (Google y recuperar contraseña), pantalla que se activa sola, reCAPTCHA, volver a llamar (F8), consola sin errores | 62 |
+| `navegador.js` | F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, página de estado, login (Google y recuperar contraseña), pantalla que se activa sola, reCAPTCHA, volver a llamar (F8), pedir ayuda (botón arriba a la derecha), consola sin errores | 68 |
 | `rendimiento.js` | Caja y TV en un PC 6 veces más lento: fluidez, congelamientos y tiempo en mostrar el turno (`npm run test:rendimiento --prefix server`) | 7 |
 
 **Despliegue en Render**
@@ -473,7 +458,7 @@ npm run test:navegador --prefix server   # navegador real (Edge o Chrome)
 
 | Capa | Dónde vive | Cada cuánto | Qué revisa | Cómo avisa |
 |---|---|---|---|---|
-| **Vigilante interno** | Dentro del servidor (Render) | 30 s | Base de datos, tiempo real, TV y cajas (en horario 6 a. m.–11 p. m.), memoria, Telegram, novedades | Telegram a todos los admins vinculados (falla confirmada en 2 revisiones ≈ 30–60 s, y "funcionando otra vez") |
+| **Vigilante interno** | Dentro del servidor (Render) | 30 s | Base de datos, tiempo real, TV y cajas (en horario 6 a. m.–11 p. m.), memoria, Telegram, ayudas | Telegram a todos los admins vinculados (falla confirmada en 2 revisiones ≈ 30–60 s, y "funcionando otra vez") |
 | **Vigilante externo** | Supabase (`pg_cron` + `pg_net`), **fuera de Render** | 10 s | Que `/api/salud` responda | Telegram a todos los admins vinculados tras 2 fallas seguidas (≈ 20–30 s) y al volver |
 | **Respaldo** (opcional) | UptimeRobot (gratis) | 5 min | Que el sitio responda | Correo / app de UptimeRobot (por si Supabase también se cae) |
 
@@ -542,7 +527,7 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 | Veo la versión anterior | Recarga con **Ctrl + F5**. |
 | La caja se traba (PC viejo / todo en uno) | Abre la página una vez con `?animaciones=no` al final. El equipo lo recuerda. |
 | *"Caja X no disponible"* | Otro equipo la tiene abierta. Espera ~15 s o pide al administrador *Liberar caja*. |
-| La caja no deja llamar | Revisa si tiene una novedad pendiente o si está desactivada. |
+| La caja no deja llamar | Revisa si tiene una ayuda que la detiene (aparece en pantalla; un admin puede soltarla con *🔓 Soltar caja*) o si está desactivada. |
 | La TV no suena | Abre la pantalla con `herramientas/pantalla-tv.bat` o toca la pantalla una vez; sube el volumen. Si el TV no tiene voz, usa un dispositivo con Chrome. |
 | No entro al admin | Revisa usuario y contraseña; espera unos minutos si hubo muchos intentos. ¿La olvidaste? Sección 5.1. |
 | El panel dice "Desconectado" | Recarga la página; revisa internet. |
@@ -556,6 +541,22 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 ## 14. Historial de cambios
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
+
+### 2.9 — diciembre de 2026 · Pedir ayuda (reemplaza a "Reportar novedad") y GLPI
+- **Botón 🆘 Ayuda** arriba a la derecha de la caja. La asesora elige el tipo con un toque (y, si quiere, escribe qué pasa): **un solo paso**, sin reportar dos veces.
+  Funciona **sin turno en atención**. Aviso fijo: no escribir cédulas ni datos personales del cliente.
+- **Categorías editables** desde el panel (hasta 8): cada una define si **detiene la caja** o la deja seguir, y si el mensaje es obligatorio. Por defecto:
+  *Falla del sistema* (detiene), *Problema con documentos*, *Necesito apoyo presencial* y *Otro* (mensaje obligatorio).
+- **Telegram con botones**: 🙋 Voy para allá · ✅ Resuelto · 🔒 Retener / 🔓 Soltar caja. El mensaje se actualiza en el celular de todos los administradores;
+  si nadie la toma en 2 minutos, **se repite** (hasta 5 veces). Solo los chats vinculados pueden usar los botones.
+- La asesora ve quién va para su caja ("🙋 Laura va para tu caja") y cuándo la resuelven.
+- **GLPI**: al pedir ayuda se crea el ticket solo (API REST de GLPI), con seguimientos al tomarla y resolverla; si GLPI falla, la ayuda sale igual y el ticket se
+  reintenta solo sin duplicarse. Apagado hasta configurar `GLPI_*` (guía en 5.4).
+- Panel: la sección *Gestión de novedades* pasa a **Ayudas de las cajas** (columna Atiende y ticket GLPI) y el editor de categorías; reportes por categoría.
+- Se elimina "Reportar novedad". **No se perdió nada**: la base se actualiza sola al arrancar (columnas nuevas, sin borrar datos); las novedades antiguas siguen en el
+  historial y las que estaban abiertas siguen deteniendo su caja hasta resolverlas. En el código el modelo se sigue llamando `novedad`.
+- Corregido: la ventana de la caja ahora se desliza en pantallas bajas (el botón Cancelar quedaba inalcanzable).
+- Pruebas nuevas: `ayuda.js` (45) y `glpi.js` (28); Telegram con botones (38); navegador (68). Total: **612 pruebas, 0 fallidas**.
 
 ### 2.6 — diciembre de 2026 · Auditoría de seguridad y pantalla que se activa sola
 - **Pantalla de la TV sin intervención:** ya no hay botón *Activar pantalla*; arranca sola. Nuevo `herramientas/pantalla-tv.bat`
@@ -676,6 +677,9 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 - [ ] Cambiar la contraseña del administrador principal por una más larga (*Mi cuenta*).
 - [ ] Generar un secreto nuevo de Google y de reCAPTCHA (se escribieron en el chat) y cambiarlos en Render.
 - [ ] Traspasar todas las cuentas a un correo de la empresa (sección 8.2).
+- [ ] Conectar GLPI con el área de sistemas (sección 5.4) y revisar el primer ticket de prueba.
+- [ ] Revisar con administración las categorías de ayuda y cuáles deben detener la caja (panel → *Categorías de ayuda*).
+- [ ] Capacitar a las asesoras: el botón 🆘 Ayuda reemplaza a "Reportar novedad" (sección 3).
 - [ ] Decidir cómo proteger las cajas (hoy cualquiera con el enlace puede abrir una caja): PIN por caja o solo desde la red de la oficina.
 - [ ] En el equipo de la TV: ejecutar `herramientas/instalar-inicio-tv.bat` una vez.
 - [ ] Fijar el número real del rollo de papel en el panel antes de abrir.
@@ -691,7 +695,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    ### 2.4 — DD de mes de AAAA · Título corto
    - Qué cambió, en una línea por cambio (lo que ve el usuario primero; lo técnico después).
    ```
-   Sube la versión: cambio pequeño o arreglo → `2.8 → 2.9`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
+   Sube la versión: cambio pequeño o arreglo → `2.9 → 2.10`; cambio grande o algo que cambia la forma de trabajar → `2.x → 3.0`.
 2. Actualiza la tabla del inicio (versión y fecha) y cualquier sección afectada (guías, tablas, variables, pruebas).
 3. Marca o agrega tareas en [Pendientes](#15-pendientes).
 4. Vuelve a crear `DOCUMENTACION.txt` (texto normal, sale de este README):
@@ -715,20 +719,22 @@ npm run test:navegador --prefix server # navegador real (Edge/Chrome sin ventana
 npm run test:rendimiento --prefix server
 ```
 
-### 17.1 Resultado de la entrega (v2.8, diciembre de 2026)
+### 17.1 Resultado de la entrega (v2.9, diciembre de 2026)
 
 | Suite | Pruebas | Tiempo aprox. | Tipo |
 |---|---|---|---|
 | `pruebas.js` | 106 | 30 s | Unitarias e integración (formato, voz, validaciones, rutas) |
 | `seguridad.js` | 66 | 10 s | Ataques y resiliencia |
 | `operacion.js` | 110 | 55 s | Casos de uso del día a día (con Postgres de laboratorio) |
-| `telegram.js` | 27 | 20 s | Integración con Telegram simulado |
+| `telegram.js` | 38 | 25 s | Integración con Telegram simulado (botones, recordatorio) |
 | `vigilante.js` | 17 | 5 s | Vigilante externo (SQL de Supabase simulado) |
 | `recuperacion.js` | 89 | 15 s | Acceso, Google, recuperación, sesiones |
+| `ayuda.js` | 45 | 25 s | Pedir ayuda, categorías, migración de la base antigua |
+| `glpi.js` | 28 | 20 s | Integración con GLPI simulado |
 | `estres.js` | 38 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
-| `navegador.js` | 62 | 30 s | De punta a punta en un navegador real |
+| `navegador.js` | 68 | 35 s | De punta a punta en un navegador real |
 | `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
-| **Total** | **522** | ≈ 6 min | **0 fallidas** |
+| **Total** | **612** | ≈ 7 min | **0 fallidas** |
 
 ### 17.2 Qué se probó (casos de uso y ataques)
 
@@ -736,7 +742,7 @@ npm run test:rendimiento --prefix server
 - Llamar turnos con F9 y con el botón; **volver a llamar** el turno en atención con F8 y con el botón (no gasta número, espera de 5 s); letras A–E; número que coincide con el rollo; turnos de hoy por caja; reinicio diario a A00.
 - TV: ANTES / ACTUAL / DESPUÉS, logo, hora AM/PM, voz latina (Salomé), campanilla, varios turnos seguidos en orden, **se activa sola**.
 - Caja sin internet: aviso, la página sigue abriendo, se reconecta sola. Caja ocupada por otro equipo. Caja desactivada o eliminada.
-- Novedades: reportar, alerta al panel y a Telegram, resolver y liberar el turno (con el mismo número).
+- Ayuda: pedirla con y sin turno, categorías que detienen o no la caja, alerta al panel y a Telegram con botones, recordatorio, tomar, retener / soltar, resolver, ticket en GLPI.
 - Panel: fijar número, agregar/quitar cajas, configuración, historial, actividad, reportes día/mes/año, página de estado.
 - Acceso: usuario y contraseña, Google (vinculado, no vinculado, no verificado, cancelado), reCAPTCHA, recuperar por Telegram,
   restablecer por el principal, cambiar contraseña, *Salir*.
@@ -778,6 +784,7 @@ npm run test:rendimiento --prefix server
 | 5 | *Devolver turno* estaba deshabilitado solo en la pantalla: enviándolo a mano el servidor lo aceptaba | Media | El servidor también lo bloquea (`DEVOLVER_HABILITADO`, apagado) |
 | 6 | Errores inesperados se enviaban tal cual a la caja (posibles detalles internos) | Baja | Solo se muestran los mensajes previstos; el resto, un mensaje genérico |
 | 7 | Una línea de log por cada conexión y desconexión (llenaba los logs de Render) | Baja | En producción ya no se registran |
+| 8 | La ventana de la caja no se deslizaba en pantallas bajas: en un celular pequeño los botones de abajo (Cancelar) quedaban inalcanzables (ya pasaba con las ventanas anteriores) | Media | La ventana se desliza y se centra solo si cabe; prueba en el navegador real |
 | — | Rondas anteriores: cuenta fija con contraseña pública, sesión que no se anulaba al salir, librerías con fallas, captcha y Google | — | Ver historial 2.4–2.6 |
 
 ### 17.5 Revisión de código (malas prácticas)
@@ -794,7 +801,7 @@ npm run test:rendimiento --prefix server
 - La voz depende del navegador del equipo de la TV (mejor con Edge y `pantalla-tv.bat`).
 
 ### 17.7 Lista de chequeo antes de entregar
-- [x] Suite completa en 0 fallidas (522 pruebas).
+- [x] Suite completa en 0 fallidas (612 pruebas).
 - [x] Producción revisada: páginas, base de datos, login, Google, rutas privadas (401), cabeceras de seguridad.
 - [ ] Prueba en la oficina: 4 cajas reales + TV real durante una jornada.
 - [ ] Traspaso de cuentas a la empresa (8.2) y secretos nuevos.

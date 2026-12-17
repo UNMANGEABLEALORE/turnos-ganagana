@@ -83,6 +83,15 @@ const ESQUEMA = [
      resuelto_nombre VARCHAR(60)
    )`,
   `CREATE INDEX IF NOT EXISTS idx_novedades_estado ON novedades (estado, caja)`,
+  // Ayuda (v2.9): la novedad pasa a ser una petición de ayuda con categoría. Cambios que no borran nada y se pueden repetir.
+  `ALTER TABLE novedades ALTER COLUMN turno DROP NOT NULL`,                                   // se puede pedir ayuda sin turno en atención
+  `ALTER TABLE novedades ADD COLUMN IF NOT EXISTS categoria       VARCHAR(80) NOT NULL DEFAULT ''`,
+  `ALTER TABLE novedades ADD COLUMN IF NOT EXISTS bloquea         BOOLEAN     NOT NULL DEFAULT true`,   // las antiguas retenían la caja
+  `ALTER TABLE novedades ADD COLUMN IF NOT EXISTS atendida_por    VARCHAR(24)`,
+  `ALTER TABLE novedades ADD COLUMN IF NOT EXISTS atendida_nombre VARCHAR(60)`,
+  `ALTER TABLE novedades ADD COLUMN IF NOT EXISTS atendida_en     TIMESTAMPTZ`,
+  `ALTER TABLE novedades ADD COLUMN IF NOT EXISTS glpi_ticket     VARCHAR(30) NOT NULL DEFAULT ''`,
+  `ALTER TABLE novedades ADD COLUMN IF NOT EXISTS glpi_estado     VARCHAR(16) NOT NULL DEFAULT ''`,
   // Chats de Telegram que reciben alertas (uno por administrador)
   `CREATE TABLE IF NOT EXISTS telegram_destinos (
      admin_id     INTEGER      PRIMARY KEY,

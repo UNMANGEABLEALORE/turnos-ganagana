@@ -20,7 +20,7 @@ export default function TelegramAlertas() {
     const t = setInterval(async () => {
       const r = await api<Estado>('/api/telegram');
       if (r.ok && (r.data as unknown as Estado).vinculado) {
-        setEstado(r.data as unknown as Estado); setEnlace(null); setMsg('✅ ¡Telegram vinculado! Ya recibirás las novedades en tu celular.');
+        setEstado(r.data as unknown as Estado); setEnlace(null); setMsg('✅ ¡Telegram vinculado! Ya recibirás las ayudas en tu celular.');
       }
     }, 3000);
     return () => clearInterval(t);
@@ -46,7 +46,7 @@ export default function TelegramAlertas() {
     <section className="card admin-section">
       <h2>📱 Alertas en Telegram</h2>
       <p className="admin-warn-txt">
-        Recibe en tu celular, al instante, las novedades que reportan las asesoras (turno, caja y descripción).
+        Recibe en tu celular, al instante, las ayudas que piden las asesoras (caja, categoría y mensaje), con botones para atenderlas: «Voy para allá», «Resuelto» y retener o soltar la caja.
         En el bot también puedes escribir <strong>/pendientes</strong> y <strong>/hoy</strong>.
       </p>
 

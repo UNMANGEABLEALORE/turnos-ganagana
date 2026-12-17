@@ -14,7 +14,7 @@ export interface EstadoSistema {
   /** Turnos llamados hoy (día de Colombia) en total y por caja. La numeración A/B/C no se reinicia. */
   turnosHoy?: number;
   hoyPorCaja?: Record<number, number>;
-  /** Cajas retenidas por una novedad sin liberar (sin la descripción, que solo ve el administrador). */
+  /** Cajas con una ayuda abierta (sin el mensaje, que solo ve el administrador). Si `bloquea`, la caja está detenida. */
   novedades?: Record<number, NovedadResumen>;
 }
 
@@ -34,13 +34,21 @@ export interface Reporte {
 }
 
 export type EstadoNovedad = 'pendiente' | 'en_revision' | 'solucionado' | 'liberado';
-export interface NovedadResumen { id: number; turno: number; estado: EstadoNovedad; }
-/** Novedad completa (panel administrativo). */
+export interface NovedadResumen {
+  id: number; turno: number | null; estado: EstadoNovedad;
+  bloquea?: boolean; categoria?: string; atendidaNombre?: string;
+}
+/** Ayuda completa (panel administrativo). En el código se sigue llamando "novedad" para no perder el historial. */
 export interface Novedad {
-  id: number; turno: number; turnoId: number | null; caja: number; descripcion: string; estado: EstadoNovedad;
+  id: number; turno: number | null; turnoId: number | null; caja: number; descripcion: string; estado: EstadoNovedad;
   creadoEn: string; actualizadoEn: string; solucion: string; revisadoPor: string;
   resueltoEn: string | null; resueltoPor: string; resueltoNombre: string;
+  categoria: string; bloquea: boolean;
+  atendidaPor: string; atendidaNombre: string; atendidaEn: string | null;
+  glpiTicket: string; glpiEstado: '' | 'pendiente' | 'creado' | 'error';
 }
+/** Categoría de ayuda que la asesora puede elegir (la define el administrador). */
+export interface CategoriaAyuda { id: string; nombre: string; bloquea: boolean; exigeTexto: boolean; }
 
 export interface ConfigSistema {
   establecimiento: string;
@@ -49,6 +57,7 @@ export interface ConfigSistema {
   numCajas?: number;          // cuántas cajas hay (el administrador puede agregar)
   reinicioDiario?: boolean;   // el contador vuelve a A00 cada mañana
   horaReinicio?: string;      // "HH:MM", hora de Colombia
+  ayudaCategorias?: CategoriaAyuda[];   // categorías del botón "Pedir ayuda"
 }
 
 export interface EstadoServidor {

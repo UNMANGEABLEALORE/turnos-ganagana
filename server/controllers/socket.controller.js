@@ -14,10 +14,13 @@ const { formatTurno } = require('../utils/turno');
 const { esCajaValida } = require('../utils/validaciones');
 
 const novedadModel = require('../models/novedad.model');
+const ayudaService = require('../services/ayuda.service');
 
 const ANTIREBOTE_MS = 400;
 // Tiempo mínimo entre dos "Volver a llamar" de la misma caja (en pruebas se puede acortar con REPETIR_ESPERA_MS)
 const REPETIR_ESPERA_MS = parseInt(process.env.REPETIR_ESPERA_MS) || 5000;
+// Tiempo mínimo entre dos peticiones de ayuda de la misma caja (evita que se llene Telegram)
+const AYUDA_ESPERA_MS = parseInt(process.env.AYUDA_ESPERA_MS) || 30_000;
 // En producción no se registra cada conexión/desconexión (llenaba los logs de Render); los turnos y novedades sí.
 const logConexion = process.env.NODE_ENV === 'production' ? () => {} : (...a) => console.log(...a);
 // "Devolver turno" está deshabilitado en las cajas; el servidor también lo bloquea (antes se podía usar enviando el evento a mano).
@@ -26,10 +29,10 @@ const DEVOLVER_HABILITADO = /^(si|sí|true|1)$/i.test(process.env.DEVOLVER_HABIL
 /** Mensaje para la caja: los errores esperados (con código) se muestran; los inesperados, no (sin detalles internos). */
 const mensajeError = (err, porDefecto) => (err && err.code === 'NEGOCIO' ? err.message : porDefecto);
 
-/** Mensaje si la caja está retenida por una novedad sin resolver (o null si puede seguir). */
+/** Mensaje si la caja está DETENIDA por una ayuda sin resolver (o null si puede seguir). Las ayudas que no bloquean no cuentan. */
 function bloqueoPorNovedad(caja) {
   const n = novedadModel.abiertaDeCaja(caja);
-  return n ? `El turno ${formatTurno(n.turno)} tiene una novedad pendiente de revisión. Espera a que el administrador la resuelva y libere el turno.` : null;
+  return n ? `Tu caja está detenida: hay una ayuda pendiente (${n.categoria || 'ayuda'}). Espera a que un administrador la resuelva o la suelte.` : null;
 }
 
 function registrar(io) {
@@ -168,33 +171,28 @@ function registrar(io) {
       }
     });
 
-    // La asesora reporta una novedad del turno que tiene en atención. Caja y turno los decide el SERVIDOR.
-    let ultimoReporte = 0;
-    socket.on('reportar_novedad', async (payload, callback) => {
+    // La asesora pide AYUDA: elige una categoría (y, si quiere, escribe qué pasa). Caja y turno los decide el SERVIDOR.
+    // Reemplaza al antiguo "Reportar novedad": un solo paso, llega a Telegram y se registra (y se crea el ticket en GLPI si está activo).
+    let ultimaAyuda = 0;
+    socket.on('pedir_ayuda', async (payload, callback) => {
       const responder = typeof callback === 'function' ? callback : () => {};
       try {
         const caja = parseInt(payload?.caja);
         if (!esCajaValida(caja, configModel.getNumCajas())) return responder({ ok: false, error: `Esa caja no existe: hay ${configModel.getNumCajas()} cajas.` });
         const occ = ocupacion[caja];
         if (!occ || occ.socketId !== socket.id) return responder({ ok: false, error: `Este equipo no tiene asignada la Caja ${caja}.` });
-        if (typeof payload?.descripcion !== 'string') return responder({ ok: false, error: 'Describe qué sucedió.' });
+        if (typeof payload?.categoria !== 'string') return responder({ ok: false, error: 'Elige qué tipo de ayuda necesitas.' });
+        if (payload.texto !== undefined && payload.texto !== null && typeof payload.texto !== 'string') return responder({ ok: false, error: 'El mensaje no es válido.' });
         const ahora = Date.now();
-        if (ahora - ultimoReporte < 1500) return responder({ ok: false, error: 'El reporte ya se está enviando.' });
-        ultimoReporte = ahora;
-
-        const actual = turnoModel.turnoActualDeCaja(caja);
-        if (!actual) return responder({ ok: false, error: 'Esta caja todavía no ha llamado ningún turno.' });
-
-        const n = await novedadModel.crear({ caja, turno: actual.turno, turnoId: actual.id, descripcion: payload.descripcion });
-        responder({ ok: true, novedad: { id: n.id, turno: n.turno, caja: n.caja, estado: n.estado, creadoEn: n.creadoEn } });
-        // Aviso inmediato al panel (sin la descripción: el panel la pide con su sesión)
-        tiempoReal.emitirAdmins('novedad_nueva', { id: n.id, turno: n.turno, caja: n.caja, pendientes: novedadModel.pendientes() });
-        require('../services/telegram.service').alertarNovedad(n);   // al celular de los administradores (si está activo)
-        tiempoReal.emitir('estado_actualizado', turnoModel.getEstado());
-        console.log(`📝 Novedad #${n.id}: turno ${formatTurno(n.turno)} · Caja ${caja}`);
+        if (ahora - ultimaAyuda < AYUDA_ESPERA_MS) {
+          return responder({ ok: false, error: `Ya pediste ayuda hace un momento. Espera ${Math.ceil((AYUDA_ESPERA_MS - (ahora - ultimaAyuda)) / 1000)} s.` });
+        }
+        const n = await ayudaService.pedir({ caja, categoriaId: payload.categoria, texto: payload.texto });
+        ultimaAyuda = ahora;
+        responder({ ok: true, ayuda: { id: n.id, turno: n.turno, caja: n.caja, categoria: n.categoria, bloquea: n.bloquea, estado: n.estado, creadoEn: n.creadoEn } });
       } catch (err) {
-        if (!['VALIDACION', 'DUPLICADO', 'BD'].includes(err.code)) console.error('Error al reportar novedad:', err.message);
-        responder({ ok: false, error: err.code ? err.message : 'No se pudo enviar el reporte.' });
+        if (!['VALIDACION', 'DUPLICADO', 'BD'].includes(err.code)) console.error('Error al pedir ayuda:', err.message);
+        responder({ ok: false, error: err.code ? err.message : 'No se pudo enviar la ayuda. Inténtalo de nuevo.' });
       }
     });
 

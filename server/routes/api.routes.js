@@ -39,6 +39,10 @@ router.post  ('/telegram/prueba', requireAdmin, telegram.prueba);
 router.delete('/telegram', requireAdmin, telegram.desvincular);
 router.get ('/novedades', requireAdmin, novedades.listar);
 router.post('/novedades/:id', requireAdmin, novedades.actualizar);
+router.post('/novedades/:id/tomar', requireAdmin, novedades.tomar);
+router.post('/novedades/:id/bloqueo', requireAdmin, novedades.bloqueo);
 router.post('/novedades/:id/liberar', requireAdmin, novedades.liberar);
+router.get ('/ayuda/categorias', requireAdmin, novedades.categorias);
+router.post('/ayuda/categorias', requireAdmin, novedades.guardarCategorias);
 
 module.exports = router;
