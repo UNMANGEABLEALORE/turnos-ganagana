@@ -33,7 +33,7 @@ function arrancar() {
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
     env: { ...process.env, PORT: String(PORT), STORE_PATH: path.join(TMP, 'store.json'), CREDENCIALES_DIR: path.join(TMP, 'cred'),
       DATABASE_URL: '', NODE_ENV: 'test', ADMIN_PRINCIPAL_USER: 'Ganaadmin', ADMIN_PRINCIPAL_PASSWORD: ADMIN_CLAVE,
-      TELEGRAM_BOT_TOKEN: '', RECAPTCHA_SITEKEY: '', RECAPTCHA_SECRET: '' },
+      TELEGRAM_BOT_TOKEN: '', ASESORAS_OBLIGATORIO: 'si', RECAPTCHA_SITEKEY: '', RECAPTCHA_SECRET: '' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   p.log = ''; p.stdout.on('data', d => p.log += d); p.stderr.on('data', d => p.log += d);

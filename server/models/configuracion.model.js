@@ -29,8 +29,8 @@ function setCategoriasAyuda(lista) {
   store.guardar();
 }
 /** Configuración pública que se envía a los clientes (pantalla, cajas, admin). */
-/** ¿Las cajas exigen una asesora con sesión? Sí por defecto; ASESORAS_OBLIGATORIO=no lo apaga (pruebas / emergencia). */
-const asesorasObligatorio = () => !/^(no|false|0)$/i.test(String(process.env.ASESORAS_OBLIGATORIO || '').trim());
+/** ¿Las cajas exigen una asesora con sesión? Solo con ASESORAS_OBLIGATORIO=si (se activa cuando ya hay asesoras aprobadas). */
+const asesorasObligatorio = () => /^(si|sí|true|1)$/i.test(String(process.env.ASESORAS_OBLIGATORIO || '').trim());
 function getConfigPublica() {
   return {
     asesorasObligatorio: asesorasObligatorio(),
