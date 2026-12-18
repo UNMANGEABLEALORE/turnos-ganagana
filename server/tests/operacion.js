@@ -1,3 +1,4 @@
+process.env.ASESORAS_OBLIGATORIO = process.env.ASESORAS_OBLIGATORIO || 'no';   // estas pruebas usan las cajas sin inicio de sesión de asesora (lo prueba asesoras.js)
 /**
  * operacion.js — Pruebas de la operación diaria en Render.   Uso:  node server/tests/operacion.js
  *   A) Reinicio automático del contador a A00 cada mañana (hora de Colombia).

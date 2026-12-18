@@ -1,3 +1,4 @@
+process.env.ASESORAS_OBLIGATORIO = process.env.ASESORAS_OBLIGATORIO || 'no';   // estas pruebas usan las cajas sin inicio de sesión de asesora (lo prueba asesoras.js)
 /**
  * pruebas.js — Pruebas automáticas (sin frameworks).   Uso:  node server/pruebas.js
  * Levanta el servidor en un puerto y archivo de datos TEMPORALES (no toca store.json).

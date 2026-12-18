@@ -1,3 +1,4 @@
+process.env.ASESORAS_OBLIGATORIO = process.env.ASESORAS_OBLIGATORIO || 'no';   // estas pruebas usan las cajas sin inicio de sesión de asesora (lo prueba asesoras.js)
 /**
  * recuperacion.js — Pruebas de: recuperar contraseña por Telegram, restablecer (administrador principal),
  * cierre de sesiones al cambiar la contraseña, y login solo con Google (GitHub eliminado).

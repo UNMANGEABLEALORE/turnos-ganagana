@@ -22,15 +22,16 @@ function segundosHastaCambio(ahora = Date.now()) {
   if (objetivo <= ahora + 60_000) objetivo += 24 * 3600_000;   // si falta menos de 1 min, vale hasta el cambio siguiente
   return Math.min(MAX_SEG, Math.floor((objetivo - ahora) / 1000));
 }
-/** Devuelve la asesora ACTIVA de una cabecera Cookie, o null. */
-function asesoraDeCookie(cookieHeader) {
+/** Devuelve { asesora, exp } de una cabecera Cookie (asesora ACTIVA y sesión vigente), o null. */
+function sesionDeCookie(cookieHeader) {
   const tok  = sesion.parseCookies(cookieHeader)[COOKIE_ASESORA];
   const data = sesion.verificar(tok, getSessionSecret());
   if (!data || data.t !== 'asesora') return null;
   if (cerradas.has(huellaToken(tok))) return null;
   const a = asesoraModel.buscarPorId(data.id);
-  return a && a.estado === 'activa' && data.v === huellaClave(a.hash) ? a : null;
+  return a && a.estado === 'activa' && data.v === huellaClave(a.hash) ? { asesora: a, exp: data.exp } : null;
 }
+const asesoraDeCookie = cookieHeader => sesionDeCookie(cookieHeader)?.asesora ?? null;
 function iniciarSesion(req, res, asesora) {
   const seg = segundosHastaCambio();
   const tok = sesion.firmar({ t: 'asesora', id: asesora.id, v: huellaClave(asesora.hash) }, getSessionSecret(), seg);
@@ -48,4 +49,4 @@ function requireAsesora(req, res, next) {
   req.asesora = a;
   next();
 }
-module.exports = { COOKIE_ASESORA, asesoraDeCookie, iniciarSesion, cerrarSesion, requireAsesora, segundosHastaCambio };
+module.exports = { COOKIE_ASESORA, sesionDeCookie, asesoraDeCookie, iniciarSesion, cerrarSesion, requireAsesora, segundosHastaCambio };

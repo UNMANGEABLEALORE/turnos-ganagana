@@ -8,12 +8,18 @@ import './CajaPage.css';
 import '../styles/tema-vivo.css'; // tema vivo GanaGana (solo cajas y pantalla pública)
 import '../styles/animaciones.css'; // animaciones extra (burbujas, confeti…)
 import PedirAyuda from '../components/PedirAyuda';
+import AccesoAsesora from '../components/AccesoAsesora';
+import { reconectarSocket } from '../../controllers/socket';
+import type { AsesoraSesion } from '../../models/types';
 
 // "Devolver turno" (botón y F8) está DESHABILITADO por decisión del dueño. El botón se sigue viendo.
 // Para volver a activarlo basta con cambiar esto a true.
 const DEVOLVER_HABILITADO = false;
 
-export default function CajaPage() {
+/** Caja en funcionamiento. Con asesora: muestra su nombre y el botón Salir. */
+function CajaOperacion({ asesora, onSalir, onSesionVencida }: {
+  asesora: AsesoraSesion | null; onSalir: () => void; onSesionVencida: (motivo: string) => void;
+}) {
   const { id } = useParams();
   const cajaNum = parseInt(id ?? '', 10);
   const navigate = useNavigate();
@@ -25,8 +31,9 @@ export default function CajaPage() {
   }
 
   const [resuelta, setResuelta] = useState<{ turno: number | null; solucion: string } | null>(null);   // aviso "tu ayuda fue resuelta"
-  const { connected, sinInternet, estado, config, cajasEstado, llamarTurno, devolverTurno, repetirTurno, pedirAyuda, bloqueoCaja: bloqueoServidor, reintentarCaja } = useSocket({
+  const { connected, sinInternet, estado, config, cajasEstado, llamarTurno, devolverTurno, repetirTurno, pedirAyuda, bloqueoCaja: bloqueoServidor, reintentarCaja, liberarCaja } = useSocket({
     tipo: 'caja', caja: cajaNum,
+    alSesionAsesoraVencida: onSesionVencida,
     alNovedadResuelta: d => setResuelta({ turno: d.turno, solucion: d.solucion })
   });
   // Ayuda abierta de esta caja (la haya pedido o no esta pantalla). Solo DETIENE la caja si su categoría bloquea:
@@ -230,6 +237,12 @@ export default function CajaPage() {
             <span className="dot" />
             <span className="badge-conn-texto">{connected ? 'Conectada' : 'Sin conexión'}</span>
           </div>
+          {asesora && (
+            <>
+              <span className="caja-asesora" title="Asesora con sesión abierta">👤 {asesora.nombre}</span>
+              <button className="btn-salir-asesora" onClick={() => { liberarCaja(); onSalir(); }} title="Cerrar mi sesión y liberar la caja">Salir</button>
+            </>
+          )}
           <button className="btn-ayuda" onClick={() => { setError(''); setPidiendoAyuda(true); }}
             disabled={!connected || sinInternet || !!bloqueoCaja || !!ayudaAbierta}
             title={ayudaAbierta ? 'Ya pediste ayuda: un administrador la está atendiendo' : 'Pedir ayuda a un administrador'}>
@@ -366,4 +379,44 @@ export default function CajaPage() {
       </main>
     </div>
   );
+}
+
+/**
+ * Puerta de la caja: si el servidor exige asesora (config.asesorasObligatorio), primero pide cédula y clave;
+ * la sesión dura hasta el cambio de turno. Si no lo exige, la caja abre directo como antes.
+ */
+export default function CajaPage() {
+  const { id } = useParams();
+  const cajaNum = parseInt(id ?? '', 10);
+  const [acceso, setAcceso] = useState<'cargando' | 'login' | 'ok'>('cargando');
+  const [asesora, setAsesora] = useState<AsesoraSesion | null>(null);
+  const [estab, setEstab] = useState('');
+  const [motivo, setMotivo] = useState('');
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const c = await (await fetch('/api/config')).json();
+        if (!vivo) return;
+        setEstab(c?.establecimiento || '');
+        try { localStorage.setItem('gg_asesoras_obl', c?.asesorasObligatorio === false ? 'no' : 'si'); } catch { /* sin almacenamiento */ }
+        if (c?.asesorasObligatorio === false) { setAcceso('ok'); return; }
+        const r = await fetch('/api/asesoras/yo');
+        if (r.ok) { const j = await r.json(); if (vivo) { setAsesora(j.asesora); setAcceso('ok'); } }
+        else if (vivo) setAcceso('login');
+      } catch {
+        // Sin conexión con el servidor: si la última vez no se exigía sesión, la caja abre igual (con su aviso de "sin internet").
+        // Si se exigía, se muestra el acceso: sin servidor no se puede comprobar la sesión.
+        let ultimo = ''; try { ultimo = localStorage.getItem('gg_asesoras_obl') || ''; } catch { /* nada */ }
+        if (vivo) setAcceso(ultimo === 'no' ? 'ok' : 'login');
+      }
+    })();
+    return () => { vivo = false; };
+  }, []);
+  const cerrar = useCallback((m: string) => { setAsesora(null); setMotivo(m); setAcceso('login'); }, []);
+  // Salir: se cierra la sesión en el servidor (la cookie deja de valer) y se reconecta el socket sin sesión
+  const salir = useCallback(() => { fetch('/api/asesoras/salir', { method: 'POST' }).catch(() => {}).finally(() => { reconectarSocket(); cerrar(''); }); }, [cerrar]);
+  if (acceso === 'cargando') return <div className="tema-vivo acceso-pagina"><p style={{ color: '#fff', margin: 'auto', fontWeight: 800 }}>Cargando…</p></div>;
+  if (acceso === 'login') return <AccesoAsesora caja={cajaNum} establecimiento={estab} motivo={motivo} onEntrar={a => { reconectarSocket(); setAsesora(a); setMotivo(''); setAcceso('ok'); }} />;
+  return <CajaOperacion key={asesora?.id ?? 0} asesora={asesora} onSalir={salir} onSesionVencida={cerrar} />;
 }

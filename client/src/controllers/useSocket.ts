@@ -22,6 +22,10 @@ type TipoCliente = 'caja' | 'pantalla' | 'admin';
 
 interface OpcionesSocket {
   tipo?: TipoCliente; caja?: number | null;
+  /** Caja: false mientras la asesora no ha iniciado sesión (no se ocupa la caja hasta que sea true). */
+  habilitado?: boolean;
+  /** Caja: la sesión de la asesora terminó (cambio de turno, cuenta desactivada o sin iniciar sesión). */
+  alSesionAsesoraVencida?: (motivo: string) => void;
   /** Se llama por CADA turno que llega (aunque lleguen dos seguidos). La pantalla pública lo usa para anunciar en orden. */
   alNuevoTurno?: (t: { turno: number; caja: number }) => void;
   /** La asesora deshizo su último turno: la pantalla debe dejar de anunciarlo. */
@@ -46,13 +50,15 @@ interface NuevoTurnoEvento { turno: number; caja: number; estado?: EstadoSistema
  *   caja: 1-4 (solo cuando tipo='caja')
  * bloqueoCaja: texto con el motivo si la caja está en uso por otro equipo (o se perdió).
  */
-export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno, alTurnoDevuelto, alTurnoRepetido, alSesionCerrada, alNovedadResuelta, alNovedades }: OpcionesSocket = {}) {
+export function useSocket({ tipo = 'caja', caja = null, habilitado = true, alSesionAsesoraVencida, alNuevoTurno, alTurnoDevuelto, alTurnoRepetido, alSesionCerrada, alNovedadResuelta, alNovedades }: OpcionesSocket = {}) {
   const turnoRef = useRef(alNuevoTurno);
   turnoRef.current = alNuevoTurno;
   const devueltoRef = useRef(alTurnoDevuelto);
   devueltoRef.current = alTurnoDevuelto;
   const repetidoRef = useRef(alTurnoRepetido);
   repetidoRef.current = alTurnoRepetido;
+  const asesoraVencidaRef = useRef(alSesionAsesoraVencida);
+  asesoraVencidaRef.current = alSesionAsesoraVencida;
   const sesionRef = useRef(alSesionCerrada);
   sesionRef.current = alSesionCerrada;
   const resueltaRef = useRef(alNovedadResuelta);
@@ -72,11 +78,13 @@ export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno, alTurnoDev
   const desplazadaRef = useRef(false);   // si me quitaron la caja, no la recupero sola al reconectar
 
   const identificar = useCallback(() => {
+    if (tipo === 'caja' && !habilitado) return;   // todavía no inició sesión: no se ocupa la caja
     socket.emit('identificar', { tipo, caja, clientId: obtenerClientId() }, (resp?: AckSocket) => {
       if (resp?.ok) setBloqueoCaja('');
+      else if (tipo === 'caja' && resp?.sesion) asesoraVencidaRef.current?.(resp.error || 'Inicia sesión para usar la caja.');
       else if (tipo === 'caja') setBloqueoCaja(resp?.error || 'No se pudo ocupar la caja');
     });
-  }, [tipo, caja]);
+  }, [tipo, caja, habilitado]);
 
   useEffect(() => {
     function arrancar() {
@@ -127,6 +135,7 @@ export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno, alTurnoDev
     function onRepetido(data: { turno?: number; caja?: number }) {
       if (typeof data?.turno === 'number' && typeof data?.caja === 'number') repetidoRef.current?.({ turno: data.turno, caja: data.caja });
     }
+    function onAsesoraVencida(data: { motivo?: string }) { if (tipo === 'caja') asesoraVencidaRef.current?.(data?.motivo || 'Tu sesión terminó.'); }
     function onSesionCerrada(data: { motivo?: string }) { sesionRef.current?.(data?.motivo || 'Tu sesión fue cerrada.'); }
     function onNovedadResuelta(d: { caja: number; turno: number; solucion: string; resueltoPor?: string }) {
       if (tipo === 'caja' && d?.caja === caja) resueltaRef.current?.(d);
@@ -147,12 +156,13 @@ export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno, alTurnoDev
     socket.on('turno_devuelto',        onDevuelto);
     socket.on('turno_repetido',        onRepetido);
     socket.on('sesion_cerrada',        onSesionCerrada);
+    socket.on('sesion_asesora_vencida', onAsesoraVencida);
     socket.on('novedad_resuelta',      onNovedadResuelta);
     socket.on('novedad_nueva',         onNovedadNueva);
     socket.on('novedades_actualizadas', onNovedadesAct);
 
     // Ya conectado al montar (en red rápida el evento "connect" llega antes de escucharlo): marcarlo también
-    if (socket.connected) { setConnected(true); arrancar(); }
+    if (socket.connected) { setConnected(true); arrancar(); socket.emit('pedir_estado'); }   // el estado inicial pudo llegar antes de montarse
 
     return () => {
       clearInterval(hbRef.current);
@@ -169,6 +179,7 @@ export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno, alTurnoDev
       socket.off('turno_devuelto',        onDevuelto);
       socket.off('turno_repetido',        onRepetido);
       socket.off('sesion_cerrada',        onSesionCerrada);
+      socket.off('sesion_asesora_vencida', onAsesoraVencida);
       socket.off('novedad_resuelta',      onNovedadResuelta);
       socket.off('novedad_nueva',         onNovedadNueva);
       socket.off('novedades_actualizadas', onNovedadesAct);
@@ -231,7 +242,9 @@ export function useSocket({ tipo = 'caja', caja = null, alNuevoTurno, alTurnoDev
   }
 
   // Reintentar tomar la caja (botón "Reintentar" cuando estaba ocupada)
+  /** La asesora pulsó Salir: su caja queda libre al instante. */
+  function liberarCaja() { desplazadaRef.current = false; setBloqueoCaja(''); if (socket.connected) socket.emit('liberar_caja', {}); }
   function reintentarCaja() { desplazadaRef.current = false; if (socket.connected) identificar(); }
 
-  return { connected, sinInternet, estado, config, presencia, cajasEstado, llamarTurno, devolverTurno, repetirTurno, pedirAyuda, bloqueoCaja, reintentarCaja };
+  return { connected, sinInternet, estado, config, presencia, cajasEstado, llamarTurno, devolverTurno, repetirTurno, pedirAyuda, bloqueoCaja, reintentarCaja, liberarCaja };
 }

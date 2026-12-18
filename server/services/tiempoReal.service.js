@@ -40,16 +40,18 @@ function emitirPresencia() {
 
 const socketVivo = id => !!id && !!io && io.sockets.sockets.has(id);
 
-function intentarOcupar(socket, caja, clientId) {
+function intentarOcupar(socket, caja, clientId, asesora = null, vence = null) {
   const occ   = ocupacion[caja];
   const ahora = Date.now();
 
   if (occ) {
     const vivo = socketVivo(occ.socketId) && occ.socketId !== socket.id;
-    if (vivo && occ.clientId !== clientId) {
-      return { ok: false, error: `La Caja ${caja} ya está siendo usada por otra persona o equipo.` };
+    const mismaAsesora = !!asesora && occ.asesoraId === asesora.id;   // la misma asesora puede cambiar de equipo
+    if (vivo && occ.clientId !== clientId && !mismaAsesora) {
+      const quien = occ.asesoraNombre ? `por ${occ.asesoraNombre}` : 'por otra persona o equipo';
+      return { ok: false, error: `La Caja ${caja} ya está siendo usada ${quien}.` };
     }
-    if (!vivo && occ.liberadaEn && occ.clientId !== clientId && ahora - occ.liberadaEn < GRACIA_MS) {
+    if (!vivo && occ.liberadaEn && occ.clientId !== clientId && !mismaAsesora && ahora - occ.liberadaEn < GRACIA_MS) {
       const seg = Math.ceil((GRACIA_MS - (ahora - occ.liberadaEn)) / 1000);
       return { ok: false, error: `La Caja ${caja} se acaba de liberar. Intenta de nuevo en ${seg}s.` };
     }
@@ -60,9 +62,43 @@ function intentarOcupar(socket, caja, clientId) {
       delete presencia[occ.socketId];
     }
   }
-  ocupacion[caja] = { clientId, socketId: socket.id, liberadaEn: null };
+  ocupacion[caja] = { clientId, socketId: socket.id, liberadaEn: null, asesoraId: asesora?.id ?? null, asesoraNombre: asesora?.nombre ?? '', vence: vence ?? null };
   return { ok: true };
 }
+/** Caja que ya tiene abierta esta asesora en otra conexión viva (distinta de `socketId`), o 0. Una asesora = una caja. */
+function cajaDeAsesora(asesoraId, socketId) {
+  for (const [caja, occ] of Object.entries(ocupacion)) {
+    if (occ.asesoraId === asesoraId && occ.socketId !== socketId && socketVivo(occ.socketId)) return Number(caja);
+  }
+  return 0;
+}
+/** La asesora termina (Salir): su caja queda libre al instante, sin esperar la gracia. */
+function soltarDeSocket(socketId) {
+  for (const [caja, occ] of Object.entries(ocupacion)) {
+    if (occ.socketId === socketId) { delete ocupacion[caja]; }
+  }
+  delete presencia[socketId];
+  emitirPresencia();
+}
+/** Saca de su caja a una asesora (sesión vencida, cuenta desactivada o restablecida) y le avisa. */
+function expulsarAsesora(asesoraId, motivo) {
+  let alguna = false;
+  for (const [caja, occ] of Object.entries(ocupacion)) {
+    if (occ.asesoraId !== asesoraId) continue;
+    io?.sockets.sockets.get(occ.socketId)?.emit('sesion_asesora_vencida', { motivo });
+    delete presencia[occ.socketId]; delete ocupacion[caja]; alguna = true;
+  }
+  if (alguna) emitirPresencia();
+  return alguna;
+}
+const cerrarSesionesDeAsesora = (asesoraId, motivo = 'Tu sesión terminó. Vuelve a entrar con tu cédula.') => expulsarAsesora(asesoraId, motivo);
+// Cambio de turno: cuando vence la sesión de una asesora, su caja se libera sola (revisa cada 20 s)
+setInterval(() => {
+  const t = Date.now();
+  for (const occ of Object.values(ocupacion)) {
+    if (occ.asesoraId && occ.vence && occ.vence < t) expulsarAsesora(occ.asesoraId, 'Terminó tu turno. Vuelve a entrar con tu cédula.');
+  }
+}, 20_000).unref();
 
 /** Marca como "recién liberadas" las cajas de un socket que se desconectó. */
 function liberarSocket(socketId) {
@@ -95,4 +131,4 @@ function cerrarSesionesDeAdmin(adminId, motivo = 'Tu usuario fue eliminado por e
   emitirPresencia();
 }
 
-module.exports = { emitirAdmins, emitirACaja, cerrarSesionesDeAdmin, setIo, emitir, emitirPresencia, intentarOcupar, liberarSocket, liberarCaja };
+module.exports = { cajaDeAsesora, soltarDeSocket, cerrarSesionesDeAsesora, emitirAdmins, emitirACaja, cerrarSesionesDeAdmin, setIo, emitir, emitirPresencia, intentarOcupar, liberarSocket, liberarCaja };

@@ -27,4 +27,12 @@ const socket: Socket = io(getServerUrl(), {
   transports: ['websocket', 'polling']
 });
 
+/**
+ * Reconecta el socket. El servidor lee la cookie de sesión de la asesora al CONECTAR, así que después de entrar
+ * o salir hay que reconectar para que el servidor vea la sesión nueva (o la ausencia de sesión).
+ */
+export function reconectarSocket() {
+  socket.disconnect();
+  socket.connect();
+}
 export default socket;

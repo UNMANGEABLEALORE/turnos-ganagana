@@ -14,14 +14,20 @@ const seccion = t => console.log(`\n▶ ${t}`);
 // Cliente con cookies propias (una "persona" por jar)
 function persona() {
   const jar = {};
-  return async (metodo, ruta, cuerpo) => {
+  const f = async (metodo, ruta, cuerpo) => {
     const r = await fetch(BASE + ruta, { method: metodo, headers: { 'Content-Type': 'application/json', Cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ') },
       body: cuerpo ? JSON.stringify(cuerpo) : undefined });
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); const v = kv.slice(i + 1); if (v) jar[kv.slice(0, i)] = v; else delete jar[kv.slice(0, i)]; }
     let json = null; try { json = await r.json(); } catch { /* sin cuerpo */ }
     return { status: r.status, json: json || {} };
   };
+  f.cookie = () => Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
+  return f;
 }
+const { io } = require(path.join(__dirname, '..', '..', 'client', 'node_modules', 'socket.io-client'));
+const conectar = async cookie => { const s = io(BASE, { transports: ['websocket'], extraHeaders: cookie ? { Cookie: cookie } : {} }); await new Promise(r => s.on('connect', r)); return s; };
+const emitir = (s, ev, d) => new Promise(r => s.emit(ev, d, r));
+const esperarEvento = (s, ev, ms = 3000) => new Promise(r => { const t = setTimeout(() => r(null), ms); s.once(ev, d => { clearTimeout(t); r(d); }); });
 const REG = (cedula, nombre, clave) => ({ cedula, nombre, clave, consentimiento: true });
 function arrancar() {
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
@@ -150,6 +156,51 @@ function arrancar() {
     check('Ya no aparece en la lista', r.json.asesoras?.length === 0);
     r = await admin('DELETE', `/api/asesoras/${a1.id}`);
     check('Eliminar otra vez → 404', r.status === 404);
+    seccion('Cajas: solo con sesión de asesora (socket)');
+    r = await anon('GET', '/api/config');
+    check('La config pública avisa que las cajas piden sesión', r.json.asesorasObligatorio === true);
+    const reg = async (ced, nom) => { await anon('POST', '/api/asesoras/registro', REG(ced, nom, 'Clave1234')); const l = (await admin('GET', '/api/asesoras')).json.asesoras; const x = l.find(y => y.nombre === nom); await admin('POST', `/api/asesoras/${x.id}/aprobar`); return x; };
+    const xa = await reg('1111111111', 'Ana Torres'), xb = await reg('2222222222', 'Beatriz Ruiz');
+    const ana = persona(), bea = persona();
+    await ana('POST', '/api/asesoras/entrar', { cedula: '1111111111', clave: 'Clave1234' });
+    await bea('POST', '/api/asesoras/entrar', { cedula: '2222222222', clave: 'Clave1234' });
+    const sAnon = await conectar('');
+    r = await emitir(sAnon, 'identificar', { tipo: 'caja', caja: 1, clientId: 'intruso' });
+    check('Sin sesión no se puede ocupar una caja', r.ok === false && r.sesion === true, JSON.stringify(r));
+    r = await emitir(sAnon, 'llamar_turno', { caja: 1 });
+    check('Sin sesión no se puede llamar un turno', r.ok === false, JSON.stringify(r));
+    r = await emitir(sAnon, 'pedir_ayuda', { caja: 1, categoria: 'otro', texto: 'intruso' });
+    check('Sin sesión no se puede pedir ayuda', r.ok === false, JSON.stringify(r));
+    const sAna = await conectar(ana.cookie());
+    r = await emitir(sAna, 'identificar', { tipo: 'caja', caja: 1, clientId: 'pc-ana' });
+    check('Ana (con sesión) ocupa la Caja 1', r.ok === true, JSON.stringify(r));
+    r = await emitir(sAna, 'llamar_turno', { caja: 1 });
+    check('Ana llama un turno', r.ok === true, JSON.stringify(r));
+    const sBea = await conectar(bea.cookie());
+    r = await emitir(sBea, 'identificar', { tipo: 'caja', caja: 1, clientId: 'pc-bea' });
+    check('Beatriz no puede entrar a la caja de Ana, y se le dice quién la usa', r.ok === false && /Ana Torres/.test(r.error), JSON.stringify(r));
+    const sAna2 = await conectar(ana.cookie());
+    r = await emitir(sAna2, 'identificar', { tipo: 'caja', caja: 2, clientId: 'pc-ana-2' });
+    check('Ana no puede abrir una segunda caja a la vez', r.ok === false && /Caja 1/.test(r.error), JSON.stringify(r));
+    r = await emitir(sAna, 'liberar_caja', {});
+    r = await emitir(sBea, 'identificar', { tipo: 'caja', caja: 1, clientId: 'pc-bea' });
+    check('Cuando Ana sale, Beatriz entra a esa caja al instante', r.ok === true, JSON.stringify(r));
+    const aviso = esperarEvento(sBea, 'sesion_asesora_vencida');
+    await admin('POST', `/api/asesoras/${xb.id}/estado`, { estado: 'inactiva' });
+    const av = await aviso;
+    check('Si la desactivan, su caja se cierra y se le avisa', !!av && /vuelve a entrar/i.test(av.motivo || ''), JSON.stringify(av));
+    r = await emitir(sAna2, 'identificar', { tipo: 'caja', caja: 1, clientId: 'pc-ana-2' });
+    check('La Caja 1 quedó libre y otra asesora la toma', r.ok === true, JSON.stringify(r));
+    r = await admin('GET', '/api/presencia');
+    check('El panel ve el nombre de la asesora en su caja', r.json?.cajas?.[1]?.asesora === 'Ana Torres' || JSON.stringify(r.json).includes('Ana Torres'), JSON.stringify(r.json).slice(0, 200));
+    const sAdm = await conectar(admin.cookie());
+    r = await emitir(sAdm, 'identificar', { tipo: 'admin' });
+    check('El panel de administración sigue entrando', r.ok === true);
+    const sPan = await conectar('');
+    r = await emitir(sPan, 'identificar', { tipo: 'pantalla' });
+    check('La pantalla pública sigue sin pedir sesión', r.ok === true);
+    for (const s of [sAnon, sAna, sAna2, sBea, sAdm, sPan]) s.close();
+    await admin('DELETE', `/api/asesoras/${xa.id}`); await admin('DELETE', `/api/asesoras/${xb.id}`);
     seccion('Hora del cambio de turno (Colombia)');
     process.env.STORE_PATH = path.join(TMP, 'unidad.json'); process.env.CREDENCIALES_DIR = path.join(TMP, 'cred2');
     const { segundosHastaCambio } = require('../middlewares/sesionAsesora');

@@ -1,3 +1,4 @@
+process.env.ASESORAS_OBLIGATORIO = process.env.ASESORAS_OBLIGATORIO || 'no';   // estas pruebas usan las cajas sin inicio de sesión de asesora (lo prueba asesoras.js)
 /**
  * navegador.js — Prueba en un navegador REAL (Microsoft Edge/Chrome) de qué ve la cajera cuando se queda sin internet.
  * Uso:  node server/tests/navegador.js      (requiere Edge o Chrome instalado y client/dist compilado)

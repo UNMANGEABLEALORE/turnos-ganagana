@@ -51,6 +51,7 @@ export interface Novedad {
 export interface CategoriaAyuda { id: string; nombre: string; bloquea: boolean; exigeTexto: boolean; }
 
 export interface ConfigSistema {
+  asesorasObligatorio?: boolean;   // las cajas piden cédula y clave
   establecimiento: string;
   volumen: number;     // 0..1
   silencio: boolean;
@@ -113,7 +114,9 @@ export interface RespuestaApi<T = Record<string, unknown>> {
 }
 
 /** Respuesta de los eventos Socket.IO con callback. */
-export interface AckSocket { ok: boolean; error?: string; turno?: number; caja?: number; }
+export interface AckSocket { ok: boolean; error?: string; turno?: number; caja?: number; sesion?: boolean; }
+/** Asesora con sesión abierta (nunca trae la cédula completa). */
+export interface AsesoraSesion { id: number; nombre: string; cedulaFin: string; estado: string; debeCambiar: boolean; }
 
 export interface FilaActividad { id: number; cuando: string; adminId: number | null; usuario: string; nombre: string; accion: string; detalle: string; ip: string; }
 export interface ResumenActividad { usuario: string; nombre: string; acciones: number; ultima: string; }

@@ -10,6 +10,7 @@ const configModel = require('../models/configuracion.model');
 const { presencia, ocupacion } = require('../models/presencia.model');
 const tiempoReal  = require('../services/tiempoReal.service');
 const { adminDeCookie } = require('../middlewares/autenticacion');
+const { sesionDeCookie } = require('../middlewares/sesionAsesora');
 const { formatTurno } = require('../utils/turno');
 const { esCajaValida } = require('../utils/validaciones');
 
@@ -63,13 +64,20 @@ function registrar(io) {
         }
         tiempoReal.liberarSocket(socket.id);   // si antes tenía otra caja, la suelta
 
+        let sesionAs = null;
+        if (tipo === 'caja' && configModel.asesorasObligatorio()) {
+          sesionAs = sesionDeCookie(socket.handshake.headers.cookie);
+          if (!sesionAs) return responder({ ok: false, sesion: true, error: 'Inicia sesión con tu cédula para usar la caja.' });
+          const otra = tiempoReal.cajaDeAsesora(sesionAs.asesora.id, socket.id);
+          if (otra && otra !== caja) return responder({ ok: false, error: `Ya tienes abierta la Caja ${otra}. Ciérrala (Salir) antes de abrir otra.` });
+        }
         if (tipo === 'caja') {
           if (!esCajaValida(caja, configModel.getNumCajas())) return responder({ ok: false, error: `Esa caja no existe: hay ${configModel.getNumCajas()} cajas.` });
           if (!clientId) return responder({ ok: false, error: 'Falta identificador del equipo' });
-          const r = tiempoReal.intentarOcupar(socket, caja, clientId);
+          const r = tiempoReal.intentarOcupar(socket, caja, clientId, sesionAs?.asesora ?? null, sesionAs?.exp ?? null);
           if (!r.ok) return responder(r);
         }
-        presencia[socket.id] = { tipo, caja: tipo === 'caja' ? caja : null, lastHB: Date.now(), adminId: admin ? admin.id : null };
+        presencia[socket.id] = { tipo, caja: tipo === 'caja' ? caja : null, lastHB: Date.now(), adminId: admin ? admin.id : null, asesora: sesionAs ? sesionAs.asesora.nombre : '' };
         if (tipo === 'admin') socket.join('admins'); else socket.leave('admins');   // avisos de novedades: solo administradores
         tiempoReal.emitirPresencia();
         responder({ ok: true });
@@ -79,6 +87,16 @@ function registrar(io) {
       }
     });
 
+    // La pantalla se monta cuando el socket ya estaba conectado (p. ej. tras iniciar sesión): pide el estado otra vez
+    socket.on('pedir_estado', () => {
+      socket.emit('estado_actualizado', turnoModel.getEstado());
+      socket.emit('config_actualizada', configModel.getConfigPublica());
+    });
+    // "Salir" de la asesora: su caja queda libre al instante
+    socket.on('liberar_caja', (_p, cb) => {
+      tiempoReal.soltarDeSocket(socket.id);
+      if (typeof cb === 'function') cb({ ok: true });
+    });
     socket.on('heartbeat', () => {
       if (presencia[socket.id]) presencia[socket.id].lastHB = Date.now();
     });

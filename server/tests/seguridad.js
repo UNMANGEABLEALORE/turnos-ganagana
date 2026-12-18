@@ -1,3 +1,4 @@
+process.env.ASESORAS_OBLIGATORIO = process.env.ASESORAS_OBLIGATORIO || 'no';   // estas pruebas usan las cajas sin inicio de sesión de asesora (lo prueba asesoras.js)
 /**
  * seguridad.js — Pruebas de ataque y de resistencia.   Uso:  node server/tests/seguridad.js
  * Levanta un servidor TEMPORAL (puerto, datos y credenciales propios) y le lanza ataques reales:

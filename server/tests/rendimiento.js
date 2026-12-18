@@ -1,3 +1,4 @@
+process.env.ASESORAS_OBLIGATORIO = process.env.ASESORAS_OBLIGATORIO || 'no';   // estas pruebas usan las cajas sin inicio de sesión de asesora (lo prueba asesoras.js)
 /**
  * rendimiento.js — Mide si las páginas se traban en un computador lento (todo en uno viejo).
  * Simula un procesador 6 veces más lento y llama turnos mientras mide:

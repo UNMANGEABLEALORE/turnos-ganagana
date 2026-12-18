@@ -1,3 +1,4 @@
+process.env.ASESORAS_OBLIGATORIO = process.env.ASESORAS_OBLIGATORIO || 'no';   // estas pruebas usan las cajas sin inicio de sesión de asesora (lo prueba asesoras.js)
 /**
  * glpi.js — Integración con GLPI contra un GLPI SIMULADO (API REST: initSession, Ticket, ITILFollowup, killSession).
  * No toca ningún GLPI real. Uso: node server/tests/glpi.js

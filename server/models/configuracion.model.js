@@ -29,8 +29,11 @@ function setCategoriasAyuda(lista) {
   store.guardar();
 }
 /** Configuración pública que se envía a los clientes (pantalla, cajas, admin). */
+/** ¿Las cajas exigen una asesora con sesión? Sí por defecto; ASESORAS_OBLIGATORIO=no lo apaga (pruebas / emergencia). */
+const asesorasObligatorio = () => !/^(no|false|0)$/i.test(String(process.env.ASESORAS_OBLIGATORIO || '').trim());
 function getConfigPublica() {
   return {
+    asesorasObligatorio: asesorasObligatorio(),
     establecimiento: getConfig('establecimiento'),
     volumen:         parseFloat(getConfig('volumen')),
     silencio:        getConfig('silencio') === true || getConfig('silencio') === 'true',
@@ -80,4 +83,4 @@ function getSessionSecret() {
 /** 'postgres' si turnos y contador tienen copia permanente en Supabase; 'archivo' si solo están en disco. */
 const dondeSeGuardanTurnos = () => store.dondeGuarda();
 
-module.exports = { getConfig, setConfig, getConfigPublica, getCategoriasAyuda, setCategoriasAyuda, CATEGORIAS_AYUDA_INICIALES, MAX_CATEGORIAS_AYUDA, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };
+module.exports = { asesorasObligatorio, getConfig, setConfig, getConfigPublica, getCategoriasAyuda, setCategoriasAyuda, CATEGORIAS_AYUDA_INICIALES, MAX_CATEGORIAS_AYUDA, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };

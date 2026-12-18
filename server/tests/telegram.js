@@ -1,3 +1,4 @@
+process.env.ASESORAS_OBLIGATORIO = process.env.ASESORAS_OBLIGATORIO || 'no';   // estas pruebas usan las cajas sin inicio de sesión de asesora (lo prueba asesoras.js)
 /**
  * telegram.js — Pruebas de las alertas por Telegram contra un Telegram SIMULADO (no usa el bot real).
  * Uso: node server/tests/telegram.js

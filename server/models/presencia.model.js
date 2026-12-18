@@ -23,6 +23,7 @@ function calcularPresencia(total = 4) {
     const timedOut = (ahora - info.lastHB) > TIMEOUT_HB;
     if (info.tipo === 'caja' && info.caja && resultado.cajas[info.caja]) {
       resultado.cajas[info.caja].conectada = true;
+      if (info.asesora) resultado.cajas[info.caja].asesora = info.asesora;
       if (timedOut) {
         resultado.cajas[info.caja].falla   = true;
         resultado.cajas[info.caja].detalle = 'Sin respuesta (heartbeat timeout)';

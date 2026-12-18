@@ -1,3 +1,4 @@
+process.env.ASESORAS_OBLIGATORIO = process.env.ASESORAS_OBLIGATORIO || 'no';   // estas pruebas usan las cajas sin inicio de sesión de asesora (lo prueba asesoras.js)
 /**
  * ayuda.js — Pruebas del botón "Pedir ayuda" (reemplaza al antiguo "Reportar novedad"). Servidor local con Postgres de laboratorio (PGlite).
  *   · Migración: una base de datos ANTIGUA (con novedades viejas) sigue funcionando y no se pierde nada

@@ -1,3 +1,4 @@
+process.env.ASESORAS_OBLIGATORIO = process.env.ASESORAS_OBLIGATORIO || 'no';   // estas pruebas usan las cajas sin inicio de sesión de asesora (lo prueba asesoras.js)
 /**
  * estres.js — Pruebas "tiranas": intentar tumbar el turnero y encontrarle fallas.
  * Corre contra un servidor LOCAL (nunca contra Render) con 2000 turnos de historial, como un día muy pesado.
