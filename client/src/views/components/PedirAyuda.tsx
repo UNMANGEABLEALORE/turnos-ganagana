@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import { formatTurno } from '../../models/formato';
 import type { CategoriaAyuda } from '../../models/types';
 const MAX = 500;
@@ -13,7 +13,20 @@ export default function PedirAyuda({ caja, turno, categorias, onEnviar, onCerrar
   onEnviar: (categoriaId: string, texto: string) => Promise<void>;
   onCerrar: () => void;
 }) {
+  const [lista, setLista]     = useState<CategoriaAyuda[]>(categorias);
+  const [cargandoLista, setCargandoLista] = useState(categorias.length === 0);
   const [categoria, setCategoria] = useState<CategoriaAyuda | null>(categorias.length === 1 ? categorias[0] : null);
+  // Si la lista no llegó por el socket, se pide directo al servidor (así la ventana nunca queda sin opciones).
+  useEffect(() => {
+    if (categorias.length > 0) { setLista(categorias); setCargandoLista(false); return; }
+    let vivo = true;
+    fetch('/api/config').then(r => r.json()).then(c => {
+      if (!vivo) return;
+      const l: CategoriaAyuda[] = Array.isArray(c?.ayudaCategorias) ? c.ayudaCategorias : [];
+      setLista(l); if (l.length === 1) setCategoria(l[0]);
+    }).catch(() => {}).finally(() => { if (vivo) setCargandoLista(false); });
+    return () => { vivo = false; };
+  }, [categorias.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const [texto, setTexto]       = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError]       = useState('');
@@ -45,7 +58,8 @@ export default function PedirAyuda({ caja, turno, categorias, onEnviar, onCerrar
         </div>
         <p className="nov-label" id="ay-tipo">¿Qué necesitas?</p>
         <div className="ayuda-cats" role="radiogroup" aria-labelledby="ay-tipo">
-          {categorias.map(c => (
+          {lista.length === 0 && <p className="ayuda-aviso">{cargandoLista ? 'Cargando opciones…' : 'No se pudieron cargar las opciones. Cierra esta ventana y vuelve a intentar.'}</p>}
+          {lista.map(c => (
             <button key={c.id} type="button" role="radio" aria-checked={categoria?.id === c.id} disabled={enviando}
               className={`ayuda-cat ${categoria?.id === c.id ? 'ayuda-cat--sel' : ''}`}
               onClick={() => { setCategoria(c); setError(''); }}>
