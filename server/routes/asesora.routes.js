@@ -1,0 +1,28 @@
+/** routes/asesora.routes.js — /api/asesoras/* : registro y acceso de asesoras + su administración. */
+const { Router } = require('express');
+const c = require('../controllers/asesora.controller');
+const { requireAdmin } = require('../middlewares/autenticacion');
+const { requireAsesora } = require('../middlewares/sesionAsesora');
+const { limitador } = require('../middlewares/seguridad');
+const router = Router();
+// Express 4 no captura los errores de funciones async: se envuelven para responder 500 sin traza y sin tumbar nada.
+const w = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => {
+  console.error('Error en asesoras:', e.message);
+  if (!res.headersSent) res.status(500).json({ ok: false, error: 'No se pudo completar la operación. Intenta de nuevo.' });
+});
+const limiteEntrar   = limitador({ max: 8, ventanaMs: 60_000, bloqueoMs: 60_000, grupo: 'asesora-entrar' });
+const limiteRegistro = limitador({ max: 5, ventanaMs: 10 * 60_000, bloqueoMs: 30 * 60_000, grupo: 'asesora-registro' });
+const limiteClave    = limitador({ max: 5, ventanaMs: 60_000, bloqueoMs: 5 * 60_000, grupo: 'asesora-clave' });
+// Públicas
+router.post('/registro', limiteRegistro, w(c.registrar));
+router.post('/entrar',   limiteEntrar,   w(c.entrar));
+router.post('/salir',    c.salir);
+router.get ('/yo',       c.yo);
+router.post('/clave',    limiteClave, requireAsesora, w(c.cambiarClave));
+// Administración
+router.get   ('/',                 requireAdmin, c.listar);
+router.post  ('/:id/aprobar',      requireAdmin, w(c.aprobar));
+router.post  ('/:id/estado',       requireAdmin, w(c.cambiarEstado));
+router.post  ('/:id/restablecer',  requireAdmin, w(c.restablecer));
+router.delete('/:id',              requireAdmin, w(c.eliminar));
+module.exports = router;

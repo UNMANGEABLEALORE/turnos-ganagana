@@ -37,6 +37,21 @@ const ESQUEMA = [
      actualizado_en TIMESTAMPTZ  NOT NULL DEFAULT now()
    )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS uq_admin_usuario ON administradores (lower(usuario))`,
+  `CREATE TABLE IF NOT EXISTS asesoras (
+     id             SERIAL PRIMARY KEY,
+     cedula_hash    VARCHAR(64)  NOT NULL,
+     cedula_fin     VARCHAR(3)   NOT NULL,
+     nombre         VARCHAR(60)  NOT NULL,
+     clave_hash     VARCHAR(200) NOT NULL,
+     estado         VARCHAR(12)  NOT NULL DEFAULT 'pendiente',
+     debe_cambiar   BOOLEAN      NOT NULL DEFAULT false,
+     aprobada_por   VARCHAR(60)  NOT NULL DEFAULT '',
+     ultimo_ingreso TIMESTAMPTZ,
+     creado_en      TIMESTAMPTZ  NOT NULL DEFAULT now(),
+     actualizado_en TIMESTAMPTZ  NOT NULL DEFAULT now()
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_asesora_cedula ON asesoras (cedula_hash)`,
+  `ALTER TABLE asesoras ENABLE ROW LEVEL SECURITY`,
   `CREATE TABLE IF NOT EXISTS contador (
      id             SMALLINT PRIMARY KEY CHECK (id = 1),
      valor          INTEGER     NOT NULL DEFAULT 0,

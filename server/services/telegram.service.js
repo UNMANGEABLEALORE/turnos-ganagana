@@ -1,4 +1,4 @@
-/**
+﻿/**
  * services/telegram.service.js — Bot de Telegram: alertas de novedades al celular de los administradores.
  *
  * Se activa SOLO si existe la variable TELEGRAM_BOT_TOKEN (Render → Environment). Sin ella no hace nada.
@@ -248,4 +248,4 @@ function alertarSistema(html) {
   difundir(`🩺 <b>Estado del turnero</b>\n\n${html}\n\n🔎 ${esc(URL_PANEL())}/estado`).catch(() => {});
 }
 
-module.exports = { iniciar, detener, activo, usuario: () => botUsuario, alertarAyuda, refrescarAyuda, recordarAyuda, alertarSistema, enviar, esc };
+module.exports = { iniciar, detener, activo, usuario: () => botUsuario, alertarAyuda, refrescarAyuda, recordarAyuda, alertarSistema, enviar, esc, difundir };

@@ -111,6 +111,7 @@ server.on('error', e => {
   const dondeTurnos = await store.iniciar();
   require('./services/jornada.service').iniciar();
   await adminModel.iniciar();
+await require('./models/asesora.model').iniciar();   // cuentas de las asesoras (cédula + clave)
   await require('./models/novedad.model').iniciar();  // novedades reportadas por las asesoras
   await require('./models/telegram.model').iniciar(); // quién recibe alertas en Telegram
   require('./services/telegram.service').iniciar();   // bot de Telegram (solo si hay TELEGRAM_BOT_TOKEN)
