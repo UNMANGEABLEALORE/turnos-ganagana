@@ -7,6 +7,11 @@
  *    las de España solo se usan si el equipo no tiene ninguna latinoamericana.
  *
  * Ejemplo (turno A01, caja 2):  "Turno A cero uno. Diríjase a la caja número dos."
+ *
+ * Navegadores: EDGE trae sus voces naturales latinas (Salomé, Gonzalo, Dalia…) → suena latino siempre.
+ * CHROME y OPERA usan las voces de WINDOWS: si el equipo solo tiene voces de España (Helena, Laura, Pablo),
+ * la página no puede inventar una latina. Entonces se usa la de España pero leyendo en español latino (lang es-MX)
+ * y la pantalla avisa que conviene instalar la voz "Español (México)" en Windows (README, sección 4).
  */
 // Solo se usan las letras A–E (misma regla que models/formato.ts; las pruebas verifican que coincidan)
 const NOMBRE_LETRA: Record<string, string> = { A: 'A', B: 'Be', C: 'Ce', D: 'De', E: 'E' };
@@ -73,8 +78,24 @@ export function listarVoces(): SpeechSynthesisVoice[] {
 
 function elegirVoz(): SpeechSynthesisVoice | null {
   const voces = listarVoces();
-  const guardada = localStorage.getItem(CLAVE_VOZ);
-  return voces.find(v => v.name === guardada) || voces[0] || null;
+  let guardada: string | null = null;
+  try { guardada = localStorage.getItem(CLAVE_VOZ); } catch { /* sin almacenamiento */ }
+  const g = voces.find(v => v.name === guardada);
+  // Una voz guardada de España no se respeta si ahora hay una latina (por ejemplo, después de instalarla en Windows)
+  return (g && !(esEspana(g) && voces.some(v => !esEspana(v)))) ? g : (voces[0] || null);
+}
+/** ¿Este equipo tiene al menos una voz latinoamericana? (si no, la TV muestra cómo instalarla) */
+export function hayVozLatina(): boolean { return listarVoces().some(v => !esEspana(v)); }
+/** Nombre de la voz que se usará (para mostrarlo en la TV y en el panel). */
+export function nombreVozActual(): string { const v = vozElegida || elegirVoz(); return v ? `${v.name} (${v.lang})` : ''; }
+/** Espera a que el navegador entregue sus voces (Chrome y Opera tardan unos milisegundos; a veces más). */
+export function esperarVoces(ms = 3000): Promise<SpeechSynthesisVoice[]> {
+  return new Promise(res => {
+    if (!vozDisponible()) return res([]);
+    const t0 = Date.now();
+    const mirar = () => { const v = listarVoces(); if (v.length || Date.now() - t0 > ms) { vozElegida = elegirVoz(); res(v); } else setTimeout(mirar, 150); };
+    mirar();
+  });
 }
 
 export function vozDisponible(): boolean {
@@ -82,7 +103,7 @@ export function vozDisponible(): boolean {
 }
 
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  window.speechSynthesis.onvoiceschanged = () => { vozElegida = elegirVoz(); };
+  window.speechSynthesis.onvoiceschanged = () => { vozElegida = elegirVoz(); avisoVoces?.(); };
 }
 
 // Las frases en curso se guardan aquí: Chrome/Edge a veces "olvidan" una frase si nadie la referencia.
@@ -91,6 +112,10 @@ const enCurso: SpeechSynthesisUtterance[] = [];
 /** Corta la frase que se está diciendo ahora (si la hay). */
 let abortarActual: (() => void) | null = null;
 
+/** Se llama cada vez que cambia la lista de voces del equipo (la TV actualiza su aviso). */
+let avisoVoces: (() => void) | null = null;
+export function alCambiarVoces(fn: (() => void) | null): void { avisoVoces = fn; }
+
 /** Se llama cuando el navegador bloquea la voz (falta un toque del usuario en la página). */
 let alBloqueo: (() => void) | null = null;
 export function avisarSiSeBloquea(fn: (() => void) | null): void { alBloqueo = fn; }
@@ -98,10 +123,10 @@ export function avisarSiSeBloquea(fn: (() => void) | null): void { alBloqueo = f
 function decir(texto: string, voz: SpeechSynthesisVoice | null, alEmpezar: () => void,
                alTerminar: () => void, alFallar: (bloqueado: boolean) => void): void {
   const u = new SpeechSynthesisUtterance(texto);
-  if (voz) { u.voice = voz; u.lang = voz.lang; } else { u.lang = 'es-CO'; }
+  if (voz) { u.voice = voz; u.lang = esEspana(voz) ? 'es-MX' : voz.lang; } else { u.lang = 'es-MX'; }   // sin voz latina: se pide pronunciación latina
   u.volume = 1;        // volumen máximo de la voz (el navegador no permite más de 1)
-  u.rate = 0.85;       // pausada, para que se entienda bien
-  u.pitch = 0.95;      // un poco más grave: suena más serena
+  u.rate = 0.9;        // un poco pausada: clara en una sala con ruido, sin sonar lenta
+  u.pitch = 1;         // tono natural y firme (más grave se oye apagada en parlantes de TV)
   u.onstart = alEmpezar;
   u.onend = () => { const k = enCurso.indexOf(u); if (k >= 0) enCurso.splice(k, 1); alTerminar(); };
   u.onerror = e => {

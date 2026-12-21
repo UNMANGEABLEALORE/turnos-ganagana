@@ -70,3 +70,17 @@
 .cookie-text strong { font-size: 0.85rem; }
 .cookie-btn { padding: 0.5rem 1.1rem; font-size: 0.8rem; }
 .cookie-icon { font-size: 1.4rem; }
+
+/* Celular: el aviso ocupa poco (2 líneas) y el texto completo se abre con "Ver más" */
+.cookie-mas { display: none; }
+@media (max-width: 700px) {
+  .cookie-banner { padding: .6rem .8rem; }
+  .cookie-banner-content { gap: .5rem; }
+  .cookie-icon { display: none; }
+  .cookie-text strong { font-size: .85rem; }
+  .cookie-text p { font-size: .75rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cookie-banner--abierto .cookie-text p { display: block; -webkit-line-clamp: unset; max-height: 40vh; overflow-y: auto; }
+  .cookie-mas { display: inline-block; background: none; border: 0; padding: .1rem 0; color: var(--gg-yellow); font-weight: 700; font-size: .75rem; text-decoration: underline; cursor: pointer; }
+  .cookie-btns { width: 100%; }
+  .cookie-btns .cookie-btn { flex: 1; padding: .45rem .6rem; }
+}

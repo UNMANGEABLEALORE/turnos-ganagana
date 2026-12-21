@@ -5,6 +5,7 @@ const COOKIE_CONSENT = 'gg_cookie_consent';
 
 export default function CookieBanner() {
   const [visible, setVisible] = useState(false);
+  const [expandido, setExpandido] = useState(false);   // en celular el texto largo va recortado: "Ver más"
 
   useEffect(() => {
     const consent = localStorage.getItem(COOKIE_CONSENT);
@@ -24,14 +25,14 @@ export default function CookieBanner() {
   if (!visible) return null;
 
   return (
-    <div className="cookie-banner" role="dialog" aria-label="Aviso de cookies">
+    <div className={`cookie-banner${expandido ? ' cookie-banner--abierto' : ''}`} role="dialog" aria-label="Aviso de cookies">
       <div className="cookie-banner-content">
         <span className="cookie-icon">🍪</span>
         <div className="cookie-text">
           <strong>Este sitio usa cookies</strong>
           <p>
             Usamos una cookie de sesión esencial (HttpOnly, segura) para mantener tu acceso
-            al panel; sin ella el panel no funciona. El CAPTCHA (Google reCAPTCHA) y el ingreso con
+            al panel y a tu caja; sin ella no funcionan. El CAPTCHA (Google reCAPTCHA) y el ingreso con
             Google pueden usar cookies de esos servicios, y solo leen tu nombre y
             correo con tu autorización expresa en el formulario de acceso. No vendemos ni
             compartimos tus datos. Más información en la{' '}
@@ -40,6 +41,7 @@ export default function CookieBanner() {
               Política de Datos GanaGana
             </a>.
           </p>
+          <button type="button" className="cookie-mas" onClick={() => setExpandido(!expandido)}>{expandido ? 'Ver menos' : 'Ver más'}</button>
         </div>
         <div className="cookie-btns">
           <button className="cookie-btn cookie-btn--accept" onClick={aceptar}>

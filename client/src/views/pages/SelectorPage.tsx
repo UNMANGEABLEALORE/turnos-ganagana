@@ -8,10 +8,21 @@ import '../styles/animaciones.css'; // animaciones de entrada, burbujas y botone
 export default function SelectorPage() {
   const navigate = useNavigate();
   const [total, setTotal] = useState(4);   // cuántas cajas hay (el administrador puede agregar)
+  const [revisando, setRevisando] = useState(true);   // mientras se mira si hay una asesora con sesión
+  // Una asesora con sesión y caja asignada no necesita el selector: se la lleva directo a SU caja
+  useEffect(() => {
+    let vivo = true;
+    fetch(`${SERVER}/api/asesoras/yo`, { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => { const c = j?.asesora?.cajaAsignada; if (vivo && c) navigate(`/caja/${c}`, { replace: true }); else if (vivo) setRevisando(false); })
+      .catch(() => { if (vivo) setRevisando(false); });
+    return () => { vivo = false; };
+  }, [navigate]);
   useEffect(() => {
     fetch(`${SERVER}/api/config`).then(r => r.json()).then(c => { if (c.numCajas) setTotal(c.numCajas); }).catch(() => {});
   }, []);
 
+  if (revisando) return null;
   return (
     <div className="selector-page anim-inicio">
       <div className="selector-card card">

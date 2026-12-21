@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSocket } from '../../controllers/useSocket';
 import { formatTurno, formatoHora12 } from '../../models/formato';
-import { encolarLlamado, cancelarLlamado, alIniciarSerie, avisarSiSeBloquea } from '../../controllers/voz';
+import { encolarLlamado, cancelarLlamado, alIniciarSerie, avisarSiSeBloquea, esperarVoces, hayVozLatina, alCambiarVoces } from '../../controllers/voz';
 import type { TurnoLlamado } from '../../models/types';
 import { hexCajaVivo, textoCajaVivo } from '../../models/cajas';
 import { letras } from '../../controllers/efectos';
@@ -106,6 +106,14 @@ export default function DisplayPage() {
   }
 
   const [sinVoz, setSinVoz] = useState(false);
+  // Chrome y Opera usan las voces de Windows: si el equipo solo tiene voces de España, se avisa cómo poner la latina
+  const [soloEspana, setSoloEspana] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    const revisar = () => esperarVoces(4000).then(v => { if (vivo) setSoloEspana(v.length > 0 && !hayVozLatina()); });
+    revisar(); alCambiarVoces(revisar);
+    return () => { vivo = false; alCambiarVoces(null); };
+  }, []);
   useEffect(() => {
     if (!activado) return;
     // Smart TV: muchos navegadores de televisor no traen voces. Si a los 6 s no hay ninguna, se avisa en pantalla.
@@ -188,6 +196,11 @@ export default function DisplayPage() {
       {sinVoz && (
         <div className="dp-voz-bloqueada dp-sin-voz" role="status">
           🔈 El navegador de este televisor no tiene voz: los turnos se anunciarán solo con la campanilla y en pantalla.
+        </div>
+      )}
+      {soloEspana && !sinVoz && (
+        <div className="dp-voz-bloqueada dp-sin-voz" role="status">
+          🗣 Este equipo solo tiene voces de España. Para voz latina: usa <strong>Microsoft Edge</strong>, o instala en Windows la voz <strong>Español (México)</strong> (Configuración → Hora e idioma → Voz).
         </div>
       )}
       {vozBloqueada && (

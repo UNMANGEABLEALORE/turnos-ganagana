@@ -4,6 +4,9 @@ import PinInput from './PinInput';
 import './AccesoAsesora.css';
 import '../styles/tema-vivo.css';
 type Modo = 'entrar' | 'registro' | 'cambiar' | 'olvide';
+const CLAVE_PENDIENTE = 'gg_solicitud_pendiente';   // nombre de la asesora que se registró y espera aprobación (solo en este equipo)
+const leerPendiente = () => { try { return localStorage.getItem(CLAVE_PENDIENTE) || ''; } catch { return ''; } };
+const guardarPendiente = (v: string) => { try { if (v) localStorage.setItem(CLAVE_PENDIENTE, v); else localStorage.removeItem(CLAVE_PENDIENTE); } catch { /* sin almacenamiento */ } };
 interface Resp { ok: boolean; error?: string; pendiente?: boolean; mensaje?: string; asesora?: AsesoraSesion }
 async function llamar(ruta: string, cuerpo: unknown): Promise<Resp> {
   try {
@@ -29,22 +32,25 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
   const [info, setInfo]     = useState('');
   const [enviando, setEnviando] = useState(false);
   const [pendiente, setPendiente] = useState<AsesoraSesion | null>(null);   // entró, pero debe cambiar el PIN
+  const [esperando, setEsperando] = useState(leerPendiente);   // se registró en este equipo y aún no la han aprobado
+  const terminar = (a: AsesoraSesion) => { guardarPendiente(''); onEntrar(a); };
   const soloNumeros = (v: string) => v.replace(/\D/g, '').slice(0, 10);
   /** Pasa el cursor al siguiente campo: al completar los 10 números de la cédula, o al pulsar Enter (cédulas de 6 a 9 números). */
   const irA = (id: string) => setTimeout(() => document.getElementById(id)?.focus(), 0);
   const alEscribirCedula = (v: string, siguiente: string) => { const n = soloNumeros(v); if (n.length === 10 && cedula.length < 10) irA(siguiente); setCedula(n); setError(''); };
   const alEnterCedula = (e: React.KeyboardEvent, siguiente: string) => { if (e.key === 'Enter' && cedula.length >= 6) { e.preventDefault(); irA(siguiente); } };
   function cambiarModo(m: Modo) { setModo(m); setError(''); setInfo(''); setPin(''); setNuevo(''); }
-  async function entrar(e: React.FormEvent) {
-    e.preventDefault(); if (enviando) return;
+  async function entrar(e: React.FormEvent) { e.preventDefault(); await intentarEntrar(pin); }
+  async function intentarEntrar(pinValor: string) {
+    if (enviando) return;
     if (cedula.length < 6) { setError('Escribe tu cédula (solo números).'); return; }
-    if (pin.length < 4) { setError('Escribe tu PIN de 4 números.'); return; }
+    if (pinValor.length < 4) { setError('Escribe tu PIN de 4 números.'); return; }
     setEnviando(true); setError('');
-    const r = await llamar('entrar', { cedula, clave: pin });
+    const r = await llamar('entrar', { cedula, clave: pinValor });
     setEnviando(false);
     if (!r.ok || !r.asesora) { setError(r.error || 'No se pudo entrar.'); setPin(''); return; }
     if (r.asesora.debeCambiar) { setPendiente(r.asesora); setModo('cambiar'); setNuevo(''); return; }
-    onEntrar(r.asesora);
+    terminar(r.asesora);
   }
   async function registrar(e: React.FormEvent) {
     e.preventDefault(); if (enviando) return;
@@ -57,6 +63,7 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
     setEnviando(false);
     if (!r.ok) { setError(r.error || 'No se pudo enviar la solicitud.'); return; }
     setInfo(r.mensaje || 'Solicitud enviada. Un administrador debe aprobarla.');
+    const primerNombre = nombre.trim().split(/\s+/)[0] || 'tu solicitud'; guardarPendiente(primerNombre); setEsperando(primerNombre);
     setModo('entrar'); setPin(''); setAcepto(false);
   }
   async function olvide(e: React.FormEvent) {
@@ -76,7 +83,7 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
     const r = await llamar('clave', { actual: pin, nueva: nuevo });
     setEnviando(false);
     if (!r.ok) { setError(r.error || 'No se pudo cambiar el PIN.'); return; }
-    onEntrar({ ...pendiente, debeCambiar: false });
+    terminar({ ...pendiente, debeCambiar: false });
   }
   const sub = modo === 'entrar' ? 'Entra con tu cédula y tu PIN' : modo === 'registro' ? 'Tu solicitud la aprueba un administrador'
     : modo === 'olvide' ? 'Avisamos al administrador para que te dé un PIN nuevo' : 'Tu PIN fue restablecido: elige uno nuevo';
@@ -89,13 +96,15 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
         <p className="acceso-sub">{establecimiento ? `${establecimiento} · ` : ''}{sub}</p>
         {motivo && modo === 'entrar' && <p className="acceso-aviso" role="status">{motivo}</p>}
         {info && modo === 'entrar' && <p className="acceso-ok" role="status">✅ {info}</p>}
+        {!info && esperando && modo === 'entrar' && <p className="acceso-aviso" role="status">⏳ {esperando}, tu solicitud sigue pendiente. Cuando el administrador la apruebe, entra aquí con tu cédula y tu PIN.</p>}
         {modo === 'entrar' && (
           <form onSubmit={entrar} noValidate>
             <label htmlFor="acc-ced">Cédula</label>
             <input id="acc-ced" inputMode="numeric" autoComplete="username" value={cedula} disabled={enviando} autoFocus
               onChange={e => alEscribirCedula(e.target.value, 'acc-pin-0')} onKeyDown={e => alEnterCedula(e, 'acc-pin-0')} placeholder="Solo números" />
             <label>PIN de 4 números</label>
-            <PinInput id="acc-pin" etiqueta="PIN" value={pin} masked={!ver} disabled={enviando} onChange={v => { setPin(v); setError(''); }} />
+            <PinInput id="acc-pin" etiqueta="PIN" value={pin} masked={!ver} disabled={enviando}
+              onChange={v => { setPin(v); setError(''); if (v.length === 4 && cedula.length >= 6) intentarEntrar(v); }} />   {/* al escribir el 4.º número se envía solo */}
             <button className="acceso-link acceso-link--chico" type="button" onClick={() => setVer(!ver)}>{ver ? '🙈 Ocultar PIN' : '👁 Ver PIN'}</button>
             {error && <p className="acceso-error" role="alert">{error}</p>}
             <button className="acceso-btn" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
