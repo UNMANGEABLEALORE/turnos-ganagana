@@ -29,11 +29,37 @@ function setCategoriasAyuda(lista) {
   store.guardar();
 }
 /** Configuración pública que se envía a los clientes (pantalla, cajas, admin). */
-/** ¿Las cajas exigen una asesora con sesión? Solo con ASESORAS_OBLIGATORIO=si (se activa cuando ya hay asesoras aprobadas). */
-const asesorasObligatorio = () => /^(si|sí|true|1)$/i.test(String(process.env.ASESORAS_OBLIGATORIO || '').trim());
+// ── Seguridad: exigir sesión de asesora, horario de servicio y red autorizada (los edita el administrador) ──
+/** ¿Las cajas exigen una asesora con sesión? La variable ASESORAS_OBLIGATORIO (si/no) manda sobre lo guardado en el panel. */
+function asesorasObligatorio() {
+  const e = String(process.env.ASESORAS_OBLIGATORIO || '').trim();
+  if (/^(si|sí|true|1)$/i.test(e)) return true;
+  if (/^(no|false|0)$/i.test(e)) return false;
+  return store.datos.config.asesoras_obligatorio === true;
+}
+const asesorasObligatorioForzado = () => /^(si|sí|true|1|no|false|0)$/i.test(String(process.env.ASESORAS_OBLIGATORIO || '').trim());
+function setAsesorasObligatorio(v) { store.datos.config.asesoras_obligatorio = !!v; store.guardar(); }
+const HORARIO_INICIAL = { activo: false, inicio: '05:30', fin: '22:00' };
+function getHorario() { const h = store.datos.config.horario; return { ...HORARIO_INICIAL, ...(h && typeof h === 'object' ? h : {}) }; }
+function setHorario(h) { store.datos.config.horario = { activo: !!h.activo, inicio: h.inicio, fin: h.fin }; store.guardar(); }
+const aMinutos = s => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };
+/** Hora de Colombia (UTC-5, sin horario de verano) en minutos desde la medianoche. */
+const minutosBogota = (ahora = Date.now()) => { const d = new Date(ahora - 5 * 3600_000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+/** ¿El turnero está en horario de servicio? Sin horario activo, siempre. */
+function servicioAbierto(ahora = Date.now()) {
+  const h = getHorario();
+  if (!h.activo) return true;
+  const m = minutosBogota(ahora);
+  return m >= aMinutos(h.inicio) && m < aMinutos(h.fin);
+}
+const hora12 = s => { const [h, m] = String(s).split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
+function mensajeFueraDeServicio() { const h = getHorario(); return `Turnero fuera de servicio. Atendemos de ${hora12(h.inicio)} a ${hora12(h.fin)}`; }
+function getIps() { const v = store.datos.config.ip_permitidas; return { activa: !!(v && v.activa), lista: Array.isArray(v?.lista) ? v.lista : [] }; }
+function setIps(v) { store.datos.config.ip_permitidas = { activa: !!v.activa, lista: v.lista }; store.guardar(); }
 function getConfigPublica() {
   return {
     asesorasObligatorio: asesorasObligatorio(),
+    servicio: { activo: getHorario().activo, inicio: getHorario().inicio, fin: getHorario().fin, abierto: servicioAbierto() },
     establecimiento: getConfig('establecimiento'),
     volumen:         parseFloat(getConfig('volumen')),
     silencio:        getConfig('silencio') === true || getConfig('silencio') === 'true',
@@ -83,4 +109,4 @@ function getSessionSecret() {
 /** 'postgres' si turnos y contador tienen copia permanente en Supabase; 'archivo' si solo están en disco. */
 const dondeSeGuardanTurnos = () => store.dondeGuarda();
 
-module.exports = { asesorasObligatorio, getConfig, setConfig, getConfigPublica, getCategoriasAyuda, setCategoriasAyuda, CATEGORIAS_AYUDA_INICIALES, MAX_CATEGORIAS_AYUDA, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };
+module.exports = { asesorasObligatorio, asesorasObligatorioForzado, setAsesorasObligatorio, getHorario, setHorario, servicioAbierto, mensajeFueraDeServicio, minutosBogota, getIps, setIps, getConfig, setConfig, getConfigPublica, getCategoriasAyuda, setCategoriasAyuda, CATEGORIAS_AYUDA_INICIALES, MAX_CATEGORIAS_AYUDA, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };

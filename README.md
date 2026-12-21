@@ -10,7 +10,7 @@ con reportes, ayuda de las cajas (con ticket automático en GLPI) y alertas al c
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.9** (diciembre de 2026) |
+| Versión actual | **2.10** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -73,9 +73,18 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 
 ## 3. Guía para asesoras (cajas)
 
+**Registrarte (una sola vez)**
+1. Abre el enlace de tu caja (por ejemplo `…/caja/2`) y pulsa **No tengo cuenta · Registrarme**.
+2. Escribe tu **cédula** (solo números), tu **nombre y apellido** y una **clave** de 8 o más caracteres con letras y números.
+   Autoriza el tratamiento de datos y pulsa **Enviar solicitud**. Un administrador debe **aprobarte** antes de que puedas entrar.
+
 **Entrar**
-1. Abre Chrome o Edge y entra al enlace de **tu** caja (por ejemplo `…/caja/2`). Guárdalo en favoritos.
-2. No necesitas usuario ni contraseña. Si otro equipo ya tiene esa caja abierta, verás *"Caja X no disponible"*.
+1. Abre el enlace de **tu** caja (guárdalo en favoritos), escribe tu **cédula y clave** y pulsa **Entrar**.
+   *(Solo si el administrador activó "Exigir cédula y clave"; si no, la caja abre directo.)*
+2. La sesión dura hasta el **cambio de turno (2:00 p. m.)**; a esa hora la caja vuelve a pedir la clave. Pulsa **Salir** (arriba a la derecha) al terminar.
+3. Si otra asesora ya tiene esa caja abierta, verás *"Caja X no disponible"* con su nombre. Una asesora solo puede tener **una** caja a la vez.
+4. ¿Olvidaste la clave? Pide al administrador que la **restablezca**: te da una clave temporal y al entrar eliges una nueva.
+5. Fuera del **horario de servicio** la caja muestra *"Turnero fuera de servicio"* y se reactiva sola cuando abre.
 
 **Llamar al siguiente cliente**
 - Pulsa **📣 Llamar siguiente turno** o la tecla **F9**. Aparece el confeti y el sello *✔ Turno llamado*;
@@ -131,6 +140,13 @@ También con **Google** (solo si tu correo de Google está vinculado en *Mi cuen
 ¿Se te olvidó la contraseña? → [5.1](#51-olvidaste-tu-contraseña).
 Tras varios intentos fallidos hay que esperar unos minutos. La sesión dura 8 horas; usa **🚪 Salir** en equipos compartidos.
 Mientras Render no tenga las claves de Google reCAPTCHA, se entra sin captcha (cómo activarlo: [5.3](#53-activar-el-captcha-google-recaptcha-una-sola-vez)).
+
+**Asesoras y seguridad** (secciones nuevas del panel)
+- **Asesoras:** aprobar o rechazar las solicitudes, desactivar, **restablecer clave** (la temporal se muestra una sola vez) y ver en qué caja está cada una y sus turnos de hoy. La cédula no se guarda: solo se ven los 3 últimos dígitos.
+- **Seguridad y horario:**
+  1. **Exigir cédula y clave** para abrir una caja (pide al menos una asesora aprobada). Con la variable `ASESORAS_OBLIGATORIO=si/no` en Render queda fijo y no se puede cambiar desde el panel.
+  2. **Horario de servicio** (hora de Colombia), por ejemplo 5:30 a. m. a 10:00 p. m. Fuera de horario no se llaman turnos ni se piden ayudas; la TV muestra *Fuera de servicio*. El panel siempre funciona.
+  3. **Red autorizada:** lista de IP de la oficina (o rangos como `190.1.2.0/24`). Con la restricción activa, cajas, TV y registro de asesoras solo funcionan desde esas IP. **Actívala estando en la oficina** y con su IP en la lista (botón *Agregar mi IP*). El panel no se bloquea. Si la oficina no tiene IP fija, no la actives: cuando cambie la IP, las cajas dejarían de funcionar.
 
 **Lo que hay en el panel**
 
@@ -542,6 +558,17 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.10 — diciembre de 2026 · Cuentas de asesoras, horario de servicio y red autorizada
+- **Las asesoras entran con cédula y clave** (registro con aprobación del administrador). La cédula no se guarda: solo una huella cifrada y los 3 últimos dígitos (Ley 1581).
+  La sesión dura hasta el cambio de turno (2:00 p. m., variable `HORA_CAMBIO_TURNO`). Una asesora = una caja; **Salir** la libera al instante.
+  Bloqueo tras 5 intentos fallidos con la misma cédula y límite por IP. El servidor **rechaza** cajas sin sesión (antes cualquiera con el enlace podía llamar turnos).
+- **Panel:** secciones *Asesoras* (aprobar, desactivar, restablecer clave, caja actual y turnos de hoy) y *Seguridad y horario* (exigir sesión, horario de servicio, red autorizada).
+- **Horario de servicio** (por ejemplo 5:30 a. m. – 10:00 p. m., hora de Colombia): fuera de horario no se llaman turnos ni ayudas, la TV muestra *Fuera de servicio* y la caja se reactiva sola al abrir.
+- **Red autorizada:** cajas y TV solo desde las IP de la oficina (se probó que no se puede falsificar con `X-Forwarded-For`).
+- Los turnos y las ayudas guardan **el nombre de la asesora**; llega también en el Telegram de las ayudas.
+- Colección de **Postman** en `herramientas/postman/` (97 pruebas en local, 71 de solo lectura contra Render).
+- Pruebas nuevas: `asesoras.js` (68), `panel.js` (58), `acceso.js` (29, navegador real). Total: **767 pruebas, 0 fallidas**.
+
 ### 2.9 — diciembre de 2026 · Pedir ayuda (reemplaza a "Reportar novedad") y GLPI
 - **Botón 🆘 Ayuda** arriba a la derecha de la caja. La asesora elige el tipo con un toque (y, si quiere, escribe qué pasa): **un solo paso**, sin reportar dos veces.
   Funciona **sin turno en atención**. Aviso fijo: no escribir cédulas ni datos personales del cliente.
@@ -668,6 +695,10 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 ---
 
 ## 15. Pendientes
+- [ ] Pedir a las asesoras que se **registren** en su caja y **aprobarlas** en el panel (*Asesoras*); luego activar **Exigir cédula y clave** (*Seguridad y horario*).
+- [ ] Activar el **horario de servicio** (5:30 a. m. – 10:00 p. m.) en *Seguridad y horario*.
+- [ ] Preguntar al proveedor de internet si la oficina tiene **IP fija**; si sí, activar la **red autorizada** desde la oficina.
+- [ ] Confirmar la hora del cambio de turno (hoy 2:00 p. m.; se cambia con `HORA_CAMBIO_TURNO` en Render).
 
 - [ ] Confirmar que llegó a Telegram "🛰️ Vigilante externo instalado", poner la clave pública en `docs/config.js` y activar GitHub Pages (sección 13.2).
 - [ ] Activar Google: claves en Google Cloud y en Render (sección 5.2); cada administrador vincula su correo en *Mi cuenta*.
@@ -731,10 +762,13 @@ npm run test:rendimiento --prefix server
 | `recuperacion.js` | 89 | 15 s | Acceso, Google, recuperación, sesiones |
 | `ayuda.js` | 45 | 25 s | Pedir ayuda, categorías, migración de la base antigua |
 | `glpi.js` | 28 | 20 s | Integración con GLPI simulado |
+| `asesoras.js` | 68 | 25 s | Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja |
+| `panel.js` | 58 | 15 s | Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada) |
+| `acceso.js` | 29 | 40 s | Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario) |
 | `estres.js` | 38 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
 | `navegador.js` | 68 | 35 s | De punta a punta en un navegador real |
 | `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
-| **Total** | **612** | ≈ 7 min | **0 fallidas** |
+| **Total** | **767** | ≈ 9 min | **0 fallidas** |
 
 ### 17.2 Qué se probó (casos de uso y ataques)
 

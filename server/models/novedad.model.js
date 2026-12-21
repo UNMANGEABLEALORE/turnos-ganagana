@@ -41,7 +41,7 @@ const normalizar = r => ({
   resueltoEn: iso(r.resuelto_en), resueltoPor: r.resuelto_por || '', resueltoNombre: r.resuelto_nombre || '',
   categoria: r.categoria || '', bloquea: r.bloquea == null ? true : !!r.bloquea,        // las antiguas retenían la caja
   atendidaPor: r.atendida_por || '', atendidaNombre: r.atendida_nombre || '', atendidaEn: iso(r.atendida_en),
-  glpiTicket: r.glpi_ticket || '', glpiEstado: r.glpi_estado || ''
+  glpiTicket: r.glpi_ticket || '', glpiEstado: r.glpi_estado || '', asesora: r.asesora || ''
 });
 
 const errorCon = (msg, code) => Object.assign(new Error(msg), { code });
@@ -69,7 +69,7 @@ function guardarArchivo() {
     creado_en: n.creadoEn, actualizado_en: n.actualizadoEn, solucion: n.solucion, revisado_por: n.revisadoPor,
     resuelto_en: n.resueltoEn, resuelto_por: n.resueltoPor, resuelto_nombre: n.resueltoNombre,
     categoria: n.categoria, bloquea: n.bloquea, atendida_por: n.atendidaPor, atendida_nombre: n.atendidaNombre, atendida_en: n.atendidaEn,
-    glpi_ticket: n.glpiTicket, glpi_estado: n.glpiEstado
+    glpi_ticket: n.glpiTicket, glpi_estado: n.glpiEstado, asesora: n.asesora
   }));
   store.guardar();
 }
@@ -101,7 +101,7 @@ const pendientes = () => lista.filter(n => ABIERTOS.has(n.estado)).length;
  * La categoría y si bloquea la caja las decide el servicio con la configuración (la asesora solo elige la categoría).
  * Lanza Error con code: VALIDACION | DUPLICADO | BD
  */
-async function crear({ caja, turno, turnoId, descripcion, categoria, bloquea }) {
+async function crear({ caja, turno, turnoId, descripcion, categoria, bloquea, asesora }) {
   const texto = limpiar(descripcion, MAX_DESCRIPCION + 1);
   if (texto.length > MAX_DESCRIPCION) throw errorCon(`El mensaje no puede pasar de ${MAX_DESCRIPCION} caracteres.`, 'VALIDACION');
   const cat = limpiar(categoria, MAX_CATEGORIA);
@@ -116,8 +116,8 @@ async function crear({ caja, turno, turnoId, descripcion, categoria, bloquea }) 
     if (modoDb) {
       try {
         const r = await db.consulta(
-          `INSERT INTO novedades (turno, turno_id, caja, descripcion, estado, creado_en, actualizado_en, categoria, bloquea)
-           VALUES ($1, $2, $3, $4, 'pendiente', $5, $5, $6, $7) RETURNING *`, [turno ?? null, turnoId ?? null, caja, texto, ahora, cat, bloq]);
+          `INSERT INTO novedades (turno, turno_id, caja, descripcion, estado, creado_en, actualizado_en, categoria, bloquea, asesora)
+           VALUES ($1, $2, $3, $4, 'pendiente', $5, $5, $6, $7, $8) RETURNING *`, [turno ?? null, turnoId ?? null, caja, texto, ahora, cat, bloq, limpiar(asesora, 60)]);
         nueva = normalizar(r.rows[0]);
       } catch (e) {
         console.error('⚠  Ayuda (guardar):', e.code || e.message);
@@ -125,7 +125,7 @@ async function crear({ caja, turno, turnoId, descripcion, categoria, bloquea }) 
       }
     } else {
       nueva = normalizar({ id: (lista.length ? lista[lista.length - 1].id : 0) + 1, turno, turno_id: turnoId, caja,
-        descripcion: texto, estado: 'pendiente', creado_en: ahora, actualizado_en: ahora, categoria: cat, bloquea: bloq });
+        descripcion: texto, estado: 'pendiente', creado_en: ahora, actualizado_en: ahora, categoria: cat, bloquea: bloq, asesora: limpiar(asesora, 60) });
     }
     lista.push(nueva);
     if (!modoDb) guardarArchivo();

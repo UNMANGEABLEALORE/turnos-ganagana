@@ -90,7 +90,7 @@ export default function Ayudas({ recargar, onPendientes, onSesionVencida }: {
             )}
             {lista.map(n => (
               <tr key={n.id} className={`${n.estado === 'pendiente' ? 'nv-fila--pendiente' : ''} ${abierta?.id === n.id ? 'nv-fila--activa' : ''}`}>
-                <td>Caja {n.caja}{n.estado !== 'liberado' && n.bloquea ? ' ⛔' : ''}</td>
+                <td>Caja {n.caja}{n.estado !== 'liberado' && n.bloquea ? ' ⛔' : ''}{n.asesora && <><br /><small>👤 {n.asesora}</small></>}</td>
                 <td><strong className="nv-turno">{turnoTxt(n)}</strong></td>
                 <td className="historial-hora">{hora(n.creadoEn)}</td>
                 <td>{n.categoria || '—'}</td>
@@ -114,7 +114,7 @@ export default function Ayudas({ recargar, onPendientes, onSesionVencida }: {
           <div className="sis-grid">
             <div className="sis-item"><span className="sis-label">Categoría</span><strong>{abierta.categoria || 'Sin categoría (antigua)'}</strong>
               <span className="sis-sub">{cerrada ? 'ya resuelta' : abierta.bloquea ? '⛔ La caja está detenida' : '▶ La caja puede seguir atendiendo'}</span></div>
-            <div className="sis-item"><span className="sis-label">Pedida</span><strong>{hora(abierta.creadoEn)}</strong><span className="sis-sub">por la asesora de la Caja {abierta.caja}</span></div>
+            <div className="sis-item"><span className="sis-label">Pedida</span><strong>{hora(abierta.creadoEn)}</strong><span className="sis-sub">por {abierta.asesora || `la asesora de la Caja ${abierta.caja}`}</span></div>
             <div className="sis-item"><span className="sis-label">Atiende</span><strong>{abierta.atendidaNombre || 'Nadie todavía'}</strong>
               <span className="sis-sub">{abierta.atendidaEn ? `desde ${hora(abierta.atendidaEn)}` : '⏳ esperando'}</span></div>
             {glpi && <div className="sis-item"><span className="sis-label">Ticket de GLPI</span><strong><Ticket n={abierta} /></strong></div>}

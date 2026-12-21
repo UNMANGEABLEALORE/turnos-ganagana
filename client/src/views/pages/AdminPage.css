@@ -767,3 +767,17 @@
 .tg-paso { display: flex; flex-direction: column; gap: 0.6rem; margin: 0.5rem 0; }
 .tg-enlace { display: inline-block; width: fit-content; text-decoration: none; }
 .tg-paso code, .admin-msg-box code { background: rgba(0,0,0,.06); padding: 0.1rem 0.35rem; border-radius: 0.3rem; }
+
+/* Asesoras y seguridad (panel) */
+.as-contador { display: inline-block; background: #B3261E; color: #fff; border-radius: 1rem; padding: 0 .55rem; font-size: .9rem; vertical-align: middle; }
+.as-acciones { display: flex; gap: .4rem; flex-wrap: wrap; }
+.as-temporal { background: #FFFBDA; border: .125rem solid #F2C500; border-radius: .7rem; padding: .8rem 1rem; margin: .6rem 0; }
+.as-temporal code { font-size: 1.3rem; font-weight: 800; letter-spacing: .08rem; background: #fff; padding: .15rem .5rem; border-radius: .4rem; }
+.seg-bloque { border-top: .0625rem solid #d9e7df; padding-top: .8rem; margin-top: .8rem; }
+.seg-bloque h3 { margin: 0 0 .3rem; }
+.seg-check { display: flex; gap: .5rem; align-items: center; font-weight: 700; margin: .4rem 0; }
+.seg-fila { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .4rem 0; }
+.seg-fila input { padding: .45rem .6rem; border: .0625rem solid #b8cfc3; border-radius: .5rem; }
+.seg-nota { font-size: .9rem; color: #555; margin: .3rem 0; }
+.seg-ips { list-style: none; padding: 0; margin: .4rem 0; display: flex; gap: .4rem; flex-wrap: wrap; }
+.seg-ips li { background: #E8FBF0; border-radius: .5rem; padding: .2rem .6rem; display: flex; gap: .4rem; align-items: center; }

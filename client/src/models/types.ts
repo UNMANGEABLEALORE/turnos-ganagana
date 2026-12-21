@@ -45,13 +45,14 @@ export interface Novedad {
   resueltoEn: string | null; resueltoPor: string; resueltoNombre: string;
   categoria: string; bloquea: boolean;
   atendidaPor: string; atendidaNombre: string; atendidaEn: string | null;
-  glpiTicket: string; glpiEstado: '' | 'pendiente' | 'creado' | 'error';
+  glpiTicket: string; glpiEstado: '' | 'pendiente' | 'creado' | 'error'; asesora?: string;
 }
 /** Categoría de ayuda que la asesora puede elegir (la define el administrador). */
 export interface CategoriaAyuda { id: string; nombre: string; bloquea: boolean; exigeTexto: boolean; }
 
 export interface ConfigSistema {
   asesorasObligatorio?: boolean;   // las cajas piden cédula y clave
+  servicio?: { activo: boolean; inicio: string; fin: string; abierto: boolean };   // horario de servicio
   establecimiento: string;
   volumen: number;     // 0..1
   silencio: boolean;
@@ -116,6 +117,10 @@ export interface RespuestaApi<T = Record<string, unknown>> {
 /** Respuesta de los eventos Socket.IO con callback. */
 export interface AckSocket { ok: boolean; error?: string; turno?: number; caja?: number; sesion?: boolean; }
 /** Asesora con sesión abierta (nunca trae la cédula completa). */
+/** Asesora tal como la ve el administrador. */
+export interface AsesoraAdmin { id: number; nombre: string; cedulaFin: string; estado: 'pendiente' | 'activa' | 'inactiva'; debeCambiar: boolean; aprobadaPor: string; ultimoIngreso: string | null; creadoEn: string | null; turnosHoy: number; caja: number | null; }
+/** Estado del panel "Seguridad y horario". */
+export interface SeguridadEstado { ok: boolean; asesorasObligatorio: boolean; forzadoPorEntorno: boolean; asesorasActivas: number; horario: { activo: boolean; inicio: string; fin: string; abierto: boolean }; ip: { activa: boolean; lista: string[] }; tuIp: string; diagnostico?: { forwardedFor: string; cfConnectingIp: string }; error?: string; }
 export interface AsesoraSesion { id: number; nombre: string; cedulaFin: string; estado: string; debeCambiar: boolean; }
 
 export interface FilaActividad { id: number; cuando: string; adminId: number | null; usuario: string; nombre: string; accion: string; detalle: string; ip: string; }

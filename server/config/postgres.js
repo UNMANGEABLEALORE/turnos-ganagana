@@ -107,6 +107,8 @@ const ESQUEMA = [
   `ALTER TABLE novedades ADD COLUMN IF NOT EXISTS atendida_en     TIMESTAMPTZ`,
   `ALTER TABLE novedades ADD COLUMN IF NOT EXISTS glpi_ticket     VARCHAR(30) NOT NULL DEFAULT ''`,
   `ALTER TABLE novedades ADD COLUMN IF NOT EXISTS glpi_estado     VARCHAR(16) NOT NULL DEFAULT ''`,
+  `ALTER TABLE novedades ADD COLUMN IF NOT EXISTS asesora         VARCHAR(60) NOT NULL DEFAULT ''`,   // quién pidió la ayuda
+  `ALTER TABLE turnos    ADD COLUMN IF NOT EXISTS asesora         VARCHAR(60) NOT NULL DEFAULT ''`,   // quién llamó el turno
   // Chats de Telegram que reciben alertas (uno por administrador)
   `CREATE TABLE IF NOT EXISTS telegram_destinos (
      admin_id     INTEGER      PRIMARY KEY,

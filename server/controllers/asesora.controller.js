@@ -78,7 +78,9 @@ const idDe = req => { const n = parseInt(req.params.id); return Number.isInteger
 const noExiste = res => res.status(404).json({ ok: false, error: 'Esa asesora no existe.' });
 function listar(_req, res) {
   const orden = { pendiente: 0, activa: 1, inactiva: 2 };
-  const lista = asesoraModel.listar().map(asesoraModel.publico).sort((a, b) => orden[a.estado] - orden[b.estado] || a.nombre.localeCompare(b.nombre));
+  const turnosHoy = require('../models/turno.model').turnosHoyPorAsesora();
+  const tiempoReal = require('../services/tiempoReal.service');
+  const lista = asesoraModel.listar().map(a => ({ ...asesoraModel.publico(a), turnosHoy: turnosHoy[a.nombre] || 0, caja: tiempoReal.cajaDeAsesora(a.id, '') || null })).sort((a, b) => orden[a.estado] - orden[b.estado] || a.nombre.localeCompare(b.nombre));
   res.json({ ok: true, asesoras: lista });
 }
 async function aprobar(req, res) {

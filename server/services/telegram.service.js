@@ -88,7 +88,7 @@ function textoAyuda(n) {
     : n.glpiEstado === 'pendiente' ? '🎫 Creando el ticket en GLPI…' : '';
   return [
     '🆘 <b>Ayuda pedida en el turnero</b>', '',
-    `🖥 Caja <b>${n.caja}</b> · ${n.turno != null ? `🎟 Turno <b>${formatTurno(n.turno)}</b>` : 'sin turno en atención'}`,
+    `🖥 Caja <b>${n.caja}</b>${n.asesora ? ` · 👤 ${esc(n.asesora)}` : ''} · ${n.turno != null ? `🎟 Turno <b>${formatTurno(n.turno)}</b>` : 'sin turno en atención'}`,
     `📂 ${esc(n.categoria || 'Sin categoría')}`,
     `🕒 ${esc(horaCo(n.creadoEn))}`,
     ...(n.descripcion ? ['', `📝 <i>${esc(n.descripcion)}</i>`] : []),

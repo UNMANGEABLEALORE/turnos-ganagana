@@ -91,7 +91,23 @@ function expulsarAsesora(asesoraId, motivo) {
   if (alguna) emitirPresencia();
   return alguna;
 }
+/** Se empezó a exigir sesión: las cajas abiertas sin asesora vuelven a la pantalla de acceso. */
+function expulsarSinSesion() {
+  let alguna = false;
+  for (const [caja, occ] of Object.entries(ocupacion)) {
+    if (occ.asesoraId) continue;
+    io?.sockets.sockets.get(occ.socketId)?.emit('sesion_asesora_vencida', { motivo: 'Ahora se exige iniciar sesión con tu cédula.' });
+    delete presencia[occ.socketId]; delete ocupacion[caja]; alguna = true;
+  }
+  if (alguna) emitirPresencia();
+}
 const cerrarSesionesDeAsesora = (asesoraId, motivo = 'Tu sesión terminó. Vuelve a entrar con tu cédula.') => expulsarAsesora(asesoraId, motivo);
+// Horario de servicio: al abrir o cerrar, todos los equipos reciben la configuración nueva (revisa cada 20 s)
+let estabaAbierto = configModel.servicioAbierto();
+setInterval(() => {
+  const ahora = configModel.servicioAbierto();
+  if (ahora !== estabaAbierto) { estabaAbierto = ahora; emitir('config_actualizada', configModel.getConfigPublica()); }
+}, 20_000).unref();
 // Cambio de turno: cuando vence la sesión de una asesora, su caja se libera sola (revisa cada 20 s)
 setInterval(() => {
   const t = Date.now();
@@ -131,4 +147,4 @@ function cerrarSesionesDeAdmin(adminId, motivo = 'Tu usuario fue eliminado por e
   emitirPresencia();
 }
 
-module.exports = { cajaDeAsesora, soltarDeSocket, cerrarSesionesDeAsesora, emitirAdmins, emitirACaja, cerrarSesionesDeAdmin, setIo, emitir, emitirPresencia, intentarOcupar, liberarSocket, liberarCaja };
+module.exports = { expulsarSinSesion, cajaDeAsesora, soltarDeSocket, cerrarSesionesDeAsesora, emitirAdmins, emitirACaja, cerrarSesionesDeAdmin, setIo, emitir, emitirPresencia, intentarOcupar, liberarSocket, liberarCaja };

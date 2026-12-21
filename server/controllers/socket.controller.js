@@ -11,6 +11,8 @@ const { presencia, ocupacion } = require('../models/presencia.model');
 const tiempoReal  = require('../services/tiempoReal.service');
 const { adminDeCookie } = require('../middlewares/autenticacion');
 const { sesionDeCookie } = require('../middlewares/sesionAsesora');
+const { ipAutorizada, MENSAJE: MENSAJE_RED } = require('../middlewares/redAutorizada');
+const { ipDeSocket } = require('../utils/ip');
 const { formatTurno } = require('../utils/turno');
 const { esCajaValida } = require('../utils/validaciones');
 
@@ -64,6 +66,8 @@ function registrar(io) {
         }
         tiempoReal.liberarSocket(socket.id);   // si antes tenía otra caja, la suelta
 
+        if ((tipo === 'caja' || tipo === 'pantalla') && !ipAutorizada(ipDeSocket(socket))) return responder({ ok: false, ip: true, error: MENSAJE_RED });
+        if (tipo === 'caja' && !configModel.servicioAbierto()) return responder({ ok: false, fuera: true, error: configModel.mensajeFueraDeServicio() });
         let sesionAs = null;
         if (tipo === 'caja' && configModel.asesorasObligatorio()) {
           sesionAs = sesionDeCookie(socket.handshake.headers.cookie);
@@ -107,6 +111,7 @@ function registrar(io) {
 
     socket.on('llamar_turno', (payload, callback) => {
       const responder = typeof callback === 'function' ? callback : () => {};
+      if (!configModel.servicioAbierto()) return responder({ ok: false, fuera: true, error: configModel.mensajeFueraDeServicio() });
       try {
         const caja = parseInt(payload?.caja);
         if (!esCajaValida(caja, configModel.getNumCajas())) return responder({ ok: false, error: `Esa caja no existe: hay ${configModel.getNumCajas()} cajas.` });
@@ -123,7 +128,7 @@ function registrar(io) {
         if (ahora - ultimoLlamado < ANTIREBOTE_MS) return responder({ ok: false, error: 'Espera un momento antes de llamar otro turno.' });
         ultimoLlamado = ahora;
 
-        const resultado = turnoModel.asignarTurno(caja);
+        const resultado = turnoModel.asignarTurno(caja, occ.asesoraNombre || '');
         io.emit('nuevo_turno', { ...resultado, estado: turnoModel.getEstado() });
         responder({ ok: true, ...resultado });
         console.log(`Turno ${formatTurno(resultado.turno)} → Caja ${caja}`);
@@ -138,6 +143,7 @@ function registrar(io) {
     let ultimaRepeticion = 0;
     socket.on('repetir_turno', (payload, callback) => {
       const responder = typeof callback === 'function' ? callback : () => {};
+      if (!configModel.servicioAbierto()) return responder({ ok: false, fuera: true, error: configModel.mensajeFueraDeServicio() });
       try {
         const caja = parseInt(payload?.caja);
         if (!esCajaValida(caja, configModel.getNumCajas())) return responder({ ok: false, error: `Esa caja no existe: hay ${configModel.getNumCajas()} cajas.` });
@@ -164,6 +170,7 @@ function registrar(io) {
     // La asesora deshace su último turno (el cliente ya pidió confirmación)
     socket.on('devolver_turno', (payload, callback) => {
       const responder = typeof callback === 'function' ? callback : () => {};
+      if (!configModel.servicioAbierto()) return responder({ ok: false, fuera: true, error: configModel.mensajeFueraDeServicio() });
       if (!DEVOLVER_HABILITADO) return responder({ ok: false, error: 'La opción de devolver turno está deshabilitada.' });
       try {
         const caja = parseInt(payload?.caja);
@@ -194,6 +201,7 @@ function registrar(io) {
     let ultimaAyuda = 0;
     socket.on('pedir_ayuda', async (payload, callback) => {
       const responder = typeof callback === 'function' ? callback : () => {};
+      if (!configModel.servicioAbierto()) return responder({ ok: false, fuera: true, error: configModel.mensajeFueraDeServicio() });
       try {
         const caja = parseInt(payload?.caja);
         if (!esCajaValida(caja, configModel.getNumCajas())) return responder({ ok: false, error: `Esa caja no existe: hay ${configModel.getNumCajas()} cajas.` });
@@ -205,7 +213,7 @@ function registrar(io) {
         if (ahora - ultimaAyuda < AYUDA_ESPERA_MS) {
           return responder({ ok: false, error: `Ya pediste ayuda hace un momento. Espera ${Math.ceil((AYUDA_ESPERA_MS - (ahora - ultimaAyuda)) / 1000)} s.` });
         }
-        const n = await ayudaService.pedir({ caja, categoriaId: payload.categoria, texto: payload.texto });
+        const n = await ayudaService.pedir({ caja, categoriaId: payload.categoria, texto: payload.texto, asesora: ocupacion[caja]?.asesoraNombre || '' });
         ultimaAyuda = ahora;
         responder({ ok: true, ayuda: { id: n.id, turno: n.turno, caja: n.caja, categoria: n.categoria, bloquea: n.bloquea, estado: n.estado, creadoEn: n.creadoEn } });
       } catch (err) {

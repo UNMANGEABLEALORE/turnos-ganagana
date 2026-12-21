@@ -19,6 +19,7 @@ function Reloj() {
   return <span className="dp-clock">{hora}</span>;
 }
 
+const horaDoce = (s: string) => { const [h, m] = s.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
 export default function DisplayPage() {
   // Cada turno que llega se pone en la fila de anuncios (aunque lleguen dos seguidos). Lo que ya estaba en pantalla al abrir NO se anuncia.
   const { connected, estado, config } = useSocket({
@@ -177,6 +178,13 @@ export default function DisplayPage() {
 
   return (
     <div className="dp-screen tema-vivo">
+      {config?.servicio?.abierto === false && (
+        <div className="dp-fuera" role="status">
+          <div className="dp-fuera-icono">🌙</div>
+          <h1>Fuera de servicio</h1>
+          <p>Atendemos de {horaDoce(config.servicio.inicio)} a {horaDoce(config.servicio.fin)}</p>
+        </div>
+      )}
       {sinVoz && (
         <div className="dp-voz-bloqueada dp-sin-voz" role="status">
           🔈 El navegador de este televisor no tiene voz: los turnos se anunciarán solo con la campanilla y en pantalla.

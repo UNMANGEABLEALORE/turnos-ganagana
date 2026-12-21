@@ -17,7 +17,7 @@ async function main() {
   fs.mkdirSync(path.join(TMP, 'cred'), { recursive: true });
   const srv = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
     env: { ...process.env, PORT: String(PORT), STORE_PATH: path.join(TMP, 'store.json'), CREDENCIALES_DIR: path.join(TMP, 'cred'), ASESORAS_OBLIGATORIO: 'si',
-      ADMIN_PRINCIPAL_USER: 'Ganaadmin', ADMIN_PRINCIPAL_PASSWORD: 'ClavePrueba9x', DATABASE_URL: '', TELEGRAM_BOT_TOKEN: '', NODE_ENV: 'test' }, stdio: 'ignore' });
+      ADMIN_PRINCIPAL_USER: 'Ganaadmin', ADMIN_PRINCIPAL_PASSWORD: 'ClavePrueba9x', DATABASE_URL: '', TELEGRAM_BOT_TOKEN: '', NODE_ENV: 'test' }, stdio: ['ignore', fs.openSync(path.join(os.tmpdir(), 'acceso-servidor.log'), 'w'), fs.openSync(path.join(os.tmpdir(), 'acceso-servidor.log'), 'a')] });
   const nav = spawn(exe, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${path.join(TMP, 'perfil')}`, '--disable-gpu', '--no-first-run', '--window-size=1100,800', 'about:blank'], { stdio: 'ignore' });
   try {
     for (let i = 0; i < 60; i++) { try { await fetch(`${BASE}/api/estado`); await fetch(`http://localhost:${CDP}/json/version`); break; } catch { await dormir(250); } }
@@ -25,8 +25,14 @@ async function main() {
     const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl);
     await new Promise(r => ws.on('open', r));
     let id = 0; const pend = {};
-    ws.on('message', m => { const d = JSON.parse(m); if (d.id && pend[d.id]) { pend[d.id](d); delete pend[d.id]; } });
-    const cdp = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+    const tramas = [];
+    ws.on('message', m => { const d = JSON.parse(m); if (d.id && pend[d.id]) { pend[d.id](d); delete pend[d.id]; }
+      if (d.method === 'Network.webSocketFrameSent' || d.method === 'Network.webSocketFrameReceived') { const p = String(d.params?.response?.payloadData || ''); if (/identificar|config_actualizada|fuera|^43/.test(p)) tramas.push((d.method.endsWith('Sent') ? '>> ' : '<< ') + p.slice(0, 150)); }
+      if (d.method === 'Runtime.exceptionThrown') tramas.push('EXC ' + JSON.stringify(d.params.exceptionDetails).slice(0, 300));
+      if (d.method === 'Runtime.consoleAPICalled' && /error|warn/.test(d.params.type)) tramas.push('CONSOLE ' + JSON.stringify(d.params.args.map(x => x.value ?? x.description)).slice(0, 300));
+      if (d.method === 'Network.webSocketCreated' || d.method === 'Network.webSocketClosed') tramas.push(d.method); });
+    // Cada orden tiene tiempo límite: si el navegador se queda pensando (p. ej. con la voz de la TV), la prueba sigue y lo reporta
+    const cdp = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); setTimeout(() => { if (pend[i]) { delete pend[i]; r({ result: { result: {} } }); } }, 10000); });
     const evl = async expr => (await cdp('Runtime.evaluate', { expression: expr, returnByValue: true })).result.result.value;
     const texto = async () => (await evl('document.body.innerText')) || '';
     const esperarTexto = async (re, ms = 8000) => { const t0 = Date.now(); let t = ''; while (Date.now() - t0 < ms) { t = await texto(); if (re.test(t)) return t; await dormir(250); } return t; };
@@ -118,6 +124,52 @@ async function main() {
     await clic('Guardar y entrar');
     t = await esperarTexto(/CAJA 1/);
     chk('con la clave nueva entra a la caja', /CAJA 1/.test(t) && /Ana Torres/.test(t), t.slice(0, 160));
+    console.log('\n▶ Panel de administración: aprobar una asesora desde la pantalla');
+    await fetch(`${BASE}/api/asesoras/registro`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1055555555', nombre: 'Carla Mejía', clave: 'Clave1234', consentimiento: true }) });
+    const [ckN, ...ckV] = cookie.split(';')[0].split('=');
+    await cdp('Network.enable');
+    await cdp('Network.setCookie', { name: ckN.trim(), value: ckV.join('='), url: BASE });
+    await cdp('Page.navigate', { url: `${BASE}/admin` });
+    t = await esperarTexto(/Carla Mejía/, 10000);
+    chk('el panel muestra la sección Asesoras con la solicitud pendiente', /Asesoras/i.test(t) && /Carla Mejía/.test(t) && /Por aprobar/i.test(t), t.slice(0, 160));
+    chk('muestra la sección Seguridad y horario', /Seguridad y horario/i.test(t) && /Exigir cédula y clave/i.test(t) && /El servidor ve tu IP como/i.test(t));
+    chk('no muestra la cédula completa', !t.includes('1055555555') && /···555/.test(t));
+    await evl(`document.querySelector('#gestion-asesoras').scrollIntoView()`); await dormir(300);
+    await foto('panel-asesoras.png');
+    await evl(`document.querySelector('#seguridad-horario').scrollIntoView()`); await dormir(300);
+    await foto('panel-seguridad.png');
+    await evl(`[...document.querySelectorAll('#gestion-asesoras button')].find(b => b.innerText.includes('Aprobar')).click()`);
+    t = await esperarTexto(/Carla Mejía aprobada/, 6000);
+    chk('al pulsar Aprobar aparece el aviso y queda activa', /Carla Mejía aprobada/i.test(t) && /Activa/i.test(t), t.slice(0, 200));
+    console.log('\n▶ Fuera del horario de servicio');
+    const hh = new Date(Date.now() - 5 * 3600_000), mm = hh.getUTCHours() * 60 + hh.getUTCMinutes();
+    const cerrado = mm < 720 ? ['20:00', '21:00'] : ['01:00', '02:00'];
+    const rs2 = await fetch(`${BASE}/api/seguridad`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ horario: { activo: true, inicio: cerrado[0], fin: cerrado[1] } }) });
+    chk('el administrador pone un horario que deja el turnero cerrado', rs2.status === 200);
+    // La TV se abre en OTRA pestaña (su voz puede trabar la pestaña principal en el navegador sin ventana) y se cierra al terminar
+    if (process.env.SIN_TV) { console.log('(sin TV)'); } else {
+    const tv = await (await fetch(`http://localhost:${CDP}/json/new?${encodeURIComponent(BASE + '/pantalla')}`, { method: 'PUT' })).json();
+    const wsTv = new WebSocket(tv.webSocketDebuggerUrl); await new Promise(r => wsTv.on('open', r));
+    let idTv = 0; const pendTv = {};
+    wsTv.on('message', m => { const d = JSON.parse(m); if (d.id && pendTv[d.id]) { pendTv[d.id](d); delete pendTv[d.id]; } });
+    const cdpTv = (method, params = {}) => new Promise(r => { const i = ++idTv; pendTv[i] = r; wsTv.send(JSON.stringify({ id: i, method, params })); setTimeout(() => { if (pendTv[i]) { delete pendTv[i]; r({ result: { result: {} } }); } }, 10000); });
+    let tTv = ''; for (let i = 0; i < 30 && !/Fuera de servicio/.test(tTv); i++) { await dormir(300); tTv = (await cdpTv('Runtime.evaluate', { expression: 'document.body ? document.body.innerText : ""', returnByValue: true })).result?.result?.value || ''; }
+    chk('la TV muestra "Fuera de servicio" y el horario', /Fuera de servicio/.test(tTv) && /Atendemos de/.test(tTv), tTv.slice(0, 160));
+    const fotoTv = await cdpTv('Page.captureScreenshot', { format: 'png' });
+    if (fotoTv.result?.data) fs.writeFileSync(path.join(os.tmpdir(), 'tv-fuera.png'), Buffer.from(fotoTv.result.data, 'base64'));
+    wsTv.close(); await fetch(`http://localhost:${CDP}/json/close/${tv.id}`).catch(() => {});
+    await cdp('Page.bringToFront'); await cdp('Emulation.setFocusEmulationEnabled', { enabled: true }); await dormir(300);
+    }
+    await cdp('Page.navigate', { url: `${BASE}/caja/1` });
+    await esperarTexto(/Entra con tu cédula/, 6000);
+    await escribir('#acc-ced', '1055555555'); await escribir('#acc-clave', 'Clave1234'); await clic('Entrar');
+    t = await esperarTexto(/fuera de servicio/i, 8000);
+    chk('la caja avisa que el turnero está fuera de servicio', /fuera de servicio/i.test(t) && /Atendemos de/.test(t), t.slice(0, 200));
+    await fetch(`${BASE}/api/seguridad`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ horario: { activo: false, inicio: '05:30', fin: '22:00' } }) });
+    const t0r = Date.now();
+    for (let i = 0; i < 120; i++) { t = await texto(); if (!/fuera de servicio/i.test(t) && /Turno en atención/i.test(t)) break; await dormir(250); }   // el texto de la caja está detrás del aviso: hay que esperar a que el aviso se quite
+    console.log(`   (se reactivó en ${Math.round((Date.now() - t0r) / 1000)} s)`);
+    chk('al abrir el horario, la caja se reactiva sola, sin recargar', /Turno en atención/i.test(t) && !/fuera de servicio/i.test(t), t.slice(0, 200) + '\n' + tramas.slice(-12).join('\n') + '\nPRESENCIA: ' + JSON.stringify((await (await fetch(`${BASE}/api/presencia`, { headers: { Cookie: cookie } })).json()).cajas?.[1]) + '\nCONECTADO: ' + (await evl('document.querySelector(\'.badge-conn\')?.innerText')) + '\nDIALOGO: ' + (await evl('JSON.stringify(document.querySelector(\'.caja-bloqueo\')?.dataset)')));
     ws.close();
   } catch (e) { chk('la prueba terminó sin excepciones', false, e.stack); }
   nav.kill(); srv.kill();

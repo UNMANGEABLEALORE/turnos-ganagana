@@ -65,14 +65,14 @@ async function guardarCategorias(entrada, admin, ip = '') {
 
 // ── Pedir ayuda (asesora) ────────────────────────────────────────────────────
 /** Lanza Error con code VALIDACION | DUPLICADO | BD. */
-async function pedir({ caja, categoriaId, texto }) {
+async function pedir({ caja, categoriaId, texto, asesora = '' }) {
   const cat = configModel.getCategoriasAyuda().find(c => c.id === categoriaId);
   if (!cat) throw errorCon('Elige qué tipo de ayuda necesitas.', 'VALIDACION');
   const t = novedadModel.limpiar(texto, novedadModel.MAX_DESCRIPCION + 1);
   if (cat.exigeTexto && t.length < 5) throw errorCon('Cuéntanos qué pasa (mínimo 5 caracteres).', 'VALIDACION');
   const actual = turnoModel.turnoActualDeCaja(caja);
   const n = await novedadModel.crear({ caja, turno: actual ? actual.turno : null, turnoId: actual ? actual.id : null,
-    descripcion: t, categoria: cat.nombre, bloquea: cat.bloquea });
+    descripcion: t, categoria: cat.nombre, bloquea: cat.bloquea, asesora });
   difundir();
   tiempoReal.emitirAdmins('novedad_nueva', { id: n.id, turno: n.turno, caja: n.caja, pendientes: novedadModel.pendientes() });
   telegram().alertarAyuda?.(n);

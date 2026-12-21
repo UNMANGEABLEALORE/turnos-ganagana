@@ -9,13 +9,17 @@ const novedades = require('../controllers/novedad.controller');
 const reportes  = require('../controllers/reporte.controller');
 const telegram  = require('../controllers/telegram.controller');
 const { requireAdmin } = require('../middlewares/autenticacion');
+const seguridad = require('../controllers/seguridad.controller');
+const { redAutorizada } = require('../middlewares/redAutorizada');
 
 const router = Router();
 
 // Públicas
-router.get('/estado', turnos.estado);
+router.get('/estado', redAutorizada, turnos.estado);
 router.get('/config', config.obtener);
-router.get('/cajas/estado', cajas.estados);
+router.get('/cajas/estado', redAutorizada, cajas.estados);
+router.get ('/seguridad', requireAdmin, seguridad.obtener);
+router.post('/seguridad', requireAdmin, seguridad.guardar);
 router.get('/salud', sistema.salud);
 
 // Solo administradores

@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react';
+import { api } from '../../controllers/api';
+import type { SeguridadEstado } from '../../models/types';
+/** Seguridad y horario: exigir sesión de asesora, horario de servicio (hora de Colombia) y red autorizada (IP de la oficina). */
+export default function Seguridad({ onSesionVencida }: { onSesionVencida: () => void }) {
+  const [s, setS] = useState<SeguridadEstado | null>(null);
+  const [inicio, setInicio] = useState('05:30');
+  const [fin, setFin] = useState('22:00');
+  const [horarioActivo, setHorarioActivo] = useState(false);
+  const [ips, setIps] = useState<string[]>([]);
+  const [ipActiva, setIpActiva] = useState(false);
+  const [nueva, setNueva] = useState('');
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  function aplicar(d: SeguridadEstado) {
+    setS(d); setInicio(d.horario.inicio); setFin(d.horario.fin); setHorarioActivo(d.horario.activo); setIps(d.ip.lista); setIpActiva(d.ip.activa);
+  }
+  async function cargar() {
+    const r = await api<SeguridadEstado>('/api/seguridad');
+    if (r.status === 401) return onSesionVencida();
+    if (!r.ok) { setError(r.data.error || 'No se pudo cargar.'); return; }
+    aplicar(r.data as unknown as SeguridadEstado);
+  }
+  useEffect(() => { cargar(); }, []);
+  async function guardar(cuerpo: unknown, exito: string) {
+    if (guardando) return;
+    setGuardando(true); setMsg(''); setError('');
+    const r = await api<SeguridadEstado>('/api/seguridad', { method: 'POST', body: cuerpo });
+    setGuardando(false);
+    if (r.status === 401) return onSesionVencida();
+    if (!r.ok) { setError(r.data.error || 'No se pudo guardar.'); return; }
+    aplicar(r.data as unknown as SeguridadEstado); setMsg(exito);
+  }
+  const agregar = (v: string) => { const x = v.trim(); if (x && !ips.includes(x)) setIps([...ips, x]); setNueva(''); };
+  if (!s) return <section className="card admin-section"><h2>Seguridad y horario</h2><p>{error || 'Cargando…'}</p></section>;
+  return (
+    <section className="card admin-section" id="seguridad-horario">
+      <h2>Seguridad y horario</h2>
+      {msg && <p className="admin-msg-box">✅ {msg}</p>}
+      {error && <p className="admin-msg-box admin-msg-box--err">⚠ {error}</p>}
+      <div className="seg-bloque">
+        <h3>1. Inicio de sesión de las asesoras</h3>
+        <p className="admin-warn-txt">Si lo activas, nadie puede abrir una caja sin cédula y clave de una asesora aprobada. Hay <strong>{s.asesorasActivas}</strong> asesora(s) activa(s).</p>
+        <label className="seg-check">
+          <input type="checkbox" checked={s.asesorasObligatorio} disabled={guardando || s.forzadoPorEntorno}
+            onChange={e => guardar({ asesorasObligatorio: e.target.checked }, e.target.checked ? 'Ahora las cajas piden cédula y clave.' : 'Las cajas abren sin pedir cédula.')} />
+          <span>Exigir cédula y clave para abrir una caja</span>
+        </label>
+        {s.forzadoPorEntorno && <p className="seg-nota">Fijado por la variable <code>ASESORAS_OBLIGATORIO</code> del servidor.</p>}
+      </div>
+      <div className="seg-bloque">
+        <h3>2. Horario de servicio (hora de Colombia)</h3>
+        <p className="admin-warn-txt">Fuera de horario las cajas no dejan llamar turnos ni pedir ayuda, y la TV muestra “fuera de servicio”. El panel de administración siempre funciona.</p>
+        <label className="seg-check"><input type="checkbox" checked={horarioActivo} disabled={guardando} onChange={e => setHorarioActivo(e.target.checked)} /><span>Usar horario de servicio</span></label>
+        <div className="seg-fila">
+          <label>Abre <input type="time" value={inicio} onChange={e => setInicio(e.target.value)} disabled={!horarioActivo || guardando} /></label>
+          <label>Cierra <input type="time" value={fin} onChange={e => setFin(e.target.value)} disabled={!horarioActivo || guardando} /></label>
+          <button className="btn-gg-primary" disabled={guardando} onClick={() => guardar({ horario: { activo: horarioActivo, inicio, fin } }, 'Horario guardado.')}>Guardar horario</button>
+        </div>
+        <p className="seg-nota">Ahora mismo: <strong>{s.horario.activo ? (s.horario.abierto ? '🟢 abierto' : '🔴 cerrado') : 'sin horario (siempre abierto)'}</strong></p>
+      </div>
+      <div className="seg-bloque">
+        <h3>3. Red autorizada (IP de la oficina)</h3>
+        <p className="admin-warn-txt">Si la activas, las cajas, la TV y el registro de asesoras solo funcionan desde estas IP. <strong>Actívala estando en la oficina</strong> y con la IP de la oficina en la lista. El panel de administración no se bloquea.</p>
+        <p className="seg-nota">El servidor ve tu IP como: <strong>{s.tuIp}</strong> <button className="btn btn-sky" disabled={guardando || ips.includes(s.tuIp)} onClick={() => agregar(s.tuIp)}>Agregar mi IP</button></p>
+        <ul className="seg-ips">{ips.length === 0 && <li className="seg-nota">Todavía no hay IP en la lista</li>}
+          {ips.map(i => <li key={i}><code>{i}</code> <button className="nv-cerrar" aria-label={`Quitar ${i}`} onClick={() => setIps(ips.filter(x => x !== i))}>✕</button></li>)}</ul>
+        <div className="seg-fila">
+          <input value={nueva} onChange={e => setNueva(e.target.value)} placeholder="190.1.2.3 o 190.1.2.0/24" onKeyDown={e => { if (e.key === 'Enter') agregar(nueva); }} aria-label="Nueva IP" />
+          <button className="btn btn-sky" onClick={() => agregar(nueva)} disabled={!nueva.trim()}>Agregar</button>
+        </div>
+        <label className="seg-check"><input type="checkbox" checked={ipActiva} disabled={guardando} onChange={e => setIpActiva(e.target.checked)} /><span>Solo permitir estas IP</span></label>
+        <button className="btn-gg-primary" disabled={guardando} onClick={() => guardar({ ip: { activa: ipActiva, lista: ips } }, ipActiva ? 'Red autorizada activada.' : 'Lista guardada (restricción apagada).')}>Guardar red autorizada</button>
+      </div>
+    </section>
+  );
+}

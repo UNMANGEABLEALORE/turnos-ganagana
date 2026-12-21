@@ -277,3 +277,9 @@
   box-shadow: 0 0.5rem 1.5rem rgba(0,0,0,.3); animation: flash-in .3s ease both;
 }
 .dp-sin-voz { background: #5c5300; cursor: default; max-width: 90vw; text-align: center; }
+
+/* Fuera del horario de servicio */
+.dp-fuera { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; background: rgba(11, 59, 40, .97); color: #fff; text-align: center; padding: 2rem; }
+.dp-fuera-icono { font-size: 5rem; }
+.dp-fuera h1 { font-size: 3.2rem; margin: 0; color: #FFE500; }
+.dp-fuera p { font-size: 1.6rem; margin: 0; }

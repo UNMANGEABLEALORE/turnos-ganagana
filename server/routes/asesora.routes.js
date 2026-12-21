@@ -4,6 +4,7 @@ const c = require('../controllers/asesora.controller');
 const { requireAdmin } = require('../middlewares/autenticacion');
 const { requireAsesora } = require('../middlewares/sesionAsesora');
 const { limitador } = require('../middlewares/seguridad');
+const { redAutorizada } = require('../middlewares/redAutorizada');
 const router = Router();
 // Express 4 no captura los errores de funciones async: se envuelven para responder 500 sin traza y sin tumbar nada.
 const w = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => {
@@ -14,8 +15,8 @@ const limiteEntrar   = limitador({ max: 8, ventanaMs: 60_000, bloqueoMs: 60_000,
 const limiteRegistro = limitador({ max: 5, ventanaMs: 10 * 60_000, bloqueoMs: 30 * 60_000, grupo: 'asesora-registro' });
 const limiteClave    = limitador({ max: 5, ventanaMs: 60_000, bloqueoMs: 5 * 60_000, grupo: 'asesora-clave' });
 // Públicas
-router.post('/registro', limiteRegistro, w(c.registrar));
-router.post('/entrar',   limiteEntrar,   w(c.entrar));
+router.post('/registro', redAutorizada, limiteRegistro, w(c.registrar));
+router.post('/entrar',   redAutorizada, limiteEntrar,   w(c.entrar));
 router.post('/salir',    c.salir);
 router.get ('/yo',       c.yo);
 router.post('/clave',    limiteClave, requireAsesora, w(c.cambiarClave));

@@ -75,11 +75,13 @@ export function useSocket({ tipo = 'caja', caja = null, habilitado = true, alSes
   const [sinInternet, setSinInternet] = useState<boolean>(typeof navigator !== 'undefined' && navigator.onLine === false);
 
   const hbRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  const desplazadaRef = useRef(false);   // si me quitaron la caja, no la recupero sola al reconectar
+  const desplazadaRef = useRef(false);
+  const fueraRef = useRef(false);   // la caja quedó bloqueada por estar fuera del horario de servicio   // si me quitaron la caja, no la recupero sola al reconectar
 
   const identificar = useCallback(() => {
     if (tipo === 'caja' && !habilitado) return;   // todavía no inició sesión: no se ocupa la caja
     socket.emit('identificar', { tipo, caja, clientId: obtenerClientId() }, (resp?: AckSocket) => {
+      fueraRef.current = !!(resp as { fuera?: boolean } | undefined)?.fuera;
       if (resp?.ok) setBloqueoCaja('');
       else if (tipo === 'caja' && resp?.sesion) asesoraVencidaRef.current?.(resp.error || 'Inicia sesión para usar la caja.');
       else if (tipo === 'caja') setBloqueoCaja(resp?.error || 'No se pudo ocupar la caja');
@@ -115,7 +117,11 @@ export function useSocket({ tipo = 'caja', caja = null, habilitado = true, alSes
       }
     }
 
-    function onConfig(data: ConfigSistema)    { setConfig(data); }
+    function onConfig(data: ConfigSistema)    {
+      setConfig(data);
+      // Abrió el horario de servicio: la caja que estaba bloqueada por horario se vuelve a ocupar sola
+      if (tipo === 'caja' && fueraRef.current && data?.servicio?.abierto && !desplazadaRef.current) { fueraRef.current = false; socket.disconnect(); socket.connect(); }   // reconexión completa: al conectar se vuelve a ocupar la caja
+    }
     function onPresencia(data: Presencia)     { setPresencia(data); }
     function onCajaEstado(data: { caja: number; estado: EstadoCaja }) {
       setCajasEstado(prev => ({ ...prev, [data.caja]: data.estado }));

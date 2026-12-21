@@ -16,6 +16,7 @@ import type { AsesoraSesion } from '../../models/types';
 // Para volver a activarlo basta con cambiar esto a true.
 const DEVOLVER_HABILITADO = false;
 
+const hora12 = (s: string) => { const [h, m] = s.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
 /** Caja en funcionamiento. Con asesora: muestra su nombre y el botón Salir. */
 function CajaOperacion({ asesora, onSalir, onSesionVencida }: {
   asesora: AsesoraSesion | null; onSalir: () => void; onSesionVencida: (motivo: string) => void;
@@ -42,7 +43,9 @@ function CajaOperacion({ asesora, onSalir, onSesionVencida }: {
   const novedadAbierta = ayudaAbierta?.bloquea ? ayudaAbierta : null;
   // Si el administrador quitó esta caja, la pantalla se bloquea aunque el aviso en vivo no haya llegado
   const cajaEliminada = config?.numCajas != null && cajaNum > config.numCajas;
-  const bloqueoCaja = bloqueoServidor || (cajaEliminada ? 'El administrador eliminó esta caja.' : '');
+  const fueraDeServicio = config?.servicio?.abierto === false;
+  const textoFuera = config?.servicio ? `Turnero fuera de servicio. Atendemos de ${hora12(config.servicio.inicio)} a ${hora12(config.servicio.fin)}` : 'Turnero fuera de servicio.';
+  const bloqueoCaja = bloqueoServidor || (cajaEliminada ? 'El administrador eliminó esta caja.' : '') || (fueraDeServicio ? textoFuera : '');
   const estaActiva = cajasEstado?.[cajaNum] !== 'inactiva';
 
   const [ultimoTurno, setUltimoTurno] = useState<number | null>(null);

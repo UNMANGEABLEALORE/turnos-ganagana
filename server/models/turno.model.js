@@ -3,7 +3,7 @@ const store = require('./store');
 const configModel = require('./configuracion.model');
 
 /** Asigna el siguiente turno a una caja. Atómico: Node ejecuta esto sin interrupciones. */
-function asignarTurno(caja) {
+function asignarTurno(caja, asesora = '') {
   const cfg = store.datos.config;
   if (cfg.cajas_estado[caja] !== 'activa') {
     throw Object.assign(new Error(`Caja ${caja} está desactivada por el administrador`), { code: 'NEGOCIO' });
@@ -17,7 +17,7 @@ function asignarTurno(caja) {
   cfg.ultimo_id = id;
   const ahora = new Date();
   historial.push({
-    id, turno, caja,
+    id, turno, caja, asesora: String(asesora || '').slice(0, 60),
     llamado_en: ahora.toLocaleString('es-CO', { hour12: false, timeZone: 'America/Bogota' }),
     ts: ahora.getTime()                              // hora exacta: sirve para depurar a los 7 días
   });
@@ -110,4 +110,11 @@ function fijarContador(n) {
   store.guardar();
 }
 
-module.exports = { turnoActualDeCaja, repetirTurno, devolverTurno, fijarContador, asignarTurno, getHistorial, resetContador, getEstado };
+/** Turnos llamados HOY (día de Colombia) por cada asesora: { 'Ana Torres': 12, ... } */
+function turnosHoyPorAsesora() {
+  const dia = t => Math.floor((t - 5 * 3600_000) / 86_400_000), hoy = dia(Date.now());
+  const r = {};
+  for (const h of store.datos.historial) if (h.asesora && h.ts && dia(h.ts) === hoy) r[h.asesora] = (r[h.asesora] || 0) + 1;
+  return r;
+}
+module.exports = { turnosHoyPorAsesora, turnoActualDeCaja, repetirTurno, devolverTurno, fijarContador, asignarTurno, getHistorial, resetContador, getEstado };

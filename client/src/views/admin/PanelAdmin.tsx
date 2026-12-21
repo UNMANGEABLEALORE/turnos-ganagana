@@ -17,6 +17,8 @@ import FijarNumero from './FijarNumero';
 import CajasAdmin from './CajasAdmin';
 import Actividad from './Actividad';
 import Ayudas from './Ayudas';
+import Asesoras from './Asesoras';
+import Seguridad from './Seguridad';
 import TelegramAlertas from './TelegramAlertas';
 import { listaCajas, colorGG } from '../../models/cajas';
 
@@ -262,6 +264,9 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
         {/* AYUDAS DE LAS CAJAS */}
         <Ayudas recargar={recargaNov + novAbiertas.length} onPendientes={() => {}} onSesionVencida={() => onLogout()} />
 
+        {/* ASESORAS Y SEGURIDAD */}
+        <Asesoras onSesionVencida={() => onLogout()} />
+        <Seguridad onSesionVencida={() => onLogout()} />
         {/* Botón ROJO reset */}
         <section className="card admin-section admin-reset-section">
           <div className="admin-reset-content">

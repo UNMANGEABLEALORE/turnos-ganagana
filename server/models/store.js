@@ -93,13 +93,13 @@ async function leerDeDb() {
   const k = await db.consulta('SELECT datos FROM configuracion WHERE id = 1');
   if (!c.rows.length && !k.rows.length) return null;
   const t = await db.consulta(
-    `SELECT id, turno, caja, llamado_texto, (extract(epoch from llamado_en) * 1000)::double precision AS ts
+    `SELECT id, turno, caja, asesora, llamado_texto, (extract(epoch from llamado_en) * 1000)::double precision AS ts
        FROM turnos WHERE llamado_en > now() - make_interval(days => $1) ORDER BY id DESC LIMIT 2000`, [RETENER_DIAS]);
   const cfg = k.rows[0] ? (typeof k.rows[0].datos === 'string' ? JSON.parse(k.rows[0].datos) : k.rows[0].datos) : {};
   return {
     contador: c.rows.length ? Number(c.rows[0].valor) : null,
     cfg,
-    historial: t.rows.reverse().map(r => ({ id: Number(r.id), turno: r.turno, caja: r.caja, llamado_en: r.llamado_texto || '', ts: Number(r.ts) }))
+    historial: t.rows.reverse().map(r => ({ id: Number(r.id), turno: r.turno, caja: r.caja, asesora: r.asesora || '', llamado_en: r.llamado_texto || '', ts: Number(r.ts) }))
   };
 }
 
@@ -133,8 +133,8 @@ async function subir() {
     [JSON.stringify({ ...resto, sessionSecret: datos.sessionSecret })]);
   for (const r of datos.historial.filter(x => x.id > subidoHasta && x.ts)) {
     await db.consulta(
-      `INSERT INTO turnos (id, turno, caja, llamado_en, llamado_texto) VALUES ($1, $2, $3, to_timestamp($4 / 1000.0), $5)
-       ON CONFLICT (id) DO NOTHING`, [r.id, r.turno, r.caja, r.ts, r.llamado_en]);
+      `INSERT INTO turnos (id, turno, caja, llamado_en, llamado_texto, asesora) VALUES ($1, $2, $3, to_timestamp($4 / 1000.0), $5, $6)
+       ON CONFLICT (id) DO NOTHING`, [r.id, r.turno, r.caja, r.ts, r.llamado_en, r.asesora || '']);
     subidoHasta = Math.max(subidoHasta, r.id);
   }
   for (const id of [...porBorrar]) {                  // turnos devueltos por la asesora
