@@ -25,7 +25,7 @@ async function registrar(req, res) {
     const a = await asesoraModel.crear({ cedula, nombre: formatearNombre(nombre), hash: asesoraModel.hashPin(clave) });
     res.locals.fallo?.();   // cuenta para el límite de registros por IP
     await actividad.registrar(null, 'Solicitud de asesora', `${a.nombre} (cédula ···${a.cedulaFin})`, req.ip);
-    telegram.difundir?.(`🧾 <b>Nueva asesora por aprobar</b>\n${telegram.esc(a.nombre)} · cédula ···${a.cedulaFin}\nApruébala en el panel → Asesoras.`).catch(() => {});
+    telegram.difundir(`🧾 <b>Nueva asesora por aprobar</b>\n${telegram.esc(a.nombre)} · cédula ···${a.cedulaFin}\nApruébala en el panel → Asesoras.`).catch(() => {});
     res.status(201).json({ ok: true, mensaje: 'Solicitud enviada. Un administrador debe aprobarla antes de que puedas entrar.' });
   } catch (e) {
     if (e.code === 'DUPLICADO') return res.status(409).json({ ok: false, error: 'Esa cédula ya está registrada. Si olvidaste tu PIN, usa "¿Olvidaste tu PIN?" o pide al administrador que lo restablezca.' });
@@ -83,7 +83,7 @@ async function olvide(req, res) {
     if (!reciente) {
       await asesoraModel.actualizar(a.id, { claveSolicitada: new Date().toISOString() });
       await actividad.registrar(null, 'Asesora olvidó su PIN', `${a.nombre} (cédula ···${a.cedulaFin})`, req.ip);
-      telegram.difundir?.(`🔑 <b>${telegram.esc(a.nombre)}</b> (cédula ···${a.cedulaFin}) olvidó su PIN.\nConfirma que sea ella y usa <b>Restablecer PIN</b> en el panel → Asesoras.`)?.catch?.(() => {});
+      telegram.difundir(`🔑 <b>${telegram.esc(a.nombre)}</b> (cédula ···${a.cedulaFin}) olvidó su PIN.\nConfirma que sea ella y usa <b>Restablecer PIN</b> en el panel → Asesoras.`)?.catch?.(() => {});
     }
   }
   res.json({ ok: true, mensaje: 'Listo. Si tu cédula está registrada, ya se avisó al administrador: te dará un PIN temporal.' });
@@ -109,7 +109,7 @@ async function cambiarEstado(req, res) {
   const estado = req.body?.estado;
   if (!['activa', 'inactiva'].includes(estado)) return res.status(400).json({ ok: false, error: 'Estado inválido.' });
   await asesoraModel.actualizar(a.id, { estado });
-  if (estado === 'inactiva') { await asesoraModel.cerrarSesionesDe(a.id); require('../services/tiempoReal.service').cerrarSesionesDeAsesora?.(a.id); }
+  if (estado === 'inactiva') { await asesoraModel.cerrarSesionesDe(a.id); require('../services/tiempoReal.service').cerrarSesionesDeAsesora(a.id); }
   await actividad.registrar(req.admin, estado === 'activa' ? 'Activó una asesora' : 'Desactivó una asesora', `${a.nombre} (···${a.cedulaFin})`, req.ip);
   res.json({ ok: true, asesora: asesoraModel.publico(a) });
 }
@@ -120,14 +120,14 @@ async function restablecer(req, res) {
   do { temporal = String(crypto.randomInt(0, 10000)).padStart(4, '0'); } while (asesoraModel.validarPin(temporal));   // PIN temporal de 4 números, no trivial
   await asesoraModel.actualizar(a.id, { hash: asesoraModel.hashPin(temporal), debeCambiar: true, claveSolicitada: null });
   await asesoraModel.cerrarSesionesDe(a.id);
-  require('../services/tiempoReal.service').cerrarSesionesDeAsesora?.(a.id);
+  require('../services/tiempoReal.service').cerrarSesionesDeAsesora(a.id);
   await actividad.registrar(req.admin, 'Restableció el PIN de una asesora', `${a.nombre} (···${a.cedulaFin})`, req.ip);
   res.json({ ok: true, temporal });
 }
 async function eliminar(req, res) {
   const a = asesoraModel.buscarPorId(idDe(req)); if (!a) return noExiste(res);
   await asesoraModel.eliminar(a.id);
-  require('../services/tiempoReal.service').cerrarSesionesDeAsesora?.(a.id);
+  require('../services/tiempoReal.service').cerrarSesionesDeAsesora(a.id);
   await actividad.registrar(req.admin, a.estado === 'pendiente' ? 'Rechazó una solicitud de asesora' : 'Eliminó una asesora', `${a.nombre} (···${a.cedulaFin})`, req.ip);
   res.json({ ok: true });
 }

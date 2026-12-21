@@ -183,8 +183,6 @@ function CajaOperacion({ asesora, onSalir, onSesionVencida }: {
 
   const color = colorCaja(cajaNum);
 
-  // Próximos turnos globales (los más recientes)
-  const ultimos = estado?.ultimos || [];
   const contador = estado?.contador ?? '?';
 
   return (

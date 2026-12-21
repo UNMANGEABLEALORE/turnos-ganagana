@@ -25,4 +25,4 @@ function requireAsesora(req, res, next) {
   req.asesora = s.asesora; req.sesionHuella = s.huella;
   next();
 }
-module.exports = { COOKIE_ASESORA, sesionDeCookie, asesoraDeCookie, iniciarSesion, cerrarSesion, requireAsesora };
+module.exports = { sesionDeCookie, asesoraDeCookie, iniciarSesion, cerrarSesion, requireAsesora };

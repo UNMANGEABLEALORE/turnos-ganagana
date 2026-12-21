@@ -159,4 +159,4 @@ function iniciarRecordatorios() {
 }
 function detener() { clearInterval(timer); timer = null; }
 
-module.exports = { pedir, tomar, resolver, fijarBloqueo, guardarCategorias, validarCategorias, iniciarRecordatorios, detener, intentarGlpi, revisar };
+module.exports = { pedir, tomar, resolver, fijarBloqueo, guardarCategorias, iniciarRecordatorios, detener, revisar };

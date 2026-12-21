@@ -217,7 +217,6 @@ function listar({ estado = '', limite = 200 } = {}) {
 }
 
 module.exports = {
-  iniciar, crear, actualizar, liberar, tomar, cambiarBloqueo, registrarGlpi, listar, buscar,
-  abiertaDeCaja, ayudaAbiertaDeCaja, resumenCajas, pendientes, limpiar,
+  iniciar, crear, actualizar, liberar, tomar, cambiarBloqueo, registrarGlpi, listar, abiertaDeCaja, resumenCajas, pendientes, limpiar,
   ESTADOS, ABIERTOS, MAX_DESCRIPCION, MAX_SOLUCION, MAX_CATEGORIA
 };

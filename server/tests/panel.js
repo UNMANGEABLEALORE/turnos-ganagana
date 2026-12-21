@@ -91,6 +91,9 @@ function arrancar() {
     const cerrado = m < 720 ? ['20:00', '21:00'] : ['01:00', '02:00'];
     r = await admin('POST', '/api/seguridad', { horario: { activo: true, inicio: cerrado[0], fin: cerrado[1] } });
     check('Un horario que ya pasó (o no llega) deja el turnero cerrado', r.status === 200 && r.json.horario.abierto === false, JSON.stringify(r.json.horario));
+    const es = await admin('GET', '/api/estado-sistema');
+    const estxt = JSON.stringify(es.json);
+    check('La vigilancia usa el horario de servicio del panel (no uno fijo aparte)', estxt.includes('"desde":"' + cerrado[0] + '"') && estxt.includes('"hasta":"' + cerrado[1] + '"'), estxt.slice(0, 200));
     r = await emitir(s, 'llamar_turno', { caja: 1 });
     check('Fuera de horario no se puede llamar un turno', r.ok === false && r.fuera === true && /fuera de servicio/i.test(r.error), JSON.stringify(r));
     r = await emitir(s, 'pedir_ayuda', { caja: 1, categoria: 'otro', texto: 'fuera de horario' });

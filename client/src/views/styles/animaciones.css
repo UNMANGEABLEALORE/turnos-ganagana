@@ -38,7 +38,6 @@
 
 /* ═════════════════════════════ PANTALLA PÚBLICA ═════════════════════════════ */
 .tema-vivo .dp-label-top { color: var(--gv-verde); }
-.gv-dos-puntos { display: inline-block; }
 .tema-vivo .dp-caja-pill { position: relative; }
 .gv-punto-vivo { display: inline-block; width: .8em; height: .8em; border-radius: 50%; background: #3CDC7C; margin-right: .5em; vertical-align: -.05em; }
 

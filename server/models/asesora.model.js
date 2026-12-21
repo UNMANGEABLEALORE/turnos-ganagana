@@ -167,7 +167,6 @@ async function cerrarSesionesDe(asesoraId, exceptoHuella = null) {
   for (const [h, s] of [...sesiones]) if (s.asesoraId === asesoraId && h !== exceptoHuella) sesiones.delete(h);
   if (modo === 'postgres') await db.consulta('DELETE FROM asesora_sesiones WHERE asesora_id = $1 AND token_hash <> $2', [asesoraId, exceptoHuella || '']); else guardarSesionesArchivo();
 }
-const totalSesiones = () => sesiones.size;
 /** Cierra TODAS las sesiones de todas las asesoras. Devuelve cuántas había. */
 async function cerrarTodasLasSesiones() {
   const n = sesiones.size; sesiones.clear();
@@ -216,5 +215,5 @@ const publico = a => ({
   id: a.id, nombre: a.nombre, cedulaFin: a.cedulaFin, estado: a.estado, debeCambiar: !!a.debeCambiar, claveSolicitada: a.claveSolicitada || null,
   aprobadaPor: a.aprobadaPor || '', ultimoIngreso: a.ultimoIngreso || null, creadoEn: a.creadoEn || null
 });
-module.exports = { cerrarTodasLasSesiones, validarPin, hashPin, verificarPin, crearSesion, sesionDeToken, cerrarSesionToken, cerrarSesionesDe, totalSesiones, huellaToken, iniciar, listar, buscarPorId, buscarPorCedula, crear, actualizar, eliminar, publico, normalizarCedula,
+module.exports = { cerrarTodasLasSesiones, validarPin, hashPin, verificarPin, crearSesion, sesionDeToken, cerrarSesionToken, cerrarSesionesDe, huellaToken, iniciar, listar, buscarPorId, buscarPorCedula, crear, actualizar, eliminar, publico, normalizarCedula,
   bloqueada, registrarFallo, limpiarFallos, ESTADOS, modo: () => modo };

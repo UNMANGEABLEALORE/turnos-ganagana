@@ -3,7 +3,7 @@
  *
  * Revisa: base de datos (y cuánto tarda), tiempo real (Socket.IO), TV, cajas, memoria, bot de Telegram y ayudas de las cajas.
  * Avisa a los administradores vinculados en Telegram cuando algo FALLA y cuando se RECUPERA.
- * TV y cajas solo se vigilan en horario de atención (6:00 a. m. – 11:00 p. m., hora de Colombia).
+ * TV y cajas solo se vigilan en horario de atención: el horario de servicio del panel si está activo; si no, 6:00 a. m. – 11:00 p. m. (hora de Colombia).
  *
  * Si Render se cae, este vigilante se cae con él: para eso está el vigilante EXTERNO en Supabase
  * (server/database/vigilante.sql), que revisa /api/salud desde fuera.
@@ -16,7 +16,9 @@ const { calcularPresencia } = require('../models/presencia.model');
 const { ahoraLocal } = require('./jornada.service');
 
 const INTERVALO_MS = parseInt(process.env.VIGILANCIA_INTERVALO_MS) || 30_000;
-const HORARIO = { desde: process.env.HORARIO_DESDE || '06:00', hasta: process.env.HORARIO_HASTA || '23:00' };
+const HORARIO_BASE = { desde: process.env.HORARIO_DESDE || '06:00', hasta: process.env.HORARIO_HASTA || '23:00' };
+/** Horario de atención: el del panel (Seguridad y horario) si está activo; si no, HORARIO_DESDE/HASTA (6:00 – 23:00 por defecto). */
+const horarioAtencion = () => { const h = require('../models/configuracion.model').getHorario(); return h.activo ? { desde: h.inicio, hasta: h.fin } : HORARIO_BASE; };
 const HISTORIAL_MAX = Math.ceil(24 * 3600_000 / INTERVALO_MS);   // 24 horas
 const LENTO_MS = 1500;                                            // base de datos lenta
 const MEMORIA_ALTA_MB = 400;                                      // Render gratis tiene 512 MB
@@ -30,7 +32,7 @@ const estadoPrevio = {};          // componente → 'ok' | 'aviso' | 'falla'
 const malasSeguidas = {};         // componente → revisiones seguidas en falla (para no avisar por un parpadeo)
 let temporizador = null;
 
-const enHorario = () => { const h = ahoraLocal().hora; return h >= HORARIO.desde && h < HORARIO.hasta; };
+const enHorario = () => { const h = ahoraLocal().hora, w = horarioAtencion(); return h >= w.desde && h < w.hasta; };
 
 async function revisarBaseDeDatos() {
   if (!db.configurado()) return { estado: 'aviso', detalle: 'Sin DATABASE_URL: los datos están solo en el archivo local (se pierden si Render reinicia).' };
@@ -164,7 +166,7 @@ function resumen() {
 function estado() {
   return {
     ok: true, ultima, eventos, ...resumen(),
-    intervaloSeg: INTERVALO_MS / 1000, horario: HORARIO, encendidoDesde: new Date(INICIO).toISOString(),
+    intervaloSeg: INTERVALO_MS / 1000, horario: horarioAtencion(), encendidoDesde: new Date(INICIO).toISOString(),
     version: require('../package.json').version
   };
 }

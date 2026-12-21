@@ -87,33 +87,11 @@
   width: 5.25rem; height: 5.25rem;
   margin-bottom: 1.125rem;
 }
-.al-logo-gg {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 4rem; height: 4rem;
-  background: linear-gradient(135deg, #016630 0%, #014d24 100%);
-  border-radius: 1.125rem;
-  box-shadow: 0 0.5rem 2rem rgba(1,102,48,0.5);
-  animation: spin-in 0.8s cubic-bezier(0.34,1.56,0.64,1) 0.2s both;
-  position: relative; z-index: 2;
-}
 @keyframes spin-in {
   0%  { opacity:0; transform:rotateY(-180deg) scale(0); }
   100%{ opacity:1; transform:rotateY(0)       scale(1); }
 }
-.al-logo-g1, .al-logo-g2 {
-  font-size: 1.6rem; font-weight: 900; line-height:1;
-}
-.al-logo-g1 { color: #F8E704; }
-.al-logo-g2 { color: #fff; margin-left: 2px; }
 
-.al-logo-ring {
-  position: absolute;
-  border-radius: 50%;
-  border: 2px solid;
-  animation: pulse-ring 2.5s ease infinite;
-}
 .al-ring-1 {
   inset: -0.5rem;
   border-color: rgba(1,102,48,0.4);
@@ -122,10 +100,6 @@
   inset: -1rem;
   border-color: rgba(248,231,4,0.2);
   animation-delay: 0.5s;
-}
-@keyframes pulse-ring {
-  0%,100%{ transform:scale(1);   opacity:1;   }
-  50%    { transform:scale(1.08); opacity:0.4; }
 }
 
 .al-title {
@@ -707,8 +681,6 @@
 .sis-ok   { background: #d4f5e9; color: #0f5132; }
 .sis-warn { background: #fff7c2; color: #5c5300; }
 .sis-h3 { color: #016630; margin: 1rem 0 0.4rem; font-size: 0.95rem; }
-.sis-eventos { list-style: none; margin: 0; padding: 0.6rem 0.8rem; background: #1A382D; color: #e8f2ea; border-radius: 0.6rem;
-  font-family: 'Courier New', monospace; font-size: 0.75rem; line-height: 1.6; max-height: 14rem; overflow-y: auto; }
 
 /* Fijar número, cajas y actividad */
 .fn-fila { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; margin: 0.6rem 0; }

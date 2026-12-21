@@ -10,7 +10,7 @@ Versión actual	2.14 (diciembre de 2026)
 Autor y responsable	J.D.P. — analista y desarrollador de software (pasantía GanaGana)
 En producción	https://turnos-ganagana.onrender.com
 Repositorio	https://github.com/UNMANGEABLEALORE/turnos-ganagana
-Horario de operación	6:00 a. m. – 11:00 p. m. (hora de Colombia)
+Horario de operación	5:30 a. m. – 10:00 p. m. (hora de Colombia; se configura en el panel → Seguridad y horario)
 
 
 CONTENIDO
@@ -337,7 +337,14 @@ PUBLIC_URL	Dirección pública (enlaces de Telegram y regreso desde Google)	Reco
 RECAPTCHA_SITEKEY, RECAPTCHA_SECRET	Google reCAPTCHA v2 en el login y en ¿Olvidaste tu contraseña? (guía en 5.3)	No (sin ellas el captcha está desactivado en Render)
 TELEGRAM_BOT_TOKEN	Alertas por Telegram	No
 GLPI_URL, GLPI_APP_TOKEN, GLPI_USER_TOKEN	Ticket automático en GLPI al pedir ayuda (guía en 5.4). Opcionales: GLPI_ENTIDAD_ID, GLPI_CATEGORIA_ID, GLPI_TIPO	No (sin ellas, GLPI queda apagado)
-GOOGLE_CLIENT_ID/SECRET	Entrar con Google (guía en 5.2). GitHub ya no se usa: GITHUB_CLIENT_* se puede borrar	No
+GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET	Entrar con Google (guía en 5.2). GitHub ya no se usa: GITHUB_CLIENT_* se puede borrar	No
+ASESORAS_OBLIGATORIO	si/no: fija "Exigir cédula y PIN" desde Render (si no existe, se activa desde el panel)	No
+PIN_SECRET, CEDULA_SECRET	Claves propias para cifrar los PIN y las huellas de cédula (si no existen se usa SESSION_SECRET; si cambian, todos los PIN se restablecen)	No
+HORARIO_DESDE, HORARIO_HASTA	Horario en que la vigilancia espera ver la TV y las cajas (06:00–23:00 por defecto; si el panel tiene horario de servicio activo, manda ese)	No
+CORS_ORIGIN	Orígenes extra permitidos (separados por coma); por defecto CORS está cerrado	No
+LIMITE_API_MINUTO, MAX_CONEXIONES_IP	Peticiones por minuto (600) y conexiones en vivo por IP (60) antes de frenar	No
+TZ_TURNERO	Zona horaria del reinicio diario (America/Bogota)	No
+DATABASE_SSL_CA, SSL_KEY, SSL_CERT	Certificado de Supabase / HTTPS propio en red local	No
 ADMIN_PRINCIPAL_USER/NAME/PASSWORD/EMAIL	Administrador inicial si no hay administradores.json	No
 RETENER_TURNOS_DB_DIAS, RETENER_TURNOS_DIAS	Días que se guardan los turnos en la base (365) y en memoria (7)	No
 
@@ -350,6 +357,7 @@ No pongas DATABASE_URL ni TELEGRAM_BOT_TOKEN en tu PC mientras Render esté func
    • Contraseñas cifradas con scrypt; sesión en cookie HttpOnly, firmada, de 8 horas.
    • Bloqueo tras varios intentos fallidos de inicio de sesión (máx. 5 por minuto); los intentos quedan en Actividad.
    • Salir anula la sesión en el servidor: una cookie copiada deja de servir al instante.
+   • Asesoras: cédula + PIN de 4 números. La cédula no se guarda (solo una huella cifrada y los 3 últimos dígitos); el PIN se cifra con scrypt y una clave secreta del servidor; los PIN fáciles están prohibidos; el bloqueo por cédula se alarga (5 min → 30 min → 2 h → 12 h → 24 h). La sesión se guarda en la base de datos (solo la huella del código) y dura hasta Salir (o el cierre automático opcional). Registro con aprobación del administrador, límites por IP, red autorizada opcional y respaldo descargable sin claves.
    • No existe ninguna cuenta fija en el código. Si una cuenta guardada todavía tiene la contraseña que estuvo publicada en el repositorio (cuenta JUAN-PORRAS, v2.5 y anteriores), al arrancar se bloquea con una clave aleatoria; se recupera con Telegram, Google o Restablecer clave desde otro principal.
    • Dependencias: npm audit da 0 vulnerabilidades en servidor y cliente (desde la 2.14: React Router 7, Vite 7, ws actualizado).
    • La sesión lleva una huella de la contraseña: al cambiarla, recuperarla o restablecerla, todas las sesiones anteriores de esa cuenta se cierran.
@@ -501,7 +509,8 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    • Cero vulnerabilidades (npm audit) en servidor y cliente: React Router 6 → 7, Vite 5 → 7 (+ plugin de React 5) y ws actualizado. Se comprobó con las pruebas de navegador real.
    • 🎫 Probar GLPI (panel → Ayudas de las cajas): crea un ticket de PRUEBA y dice el número o en qué paso falló (sin mostrar tokens).
    • Cierre de sesiones al cambio de turno, opcional (panel → Seguridad y horario → 1): apagado por defecto (la sesión dura hasta que ella pulse Salir). Si lo activas, cada día a la hora elegida se cierran todas las sesiones y las cajas piden cédula y PIN (si el servidor estaba reiniciando a esa hora, se cierra apenas vuelva; activarlo después de la hora empieza al día siguiente). También hay Cerrar todas las sesiones ahora.
-   • Pruebas: glpi.js 33 y panel.js 78. Total: 824 pruebas, 0 fallidas.
+   • Limpieza para la entrega: se borró código y estilos que ya no se usaban (imports sobrantes, estilos del logo viejo, exportaciones sin uso, llamadas opcionales que ya siempre existen); la plantilla credenciales/ejemplo.env y la tabla de variables (sección 10) se actualizaron a lo que el código realmente lee; la vigilancia de la TV y las cajas ahora sigue el horario de servicio del panel (antes usaba uno fijo de 6:00–23:00 aparte).
+   • Pruebas: glpi.js 33 y panel.js 79. Total: 825 pruebas, 0 fallidas.
 
 
 2.13 — diciembre de 2026 · PIN de 4 números para las asesoras (registro corto)
@@ -723,12 +732,12 @@ recuperacion.js	89	15 s	Acceso, Google, recuperación, sesiones
 ayuda.js	45	25 s	Pedir ayuda, categorías, migración de la base antigua
 glpi.js	33	20 s	Integración con GLPI simulado
 asesoras.js	95	25 s	Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja
-panel.js	78	15 s	Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada)
+panel.js	79	15 s	Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada)
 acceso.js	34	40 s	Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario)
 estres.js	38	2 min	Pruebas tiranas: carga, fuzzing, ataques, apagón
 navegador.js	68	35 s	De punta a punta en un navegador real
 rendimiento.js	7	55 s	PC 6 veces más lento (todo en uno viejos)
-Total	824	≈ 9 min	0 fallidas
+Total	825	≈ 9 min	0 fallidas
 
 
 17.2 Qué se probó (casos de uso y ataques)
