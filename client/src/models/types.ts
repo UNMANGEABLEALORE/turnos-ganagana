@@ -115,13 +115,13 @@ export interface RespuestaApi<T = Record<string, unknown>> {
 }
 
 /** Respuesta de los eventos Socket.IO con callback. */
-export interface AckSocket { ok: boolean; error?: string; turno?: number; caja?: number; sesion?: boolean; }
+export interface AckSocket { ok: boolean; error?: string; turno?: number; caja?: number; sesion?: boolean; cajaAsignada?: number; }
 /** Asesora con sesión abierta (nunca trae la cédula completa). */
 /** Asesora tal como la ve el administrador. */
-export interface AsesoraAdmin { id: number; nombre: string; cedulaFin: string; estado: 'pendiente' | 'activa' | 'inactiva'; debeCambiar: boolean; claveSolicitada: string | null; aprobadaPor: string; ultimoIngreso: string | null; creadoEn: string | null; turnosHoy: number; caja: number | null; }
+export interface AsesoraAdmin { id: number; nombre: string; cedulaFin: string; estado: 'pendiente' | 'activa' | 'inactiva'; debeCambiar: boolean; claveSolicitada: string | null; cajaAsignada: number | null; aprobadaPor: string; ultimoIngreso: string | null; creadoEn: string | null; turnosHoy: number; caja: number | null; }
 /** Estado del panel "Seguridad y horario". */
 export interface SeguridadEstado { ok: boolean; asesorasObligatorio: boolean; forzadoPorEntorno: boolean; asesorasActivas: number; horario: { activo: boolean; inicio: string; fin: string; abierto: boolean }; ip: { activa: boolean; lista: string[] }; cierreSesiones: { activo: boolean; hora: string }; tuIp: string; diagnostico?: { forwardedFor: string; cfConnectingIp: string }; error?: string; }
-export interface AsesoraSesion { id: number; nombre: string; cedulaFin: string; estado: string; debeCambiar: boolean; }
+export interface AsesoraSesion { id: number; nombre: string; cedulaFin: string; estado: string; debeCambiar: boolean; cajaAsignada: number | null; }
 
 export interface FilaActividad { id: number; cuando: string; adminId: number | null; usuario: string; nombre: string; accion: string; detalle: string; ip: string; }
 export interface ResumenActividad { usuario: string; nombre: string; acciones: number; ultima: string; }

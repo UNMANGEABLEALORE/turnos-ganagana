@@ -11,6 +11,7 @@ const { presencia, ocupacion } = require('../models/presencia.model');
 const tiempoReal  = require('../services/tiempoReal.service');
 const { adminDeCookie } = require('../middlewares/autenticacion');
 const { sesionDeCookie } = require('../middlewares/sesionAsesora');
+const asesoraModel = require('../models/asesora.model');
 const { ipAutorizada, MENSAJE: MENSAJE_RED } = require('../middlewares/redAutorizada');
 const { ipDeSocket } = require('../utils/ip');
 const { formatTurno } = require('../utils/turno');
@@ -72,6 +73,9 @@ function registrar(io) {
         if (tipo === 'caja' && configModel.asesorasObligatorio()) {
           sesionAs = sesionDeCookie(socket.handshake.headers.cookie);
           if (!sesionAs) return responder({ ok: false, sesion: true, error: 'Inicia sesión con tu cédula para usar la caja.' });
+          // Cada asesora tiene SU caja (la primera que abre, o la que le asigna el administrador): no puede usar otra, ni saliendo y volviendo a entrar
+          const suCaja = sesionAs.asesora.cajaAsignada;
+          if (suCaja && suCaja !== caja) return responder({ ok: false, cajaAsignada: suCaja, error: `Tu caja es la Caja ${suCaja}. No puedes usar otra: si necesitas cambiar de caja, pídeselo al administrador.` });
           const otra = tiempoReal.cajaDeAsesora(sesionAs.asesora.id, socket.id);
           if (otra && otra !== caja) return responder({ ok: false, error: `Ya tienes abierta la Caja ${otra}. Ciérrala (Salir) antes de abrir otra.` });
         }
@@ -80,6 +84,7 @@ function registrar(io) {
           if (!clientId) return responder({ ok: false, error: 'Falta identificador del equipo' });
           const r = tiempoReal.intentarOcupar(socket, caja, clientId, sesionAs?.asesora ?? null);
           if (!r.ok) return responder(r);
+          if (sesionAs && !sesionAs.asesora.cajaAsignada) asesoraModel.actualizar(sesionAs.asesora.id, { cajaAsignada: caja }).catch(e => console.error('No se pudo fijar la caja de la asesora:', e.message));
         }
         presencia[socket.id] = { tipo, caja: tipo === 'caja' ? caja : null, lastHB: Date.now(), adminId: admin ? admin.id : null, asesora: sesionAs ? sesionAs.asesora.nombre : '' };
         if (tipo === 'admin') socket.join('admins'); else socket.leave('admins');   // avisos de novedades: solo administradores

@@ -32,7 +32,7 @@ function CajaOperacion({ asesora, onSalir, onSesionVencida }: {
   }
 
   const [resuelta, setResuelta] = useState<{ turno: number | null; solucion: string } | null>(null);   // aviso "tu ayuda fue resuelta"
-  const { connected, sinInternet, estado, config, cajasEstado, llamarTurno, devolverTurno, repetirTurno, pedirAyuda, bloqueoCaja: bloqueoServidor, reintentarCaja, liberarCaja } = useSocket({
+  const { connected, sinInternet, estado, config, cajasEstado, llamarTurno, devolverTurno, repetirTurno, pedirAyuda, bloqueoCaja: bloqueoServidor, cajaAsignada, reintentarCaja, liberarCaja } = useSocket({
     tipo: 'caja', caja: cajaNum,
     alSesionAsesoraVencida: onSesionVencida,
     alNovedadResuelta: d => setResuelta({ turno: d.turno, solucion: d.solucion })
@@ -199,7 +199,8 @@ function CajaOperacion({ asesora, onSalir, onSesionVencida }: {
             </p>
             <div className="caja-bloqueo-btns">
               <button className="btn btn-sky" onClick={reintentarCaja}>🔄 Reintentar</button>
-              <button className="btn btn-peach" onClick={() => navigate('/')}>← Elegir otra caja</button>
+              {!asesora && <button className="btn btn-peach" onClick={() => navigate('/')}>← Elegir otra caja</button>}
+              {asesora && cajaAsignada > 0 && <button className="btn btn-peach" onClick={() => navigate(`/caja/${cajaAsignada}`)}>➡ Ir a mi Caja {cajaAsignada}</button>}
             </div>
           </div>
         </div>
@@ -224,9 +225,9 @@ function CajaOperacion({ asesora, onSalir, onSesionVencida }: {
       )}
       {/* Header */}
       <header className="caja-header">
-        <button className="btn-back" onClick={() => navigate('/')} title="Volver al selector">
-          ← Inicio
-        </button>
+        {asesora
+          ? <span className="btn-back-espacio" aria-hidden="true" />   /* con sesión, la asesora no sale de SU caja */
+          : <button className="btn-back" onClick={() => navigate('/')} title="Volver al selector">← Inicio</button>}
         <div className="caja-header-title">
           <span className="caja-badge">CAJA {cajaNum}</span>
           {config?.establecimiento && (
@@ -388,6 +389,7 @@ function CajaOperacion({ asesora, onSalir, onSesionVencida }: {
  */
 export default function CajaPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const cajaNum = parseInt(id ?? '', 10);
   const [acceso, setAcceso] = useState<'cargando' | 'login' | 'ok'>('cargando');
   const [asesora, setAsesora] = useState<AsesoraSesion | null>(null);
@@ -416,10 +418,14 @@ export default function CajaPage() {
     })();
     return () => { vivo = false; };
   }, []);
+  // Cada asesora tiene SU caja: si abre el enlace de otra, se la lleva a la suya (el servidor también lo impide)
+  const suCaja = asesora?.cajaAsignada ?? 0;
+  useEffect(() => { if (acceso === 'ok' && suCaja && suCaja !== cajaNum) navigate(`/caja/${suCaja}`, { replace: true }); }, [acceso, suCaja, cajaNum, navigate]);
   const cerrar = useCallback((m: string) => { setAsesora(null); setMotivo(m); setAcceso('login'); }, []);
   // Salir: se cierra la sesión en el servidor (la cookie deja de valer) y se reconecta el socket sin sesión
   const salir = useCallback(() => { fetch('/api/asesoras/salir', { method: 'POST' }).catch(() => {}).finally(() => { reconectarSocket(); cerrar(''); }); }, [cerrar]);
   if (acceso === 'cargando') return <div className="tema-vivo acceso-pagina"><p style={{ color: '#fff', margin: 'auto', fontWeight: 800 }}>Cargando…</p></div>;
   if (acceso === 'login') return <AccesoAsesora caja={cajaNum} establecimiento={estab} motivo={motivo} onEntrar={a => { reconectarSocket(); setAsesora(a); setMotivo(''); setAcceso('ok'); }} />;
+  if (suCaja && suCaja !== cajaNum) return null;   // mientras la lleva a su caja
   return <CajaOperacion key={asesora?.id ?? 0} asesora={asesora} onSalir={salir} onSesionVencida={cerrar} />;
 }

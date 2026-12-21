@@ -28,7 +28,7 @@ const huellaCedula = cedula => crypto.createHmac('sha256', clave()).update(Strin
 const deFila = r => ({
   id: r.id, cedulaHash: r.cedula_hash, cedulaFin: r.cedula_fin, nombre: r.nombre, hash: r.clave_hash, estado: r.estado,
   debeCambiar: !!r.debe_cambiar, aprobadaPor: r.aprobada_por || '',
-  claveSolicitada: r.clave_solicitada ? new Date(r.clave_solicitada).toISOString() : null,
+  claveSolicitada: r.clave_solicitada ? new Date(r.clave_solicitada).toISOString() : null, cajaAsignada: r.caja_asignada ?? null,
   ultimoIngreso: r.ultimo_ingreso ? new Date(r.ultimo_ingreso).toISOString() : null,
   creadoEn: r.creado_en ? new Date(r.creado_en).toISOString() : null
 });
@@ -64,7 +64,7 @@ async function crear({ cedula, nombre, hash }) {
   const lista = listar();
   const h = huellaCedula(n);
   if (lista.some(a => a.cedulaHash === h)) { const e = new Error('Esa cédula ya está registrada.'); e.code = 'DUPLICADO'; throw e; }
-  const nuevo = { cedulaHash: h, cedulaFin: n.slice(-3), nombre, hash, estado: 'pendiente', debeCambiar: false, aprobadaPor: '', claveSolicitada: null, ultimoIngreso: null, creadoEn: new Date().toISOString() };
+  const nuevo = { cedulaHash: h, cedulaFin: n.slice(-3), nombre, hash, estado: 'pendiente', debeCambiar: false, aprobadaPor: '', claveSolicitada: null, cajaAsignada: null, ultimoIngreso: null, creadoEn: new Date().toISOString() };
   if (modo === 'postgres') {
     try {
       const r = await db.consulta(
@@ -85,12 +85,13 @@ async function actualizar(id, cambios = {}) {
   const n = {
     estado: cambios.estado ?? a.estado, hash: cambios.hash ?? a.hash, debeCambiar: cambios.debeCambiar ?? a.debeCambiar,
     aprobadaPor: cambios.aprobadaPor ?? a.aprobadaPor, ultimoIngreso: cambios.ultimoIngreso ?? a.ultimoIngreso,
-    claveSolicitada: cambios.claveSolicitada !== undefined ? cambios.claveSolicitada : a.claveSolicitada
+    claveSolicitada: cambios.claveSolicitada !== undefined ? cambios.claveSolicitada : a.claveSolicitada,
+    cajaAsignada: cambios.cajaAsignada !== undefined ? cambios.cajaAsignada : (a.cajaAsignada ?? null)
   };
   if (modo === 'postgres') {
     await db.consulta(
-      'UPDATE asesoras SET estado = $1, clave_hash = $2, debe_cambiar = $3, aprobada_por = $4, ultimo_ingreso = $5, clave_solicitada = $6, actualizado_en = now() WHERE id = $7',
-      [n.estado, n.hash, !!n.debeCambiar, n.aprobadaPor, n.ultimoIngreso, n.claveSolicitada, id]);
+      'UPDATE asesoras SET estado = $1, clave_hash = $2, debe_cambiar = $3, aprobada_por = $4, ultimo_ingreso = $5, clave_solicitada = $6, caja_asignada = $7, actualizado_en = now() WHERE id = $8',
+      [n.estado, n.hash, !!n.debeCambiar, n.aprobadaPor, n.ultimoIngreso, n.claveSolicitada, n.cajaAsignada, id]);
   }
   Object.assign(a, n);
   if (modo !== 'postgres') store.guardar();
@@ -212,7 +213,7 @@ const limpiarFallos = ced => { const n = normalizarCedula(ced); if (n) fallos.de
 setInterval(() => { const t = Date.now(); for (const [h, f] of fallos) if (t - f.ultimo > 24 * 3600_000) fallos.delete(h); }, 10 * 60_000).unref();
 /** Datos que pueden viajar al navegador (nunca el hash ni la huella de la cédula). */
 const publico = a => ({
-  id: a.id, nombre: a.nombre, cedulaFin: a.cedulaFin, estado: a.estado, debeCambiar: !!a.debeCambiar, claveSolicitada: a.claveSolicitada || null,
+  id: a.id, nombre: a.nombre, cedulaFin: a.cedulaFin, estado: a.estado, debeCambiar: !!a.debeCambiar, claveSolicitada: a.claveSolicitada || null, cajaAsignada: a.cajaAsignada ?? null,
   aprobadaPor: a.aprobadaPor || '', ultimoIngreso: a.ultimoIngreso || null, creadoEn: a.creadoEn || null
 });
 module.exports = { cerrarTodasLasSesiones, validarPin, hashPin, verificarPin, crearSesion, sesionDeToken, cerrarSesionToken, cerrarSesionesDe, huellaToken, iniciar, listar, buscarPorId, buscarPorCedula, crear, actualizar, eliminar, publico, normalizarCedula,

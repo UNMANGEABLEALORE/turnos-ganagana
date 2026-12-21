@@ -71,6 +71,7 @@ export function useSocket({ tipo = 'caja', caja = null, habilitado = true, alSes
   const [presencia,   setPresencia]   = useState<Presencia | null>(null);
   const [cajasEstado, setCajasEstado] = useState<Record<number, EstadoCaja>>({ 1: 'activa', 2: 'activa', 3: 'activa', 4: 'activa' });
   const [bloqueoCaja, setBloqueoCaja] = useState<string>('');
+  const [cajaAsignada, setCajaAsignada] = useState<number>(0);   // la caja de esta asesora, si intentó usar otra
   // Internet del propio equipo (distinto de "conectado al servidor": el servidor puede caerse con internet y viceversa)
   const [sinInternet, setSinInternet] = useState<boolean>(typeof navigator !== 'undefined' && navigator.onLine === false);
 
@@ -82,6 +83,7 @@ export function useSocket({ tipo = 'caja', caja = null, habilitado = true, alSes
     if (tipo === 'caja' && !habilitado) return;   // todavía no inició sesión: no se ocupa la caja
     socket.emit('identificar', { tipo, caja, clientId: obtenerClientId() }, (resp?: AckSocket) => {
       fueraRef.current = !!(resp as { fuera?: boolean } | undefined)?.fuera;
+      setCajaAsignada(resp?.cajaAsignada ?? 0);
       if (resp?.ok) setBloqueoCaja('');
       else if (tipo === 'caja' && resp?.sesion) asesoraVencidaRef.current?.(resp.error || 'Inicia sesión para usar la caja.');
       else if (tipo === 'caja') setBloqueoCaja(resp?.error || 'No se pudo ocupar la caja');
@@ -252,5 +254,5 @@ export function useSocket({ tipo = 'caja', caja = null, habilitado = true, alSes
   function liberarCaja() { desplazadaRef.current = false; setBloqueoCaja(''); if (socket.connected) socket.emit('liberar_caja', {}); }
   function reintentarCaja() { desplazadaRef.current = false; if (socket.connected) identificar(); }
 
-  return { connected, sinInternet, estado, config, presencia, cajasEstado, llamarTurno, devolverTurno, repetirTurno, pedirAyuda, bloqueoCaja, reintentarCaja, liberarCaja };
+  return { connected, sinInternet, estado, config, presencia, cajasEstado, llamarTurno, devolverTurno, repetirTurno, pedirAyuda, bloqueoCaja, cajaAsignada, reintentarCaja, liberarCaja };
 }

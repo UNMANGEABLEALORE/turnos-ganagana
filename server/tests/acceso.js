@@ -100,6 +100,13 @@ async function main() {
     chk('y la caja vuelve a conectarse', /Conectada/.test(t));
     t = await esperarTexto(/Turno en atención\s*\n?\s*A00/i, 4000);
     chk('y muestra su turno actual (A00), no ---', /Turno en atención\s*\n?\s*A00/i.test(t), t.slice(0, 200));
+    console.log('\n▶ Cada asesora tiene SU caja');
+    await cdp('Page.navigate', { url: `${BASE}/caja/2` });
+    await dormir(2500);
+    const rutaAjena = await evl('location.pathname');
+    t = await esperarTexto(/CAJA 1/);
+    chk('al abrir el enlace de otra caja, la lleva a la suya (Caja 1)', rutaAjena === '/caja/1' && /CAJA 1/.test(t), rutaAjena + ' · ' + t.slice(0, 100));
+    chk('con sesión abierta no se ve "← Inicio": no puede dejar su caja', !/Inicio/.test(t), t.slice(0, 120));
     console.log('\n▶ Otra asesora no puede abrir la misma caja');
     const b = await fetch(`${BASE}/api/asesoras/registro`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1012345678', nombre: 'Beatriz Ruiz', clave: '4827', consentimiento: true }) });
     const lista2 = (await (await fetch(`${BASE}/api/asesoras`, { headers: { Cookie: cookie } })).json()).asesoras;

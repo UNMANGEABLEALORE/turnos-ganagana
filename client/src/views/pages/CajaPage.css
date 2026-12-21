@@ -255,6 +255,7 @@ kbd {
 .caja-warn--ok { background: #dff5e6; color: #0d4a24; }
 .caja-hoy { margin-top: .5rem; font-size: .95rem; color: #2A5747; }
 
+.btn-back-espacio { display: inline-block; min-width: 5.5rem; }
 /* Asesora con sesión: nombre y botón Salir (arriba a la derecha) */
 .caja-asesora { font-weight: 800; font-size: .9rem; color: #fff; background: rgba(255,255,255,.16); padding: .3rem .7rem; border-radius: 1rem; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn-salir-asesora { font-weight: 800; font-size: .85rem; padding: .35rem .8rem; border-radius: .6rem; border: .125rem solid rgba(255,255,255,.6); background: transparent; color: #fff; cursor: pointer; }

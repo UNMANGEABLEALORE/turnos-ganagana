@@ -1,7 +1,7 @@
 # Colección de Postman — Turnero GanaGana
 
 Archivos:
-- `turnero.postman_collection.json` → la colección (68 peticiones, 125 comprobaciones automáticas).
+- `turnero.postman_collection.json` → la colección (69 peticiones, 127 comprobaciones automáticas).
 - `local.postman_environment.json` → entorno **Local** (`http://localhost:3001`).
 - `render.postman_environment.json` → entorno **Render** (`https://turnos-ganagana.onrender.com`).
 

@@ -10,6 +10,7 @@ const actividad = require('../models/actividad.model');
 const sesionAsesora = require('../middlewares/sesionAsesora');
 const { validarNombreReal, formatearNombre } = require('../utils/validaciones');
 const telegram = require('../services/telegram.service');
+const configModel = require('../models/configuracion.model');
 const cedulaDe = req => asesoraModel.normalizarCedula(req.body?.cedula);
 /** POST /api/asesoras/registro — queda "pendiente" hasta que un administrador la apruebe. */
 async function registrar(req, res) {
@@ -98,6 +99,18 @@ function listar(_req, res) {
   const lista = asesoraModel.listar().map(a => ({ ...asesoraModel.publico(a), turnosHoy: turnosHoy[a.nombre] || 0, caja: tiempoReal.cajaDeAsesora(a.id, '') || null })).sort((a, b) => orden[a.estado] - orden[b.estado] || a.nombre.localeCompare(b.nombre));
   res.json({ ok: true, asesoras: lista });
 }
+/** POST /api/asesoras/:id/caja { caja: n | null } — el administrador cambia (o quita) la caja de una asesora. */
+async function asignarCaja(req, res) {
+  const a = asesoraModel.buscarPorId(idDe(req)); if (!a) return noExiste(res);
+  const v = req.body?.caja;
+  const total = configModel.getNumCajas();
+  if (v !== null && !(Number.isInteger(v) && v >= 1 && v <= total)) return res.status(400).json({ ok: false, error: `La caja debe ser un número de 1 a ${total}, o vacío para quitarla.` });
+  await asesoraModel.actualizar(a.id, { cajaAsignada: v });
+  const abierta = require('../services/tiempoReal.service').cajaDeAsesora(a.id, '');
+  if (abierta && abierta !== v) require('../services/tiempoReal.service').cerrarSesionesDeAsesora(a.id, 'El administrador cambió tu caja. Entra de nuevo con tu cédula y PIN.');
+  await actividad.registrar(req.admin, 'Cambió la caja de una asesora', `${a.nombre} (···${a.cedulaFin}): ${v ? 'Caja ' + v : 'sin caja asignada'}`, req.ip);
+  res.json({ ok: true, asesora: asesoraModel.publico(a) });
+}
 async function aprobar(req, res) {
   const a = asesoraModel.buscarPorId(idDe(req)); if (!a) return noExiste(res);
   await asesoraModel.actualizar(a.id, { estado: 'activa', aprobadaPor: req.admin.nombre });
@@ -131,4 +144,4 @@ async function eliminar(req, res) {
   await actividad.registrar(req.admin, a.estado === 'pendiente' ? 'Rechazó una solicitud de asesora' : 'Eliminó una asesora', `${a.nombre} (···${a.cedulaFin})`, req.ip);
   res.json({ ok: true });
 }
-module.exports = { olvide, registrar, entrar, salir, yo, cambiarClave, listar, aprobar, cambiarEstado, restablecer, eliminar };
+module.exports = { asignarCaja, olvide, registrar, entrar, salir, yo, cambiarClave, listar, aprobar, cambiarEstado, restablecer, eliminar };

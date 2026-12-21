@@ -27,6 +27,7 @@ router.post('/clave',    limiteClave, requireAsesora, w(c.cambiarClave));
 router.get   ('/',                 requireAdmin, c.listar);
 router.post  ('/:id/aprobar',      requireAdmin, w(c.aprobar));
 router.post  ('/:id/estado',       requireAdmin, w(c.cambiarEstado));
+router.post  ('/:id/caja',         requireAdmin, w(c.asignarCaja));
 router.post  ('/:id/restablecer',  requireAdmin, w(c.restablecer));
 router.delete('/:id',              requireAdmin, w(c.eliminar));
 module.exports = router;

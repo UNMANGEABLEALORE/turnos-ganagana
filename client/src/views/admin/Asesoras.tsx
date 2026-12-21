@@ -10,6 +10,8 @@ export default function Asesoras({ onSesionVencida }: { onSesionVencida: () => v
   const [error, setError] = useState('');
   const [temporal, setTemporal] = useState<{ nombre: string; clave: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [numCajas, setNumCajas] = useState(4);
+  useEffect(() => { fetch('/api/config').then(r => r.json()).then(c => { if (typeof c?.numCajas === 'number') setNumCajas(c.numCajas); }).catch(() => {}); }, []);
   async function cargar() {
     const r = await api<{ asesoras: AsesoraAdmin[] }>('/api/asesoras');
     if (r.status === 401) return onSesionVencida();
@@ -34,7 +36,7 @@ export default function Asesoras({ onSesionVencida }: { onSesionVencida: () => v
       <h2>Asesoras{pendientes > 0 && <span className="as-contador" title="Solicitudes por aprobar"> {pendientes}</span>}</h2>
       <p className="admin-warn-txt">
         Cada asesora entra a su caja con <strong>cédula y PIN de 4 números</strong>. Cuando alguien se registra aparece aquí <strong>por aprobar</strong>.
-        La cédula no se guarda: solo se ven los 3 últimos dígitos. Si una asesora olvida su PIN, pulsa <strong>¿Olvidaste tu PIN?</strong> en su caja y aquí aparece <strong>🔑 Pidió restablecer su PIN</strong> (y te llega a Telegram): confirma que sea ella y usa <strong>Restablecer PIN</strong>. La sesión de cada asesora se queda abierta hasta que pulse <strong>Salir</strong>.
+        La cédula no se guarda: solo se ven los 3 últimos dígitos. <strong>Cada asesora tiene SU caja</strong>: la primera que abre queda como suya y no puede usar otra (ni saliendo y volviendo a entrar); para cambiársela usa la lista <strong>Su caja</strong>. Si una asesora olvida su PIN, pulsa <strong>¿Olvidaste tu PIN?</strong> en su caja y aquí aparece <strong>🔑 Pidió restablecer su PIN</strong> (y te llega a Telegram): confirma que sea ella y usa <strong>Restablecer PIN</strong>. La sesión de cada asesora se queda abierta hasta que pulse <strong>Salir</strong>.
       </p>
       {msg && <p className="admin-msg-box">✅ {msg}</p>}
       {error && <p className="admin-msg-box admin-msg-box--err">⚠ {error}</p>}
@@ -47,15 +49,22 @@ export default function Asesoras({ onSesionVencida }: { onSesionVencida: () => v
       )}
       <div className="historial-table-wrap">
         <table className="historial-table nv-tabla">
-          <thead><tr><th>Nombre</th><th>Cédula</th><th>Estado</th><th>Caja ahora</th><th>Turnos hoy</th><th>Último ingreso</th><th></th></tr></thead>
+          <thead><tr><th>Nombre</th><th>Cédula</th><th>Estado</th><th>Caja ahora</th><th>Su caja</th><th>Turnos hoy</th><th>Último ingreso</th><th></th></tr></thead>
           <tbody>
-            {lista.length === 0 && <tr><td colSpan={7} className="historial-empty">Todavía no hay asesoras registradas</td></tr>}
+            {lista.length === 0 && <tr><td colSpan={8} className="historial-empty">Todavía no hay asesoras registradas</td></tr>}
             {lista.map(a => (
               <tr key={a.id} className={a.estado === 'pendiente' || a.claveSolicitada ? 'nv-fila--pendiente' : ''}>
                 <td><strong>{a.nombre}</strong></td>
                 <td>···{a.cedulaFin}</td>
                 <td>{ETIQUETA[a.estado]}{a.debeCambiar ? ' · debe cambiar PIN' : ''}{a.claveSolicitada && <><br /><strong title={`Pedida: ${hora(a.claveSolicitada)}`}>🔑 Pidió restablecer su PIN</strong></>}</td>
                 <td>{a.caja ? `Caja ${a.caja}` : '—'}</td>
+                <td>
+                  <select value={a.cajaAsignada ?? ''} disabled={ocupado} aria-label={`Caja asignada a ${a.nombre}`} title="La asesora solo puede usar esta caja"
+                    onChange={e => accion(a, '/caja', 'POST', { caja: e.target.value === '' ? null : Number(e.target.value) }, e.target.value === '' ? `${a.nombre} queda sin caja fija (la primera que abra será la suya).` : `${a.nombre} ahora es de la Caja ${e.target.value}.`)}>
+                    <option value="">Sin asignar</option>
+                    {Array.from({ length: numCajas }, (_, i) => i + 1).map(n => <option key={n} value={n}>Caja {n}</option>)}
+                  </select>
+                </td>
                 <td>{a.turnosHoy}</td>
                 <td className="historial-hora">{hora(a.ultimoIngreso)}</td>
                 <td className="as-acciones">

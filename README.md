@@ -10,7 +10,7 @@ con reportes, ayuda de las cajas (con ticket automático en GLPI) y alertas al c
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.14** (diciembre de 2026) |
+| Versión actual | **2.15** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -82,7 +82,8 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 1. Abre el enlace de **tu** caja (guárdalo en favoritos), escribe tu **cédula y tu PIN de 4 números** y pulsa **Entrar**.
    *(Solo si el administrador activó "Exigir cédula y PIN"; si no, la caja abre directo.)*
 2. La sesión **se queda abierta** (aunque cierres el navegador o apagues el equipo) hasta que pulses **Salir** (arriba a la derecha). Si compartes equipo con otra asesora, **pulsa Salir al terminar tu turno**: si no, la que llegue entra con tu nombre.
-3. Si otra asesora ya tiene esa caja abierta, verás *"Caja X no disponible"* con su nombre. Una asesora solo puede tener **una** caja a la vez.
+3. **Cada asesora tiene SU caja:** la primera que abres queda como la tuya y **no puedes usar otra** (ni saliendo y volviendo a entrar). Si abres el enlace de otra caja, el sistema te lleva a la tuya y, con tu sesión abierta, no aparece el botón *← Inicio*. Para cambiarte de caja, pídeselo al administrador.
+   Si otra asesora tiene tu caja abierta, verás *"Caja X no disponible"* con su nombre.
 4. ¿Olvidaste el PIN? Pulsa **¿Olvidaste tu PIN?**, escribe tu cédula y se avisa al administrador (panel y Telegram). Él confirma que eres tú y te da un **PIN temporal**; al entrar eliges uno nuevo.
 5. Fuera del **horario de servicio** la caja muestra *"Turnero fuera de servicio"* y se reactiva sola cuando abre.
 
@@ -142,7 +143,7 @@ Tras varios intentos fallidos hay que esperar unos minutos. La sesión dura 8 ho
 Mientras Render no tenga las claves de Google reCAPTCHA, se entra sin captcha (cómo activarlo: [5.3](#53-activar-el-captcha-google-recaptcha-una-sola-vez)).
 
 **Asesoras y seguridad** (secciones nuevas del panel)
-- **Asesoras:** aprobar o rechazar las solicitudes, desactivar, **restablecer PIN** (el temporal se muestra una sola vez) y ver en qué caja está cada una y sus turnos de hoy. La cédula no se guarda: solo se ven los 3 últimos dígitos.
+- **Asesoras:** aprobar o rechazar las solicitudes, asignar o cambiar **su caja** (lista *Su caja*; vacía = la primera que abra será la suya), desactivar, **restablecer PIN** (el temporal se muestra una sola vez) y ver en qué caja está cada una y sus turnos de hoy. La cédula no se guarda: solo se ven los 3 últimos dígitos.
 - **Seguridad y horario:**
   1. **Exigir cédula y PIN** para abrir una caja (pide al menos una asesora aprobada). Con la variable `ASESORAS_OBLIGATORIO=si/no` en Render queda fijo y no se puede cambiar desde el panel.
   2. **Horario de servicio** (hora de Colombia), por ejemplo 5:30 a. m. a 10:00 p. m. Fuera de horario no se llaman turnos ni se piden ayudas; la TV muestra *Fuera de servicio*. El panel siempre funciona.
@@ -568,6 +569,12 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.15 — diciembre de 2026 · Cada asesora tiene SU caja
+- **La primera caja que abre una asesora queda como la suya y no puede usar otra**, ni saliendo y volviendo a iniciar sesión (antes solo se impedía tener dos abiertas a la vez, y al salirse de la 1 podía abrir la 2).
+  Si abre el enlace de otra caja, la pantalla la lleva a la suya; con sesión abierta no se muestra *← Inicio*; el servidor también lo rechaza ("Tu caja es la Caja N…").
+- El administrador puede **asignar, cambiar o quitar** la caja de cada asesora desde el panel (*Asesoras → Su caja*); si estaba abierta en otra caja, sale de ella con un aviso.
+- Pruebas: `asesoras.js` 112 y `acceso.js` 36. Total: **844 pruebas, 0 fallidas**.
+
 ### 2.14 — diciembre de 2026 · Dependencias al día, botón Probar GLPI y cierre de sesiones opcional
 - **Cero vulnerabilidades** (`npm audit`) en servidor y cliente: React Router 6 → 7, Vite 5 → 7 (+ plugin de React 5) y `ws` actualizado. Se comprobó con las pruebas de navegador real.
 - **🎫 Probar GLPI** (panel → *Ayudas de las cajas*): crea un ticket de PRUEBA y dice el número o en qué paso falló (sin mostrar tokens).
@@ -611,7 +618,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 - **Horario de servicio** (por ejemplo 5:30 a. m. – 10:00 p. m., hora de Colombia): fuera de horario no se llaman turnos ni ayudas, la TV muestra *Fuera de servicio* y la caja se reactiva sola al abrir.
 - **Red autorizada:** cajas y TV solo desde las IP de la oficina (se probó que no se puede falsificar con `X-Forwarded-For`).
 - Los turnos y las ayudas guardan **el nombre de la asesora**; llega también en el Telegram de las ayudas.
-- Colección de **Postman** en `herramientas/postman/` (125 comprobaciones en local, 85 de solo lectura contra Render; ver herramientas/postman/LEEME.md).
+- Colección de **Postman** en `herramientas/postman/` (127 comprobaciones en local, 85 de solo lectura contra Render; ver herramientas/postman/LEEME.md).
 - Pruebas nuevas: `asesoras.js` (68), `panel.js` (58), `acceso.js` (29, navegador real). Total: **767 pruebas, 0 fallidas**.
 
 ### 2.9 — diciembre de 2026 · Pedir ayuda (reemplaza a "Reportar novedad") y GLPI
@@ -812,13 +819,13 @@ npm run test:rendimiento --prefix server
 | `recuperacion.js` | 89 | 15 s | Acceso, Google, recuperación, sesiones |
 | `ayuda.js` | 45 | 25 s | Pedir ayuda, categorías, migración de la base antigua |
 | `glpi.js` | 33 | 20 s | Integración con GLPI simulado |
-| `asesoras.js` | 95 | 25 s | Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja |
+| `asesoras.js` | 112 | 25 s | Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja |
 | `panel.js` | 79 | 15 s | Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada) |
-| `acceso.js` | 34 | 40 s | Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario) |
+| `acceso.js` | 36 | 40 s | Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario) |
 | `estres.js` | 38 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
 | `navegador.js` | 68 | 35 s | De punta a punta en un navegador real |
 | `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
-| **Total** | **825** | ≈ 9 min | **0 fallidas** |
+| **Total** | **844** | ≈ 9 min | **0 fallidas** |
 
 ### 17.2 Qué se probó (casos de uso y ataques)
 

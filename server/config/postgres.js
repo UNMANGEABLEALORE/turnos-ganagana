@@ -52,6 +52,7 @@ const ESQUEMA = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS uq_asesora_cedula ON asesoras (cedula_hash)`,
   `ALTER TABLE asesoras ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE asesoras ADD COLUMN IF NOT EXISTS caja_asignada INTEGER`,                         // su caja: la primera que abre (o la que le asigna el administrador)
   `ALTER TABLE asesoras ADD COLUMN IF NOT EXISTS clave_solicitada TIMESTAMPTZ`,                    // la asesora pulsó "¿Olvidaste tu clave?"
   `CREATE TABLE IF NOT EXISTS asesora_sesiones (
      token_hash VARCHAR(64) PRIMARY KEY,
