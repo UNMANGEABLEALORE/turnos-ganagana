@@ -111,7 +111,16 @@ export default function Seguridad({ onSesionVencida }: { onSesionVencida: () => 
         <button className="btn-gg-primary" disabled={guardando} onClick={() => guardar({ ip: { activa: ipActiva, lista: ips } }, ipActiva ? 'Red autorizada activada.' : 'Lista guardada (restricción apagada).')}>Guardar red autorizada</button>
       </div>
       <div className="seg-bloque">
-        <h3>4. Respaldo de los datos</h3>
+        <h3>4. Pantallas (TV) de la sala</h3>
+        <p className="admin-warn-txt">Si hay <strong>2 TV</strong>, abre la principal con <code>/pantalla</code> (habla) y la otra con <code>/pantalla?voz=no</code> (se ve igual, sin voz: así no se oye eco).
+          Con el número correcto, el estado del sistema y Telegram avisan si se apaga una.</p>
+        <div className="seg-fila">
+          <label>TV en la sala <select value={s.pantallasEsperadas} disabled={guardando} onChange={e => guardar({ pantallasEsperadas: Number(e.target.value) }, `Se esperan ${e.target.value} pantalla(s).`)} aria-label="Número de pantallas">
+            {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+        </div>
+      </div>
+      <div className="seg-bloque">
+        <h3>5. Respaldo de los datos</h3>
         <p className="admin-warn-txt">El plan gratis de Supabase <strong>no guarda copias de seguridad</strong>. Descarga un respaldo <strong>una vez por semana</strong> (turnos, ayudas, actividad y lista de asesoras) y guárdalo fuera de este computador.
           No incluye claves ni cédulas.</p>
         <button className="btn-gg-primary" disabled={guardando} onClick={descargarRespaldo}>⬇ Descargar respaldo</button>

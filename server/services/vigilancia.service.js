@@ -60,12 +60,19 @@ async function revisar() {
     servidor: { nombre: 'Servidor (Render)', estado: 'ok', detalle: `Encendido hace ${formatoDuracion(process.uptime() * 1000)} · ${mem} MB de memoria` },
     baseDatos: { nombre: 'Base de datos (Supabase)', ...(await revisarBaseDeDatos()) },
     tiempoReal: { nombre: 'Tiempo real (sockets)', estado: io ? 'ok' : 'falla', detalle: io ? `${io.engine?.clientsCount ?? 0} equipos conectados` : 'Socket.IO no está activo' },
-    pantalla: {
-      nombre: 'Pantalla de la TV',
+    pantalla: (() => {
       // Desconectada en horario = AVISO (el turnero funciona; solo falta abrir /pantalla). Igual llega el Telegram.
-      estado: p.pantalla.falla ? 'falla' : p.pantalla.conectada ? 'ok' : horario ? 'aviso' : 'apagado',
-      detalle: p.pantalla.falla ? p.pantalla.detalle : p.pantalla.conectada ? 'Conectada' : horario ? 'No está conectada en horario de atención' : 'Fuera de horario'
-    },
+      // Con varias TV: aviso si falta alguna (en horario), si ninguna tiene voz o si dos o más hablan a la vez (se oye eco).
+      const esperadas = configModel.getPantallasEsperadas(), { cantidad, conVoz } = p.pantalla;
+      const nombre = esperadas > 1 ? `Pantallas de la TV (${esperadas})` : 'Pantalla de la TV';
+      if (p.pantalla.falla) return { nombre, estado: 'falla', detalle: p.pantalla.detalle };
+      if (!cantidad) return { nombre, estado: horario ? 'aviso' : 'apagado', detalle: horario ? 'No está conectada en horario de atención' : 'Fuera de horario' };
+      const texto = `${cantidad} de ${esperadas} conectada${esperadas > 1 ? 's' : ''} · ${conVoz} con voz`;
+      if (horario && cantidad < esperadas) return { nombre, estado: 'aviso', detalle: `Falta ${esperadas - cantidad} pantalla: ${texto}` };
+      if (conVoz === 0) return { nombre, estado: 'aviso', detalle: `Ninguna TV tiene voz (todas con ?voz=no): ${texto}` };
+      if (conVoz > 1) return { nombre, estado: 'aviso', detalle: `${conVoz} TV hablan a la vez y puede oírse eco: abre las demás con /pantalla?voz=no · ${texto}` };
+      return { nombre, estado: 'ok', detalle: esperadas > 1 ? texto : 'Conectada' };
+    })(),
     telegram: {
       nombre: 'Alertas por Telegram',
       estado: telegram.activo() ? 'ok' : 'aviso',

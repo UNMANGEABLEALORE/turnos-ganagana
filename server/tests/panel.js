@@ -212,6 +212,12 @@ function arrancar() {
     check('Solo una vez al día', toca(Date.UTC(2026, 0, 5, 20, 0), { ...cfgC, ultimoDia: '2026-01-05' }) === false);
     check('Al día siguiente vuelve a tocar', toca(Date.UTC(2026, 0, 6, 19, 0), { ...cfgC, ultimoDia: '2026-01-05' }) === true);
     check('Apagado, nunca cierra', toca(Date.UTC(2026, 0, 5, 19, 0), { ...cfgC, activo: false }) === false);
+    seccion('Pantallas de la sala');
+    for (const malo of [0, 5, '2', 1.5]) { r = await admin('POST', '/api/seguridad', { pantallasEsperadas: malo }); check(`Número de pantallas inválido (${JSON.stringify(malo)}) → 400`, r.status === 400); }
+    r = await admin('POST', '/api/seguridad', { pantallasEsperadas: 2 });
+    check('El administrador indica 2 TV en la sala', r.status === 200 && r.json.pantallasEsperadas === 2);
+    r = await admin('POST', '/api/seguridad', { pantallasEsperadas: 1 });
+    check('Y puede volver a 1', r.json.pantallasEsperadas === 1);
     seccion('Respaldo descargable');
     r = await anon('GET', '/api/respaldo');
     check('Sin sesión de administrador no se descarga → 401', r.status === 401);

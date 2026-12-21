@@ -14,7 +14,7 @@ function calcularPresencia(total = 4) {
   const ahora = Date.now();
   const resultado = {
     cajas: {},
-    pantalla: { conectada: false, falla: false, detalle: '' },
+    pantalla: { conectada: false, falla: false, detalle: '', cantidad: 0, conVoz: 0 },   // cuántas TV hay y cuántas hablan
     admin:    { conectada: false }
   };
   for (let i = 1; i <= total; i++) resultado.cajas[i] = { conectada: false, falla: false, detalle: '' };
@@ -30,6 +30,8 @@ function calcularPresencia(total = 4) {
       }
     } else if (info.tipo === 'pantalla') {
       resultado.pantalla.conectada = true;
+      resultado.pantalla.cantidad += 1;
+      if (info.voz !== false) resultado.pantalla.conVoz += 1;
       if (timedOut) {
         resultado.pantalla.falla   = true;
         resultado.pantalla.detalle = 'Sin respuesta (heartbeat timeout)';
@@ -38,6 +40,8 @@ function calcularPresencia(total = 4) {
       resultado.admin.conectada = true;
     }
   }
+  const p = resultado.pantalla;
+  if (p.cantidad && !p.falla) p.detalle = `${p.cantidad} pantalla${p.cantidad > 1 ? 's' : ''} conectada${p.cantidad > 1 ? 's' : ''} · ${p.conVoz} con voz`;
   return resultado;
 }
 

@@ -20,6 +20,7 @@ function estado(req) {
     horario: { ...configModel.getHorario(), abierto: configModel.servicioAbierto() },
     ip: configModel.getIps(),
     cierreSesiones: (({ activo, hora }) => ({ activo, hora }))(configModel.getCierreSesiones()),
+    pantallasEsperadas: configModel.getPantallasEsperadas(),
     tuIp: ipDeReq(req),
     // Para comprobar que el servidor ve bien tu IP detrás del proxy de Render
     diagnostico: { forwardedFor: String(req.headers['x-forwarded-for'] || ''), cfConnectingIp: String(req.headers['cf-connecting-ip'] || '') }
@@ -29,7 +30,7 @@ const obtener = (req, res) => res.json(estado(req));
 const error = (res, msg) => res.status(400).json({ ok: false, error: msg });
 async function guardar(req, res) {
   try {
-    const { asesorasObligatorio, horario, ip, cierreSesiones } = req.body || {};
+    const { asesorasObligatorio, horario, ip, cierreSesiones, pantallasEsperadas } = req.body || {};
     const cambios = [];
     if (asesorasObligatorio !== undefined) {
       if (typeof asesorasObligatorio !== 'boolean') return error(res, 'Valor inválido para "exigir sesión".');
@@ -45,6 +46,7 @@ async function guardar(req, res) {
       if (typeof cierreSesiones !== 'object' || cierreSesiones === null || typeof cierreSesiones.activo !== 'boolean') return error(res, 'Cierre de sesiones inválido.');
       if (!HHMM.test(cierreSesiones.hora)) return error(res, 'Escribe la hora del cierre como HH:MM (por ejemplo 14:00).');
     }
+    if (pantallasEsperadas !== undefined && !(Number.isInteger(pantallasEsperadas) && pantallasEsperadas >= 1 && pantallasEsperadas <= 4)) return error(res, 'El número de pantallas debe ser de 1 a 4.');
     let lista = null;
     if (ip !== undefined) {
       if (typeof ip !== 'object' || ip === null || typeof ip.activa !== 'boolean' || !Array.isArray(ip.lista)) return error(res, 'Lista de IP inválida.');
@@ -73,6 +75,10 @@ async function guardar(req, res) {
       const ya = configModel.minutosBogota() >= (h => h[0] * 60 + h[1])(cierreSesiones.hora.split(':').map(Number));
       configModel.setCierreSesiones({ activo: cierreSesiones.activo, hora: cierreSesiones.hora, ultimoDia: cierreSesiones.activo && ya ? configModel.diaBogota() : '' });
       cambios.push(`cierre de sesiones: ${cierreSesiones.activo ? `todos los días a las ${cierreSesiones.hora}` : 'apagado'}`);
+    }
+    if (pantallasEsperadas !== undefined && pantallasEsperadas !== configModel.getPantallasEsperadas()) {
+      configModel.setPantallasEsperadas(pantallasEsperadas);
+      cambios.push(`pantallas en la sala: ${pantallasEsperadas}`);
     }
     if (cambios.length) await actividad.registrar(req.admin, 'Cambió la seguridad', cambios.join(' · '), req.ip);
     tiempoReal.emitir('config_actualizada', configModel.getConfigPublica());

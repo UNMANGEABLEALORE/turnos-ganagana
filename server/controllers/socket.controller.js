@@ -86,7 +86,8 @@ function registrar(io) {
           if (!r.ok) return responder(r);
           if (sesionAs && !sesionAs.asesora.cajaAsignada) asesoraModel.actualizar(sesionAs.asesora.id, { cajaAsignada: caja }).catch(e => console.error('No se pudo fijar la caja de la asesora:', e.message));
         }
-        presencia[socket.id] = { tipo, caja: tipo === 'caja' ? caja : null, lastHB: Date.now(), adminId: admin ? admin.id : null, asesora: sesionAs ? sesionAs.asesora.nombre : '' };
+        presencia[socket.id] = { tipo, caja: tipo === 'caja' ? caja : null, lastHB: Date.now(), adminId: admin ? admin.id : null, asesora: sesionAs ? sesionAs.asesora.nombre : '',
+          voz: tipo === 'pantalla' ? datos?.voz !== false : undefined };   // TV con voz o "solo pantalla" (/pantalla?voz=no)
         if (tipo === 'admin') socket.join('admins'); else socket.leave('admins');   // avisos de novedades: solo administradores
         tiempoReal.emitirPresencia();
         responder({ ok: true });

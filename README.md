@@ -10,7 +10,7 @@ con reportes, ayuda de las cajas (con ticket automático en GLPI) y alertas al c
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.17** (diciembre de 2026) |
+| Versión actual | **2.18** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -116,6 +116,11 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 ---
 
 ## 4. Pantalla pública (Smart TV)
+**Dos televisores en la sala** (probado con dos navegadores a la vez: cambian de turno con menos de 0,01 s de diferencia y muestran exactamente lo mismo, también después de una ráfaga, de recargar o de quedarse sin internet):
+- **TV 1 (principal):** `/pantalla` → se ve y **habla**. **TV 2:** `/pantalla?voz=no` → se ve igual, **sin voz ni campanilla** (si las dos hablan, las voces se desfasan y se oye **eco**). La TV 2 muestra abajo a la izquierda "🔇 solo pantalla".
+- Con `herramientas/instalar-inicio-tv.bat` eliges en cada equipo si es la **TV 1**, la **TV 2**, o si **un mismo computador tiene las dos** (dos monitores: la 2 se abre en el segundo monitor). A mano: `pantalla-tv.bat`, `pantalla-tv.bat 2` o `pantalla-tv.bat 2 monitor`.
+- En el panel → *Seguridad y horario* → **4. Pantallas de la sala** pon **2**. Así el estado del sistema y Telegram avisan si se apaga una ("Falta 1 pantalla"), si ninguna tiene voz o si las dos hablan (eco).
+
 **Voz en cada navegador** (probado en este proyecto con Edge, Chrome y Opera GX, con ventana, llamando un turno real):
 | Navegador | Voz que usa | Cómo suena |
 |---|---|---|
@@ -577,6 +582,12 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.18 — diciembre de 2026 · Dos televisores sincronizados
+- Probado con **dos TV a la vez**: mismo turno, mismo orden y mismo "antes/después", con menos de 0,01 s de diferencia; también tras una ráfaga de turnos, al recargar una TV y al volverle el internet (se pone al día sola en menos de 1 s).
+- **`/pantalla?voz=no`**: segunda TV sin voz ni campanilla (con las dos hablando se medía un desfase de ~80 ms que crecía con la fila: eco).
+- El panel **cuenta las TV** conectadas y cuántas tienen voz; en *Seguridad y horario* se indica cuántas hay en la sala y se avisa (estado del sistema y Telegram) si falta una, si ninguna habla o si hablan dos.
+- `pantalla-tv.bat 2` (y `2 monitor`) e `instalar-inicio-tv.bat` que pregunta qué TV es el equipo. Nueva prueba `dos-pantallas.js` (15, dos navegadores reales). Total: **870 pruebas, 0 fallidas**.
+
 ### 2.17 — diciembre de 2026 · Voz probada en Edge, Chrome y Opera GX
 - Se probó la voz llamando un turno real en los tres navegadores (con ventana, como la TV). **Edge**: Salomé de Colombia (natural). **Chrome y Opera GX**: solo tenían las voces de Windows, que en este equipo eran **de España**.
 - Si el equipo no tiene ninguna voz latina, se pide pronunciación latina (`es-MX`) y la TV muestra cómo instalarla. Una voz de España guardada se cambia sola por una latina en cuanto exista.
@@ -770,6 +781,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 
 ## 15. Pendientes
 - [ ] **Antes del primer día:** que cada asesora se registre con su **PIN de 4 números** (enlace `…/caja/1?acceso=1`) y aprobarlas y **después** marcar *Exigir cédula y PIN*.
+- [ ] **Dos TV:** en el equipo de cada TV ejecutar `herramientas/instalar-inicio-tv.bat` (TV 1 / TV 2 / las dos) y poner **2** en *Seguridad y horario* → *Pantallas de la sala*.
 - [ ] **Cada semana:** descargar el respaldo (*Seguridad y horario* → 4) y guardarlo fuera del computador.
 - [ ] **Comprobar el vigilante externo** (que Render no se duerma): en Supabase → SQL Editor → `select jobname, schedule, active from cron.job;` debe mostrar el trabajo activo, y `select status_code, created from net._http_response order by created desc limit 5;` debe mostrar códigos 200 recientes.
 - [ ] Pedir a las asesoras que se **registren** en su caja y **aprobarlas** en el panel (*Asesoras*); luego activar **Exigir cédula y PIN** (*Seguridad y horario*).
@@ -842,12 +854,13 @@ npm run test:rendimiento --prefix server
 | `ayuda.js` | 45 | 25 s | Pedir ayuda, categorías, migración de la base antigua |
 | `glpi.js` | 33 | 20 s | Integración con GLPI simulado |
 | `asesoras.js` | 112 | 25 s | Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja |
-| `panel.js` | 79 | 15 s | Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada) |
-| `acceso.js` | 41 | 40 s | Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario) |
+| `panel.js` | 85 | 15 s | Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada) |
+| `acceso.js` | 41 |
+| `dos-pantallas.js` | 15 | 2 min | Dos TV a la vez en navegadores reales: sincronía, sin eco, recarga, sin internet y aviso si falta una | 40 s | Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario) |
 | `estres.js` | 38 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
 | `navegador.js` | 68 | 35 s | De punta a punta en un navegador real |
 | `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
-| **Total** | **849** | ≈ 9 min | **0 fallidas** |
+| **Total** | **870** | ≈ 9 min | **0 fallidas** |
 
 ### 17.2 Qué se probó (casos de uso y ataques)
 

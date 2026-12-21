@@ -20,10 +20,12 @@ function Reloj() {
 }
 
 const horaDoce = (s: string) => { const [h, m] = s.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
+/** Segunda TV de la misma sala: /pantalla?voz=no → se ve igual, pero NO habla ni suena la campanilla (así no hay eco). */
+const SOLO_PANTALLA = typeof window !== 'undefined' && /^(no|0|false)$/i.test(new URLSearchParams(window.location.search).get('voz') || '');
 export default function DisplayPage() {
   // Cada turno que llega se pone en la fila de anuncios (aunque lleguen dos seguidos). Lo que ya estaba en pantalla al abrir NO se anuncia.
   const { connected, estado, config } = useSocket({
-    tipo: 'pantalla',
+    tipo: 'pantalla', vozTV: !SOLO_PANTALLA,
     alNuevoTurno: t => { if (activadoRef.current) anunciar(t); },
     alTurnoDevuelto: t => cancelarLlamado(t.turno, t.caja),     // la asesora se equivocó: deja de anunciarse
     alTurnoRepetido: t => {                                      // "Volver a llamar": se anuncia otra vez el mismo turno
@@ -64,7 +66,7 @@ export default function DisplayPage() {
     if (!config) return;
     volumenRef.current = config.volumen ?? 1;
     setSilencio(config.silencio ?? false);
-    silencioRef.current = config.silencio ?? false;
+    silencioRef.current = (config.silencio ?? false) || SOLO_PANTALLA;
   }, [config]);
 
   useEffect(() => { avisarSiSeBloquea(() => setVozBloqueada(true)); return () => avisarSiSeBloquea(null); }, []);
@@ -193,17 +195,18 @@ export default function DisplayPage() {
           <p>Atendemos de {horaDoce(config.servicio.inicio)} a {horaDoce(config.servicio.fin)}</p>
         </div>
       )}
-      {sinVoz && (
+      {sinVoz && !SOLO_PANTALLA && (
         <div className="dp-voz-bloqueada dp-sin-voz" role="status">
           🔈 El navegador de este televisor no tiene voz: los turnos se anunciarán solo con la campanilla y en pantalla.
         </div>
       )}
-      {soloEspana && !sinVoz && (
+      {SOLO_PANTALLA && <div className="dp-solo-pantalla" title="Esta TV no habla: la voz sale por la otra TV (sin eco)">🔇 solo pantalla</div>}
+      {soloEspana && !sinVoz && !SOLO_PANTALLA && (
         <div className="dp-voz-bloqueada dp-sin-voz" role="status">
           🗣 Este equipo solo tiene voces de España. Para voz latina: usa <strong>Microsoft Edge</strong>, o instala en Windows la voz <strong>Español (México)</strong> (Configuración → Hora e idioma → Voz).
         </div>
       )}
-      {vozBloqueada && (
+      {vozBloqueada && !SOLO_PANTALLA && (
         <button className="dp-voz-bloqueada" onClick={activar}>
           🔇 Toca la pantalla o presiona cualquier tecla para activar la voz
         </button>

@@ -22,6 +22,8 @@ type TipoCliente = 'caja' | 'pantalla' | 'admin';
 
 interface OpcionesSocket {
   tipo?: TipoCliente; caja?: number | null;
+  /** Pantalla: false si esta TV no habla (/pantalla?voz=no). El panel lo usa para avisar de eco o falta de voz. */
+  vozTV?: boolean;
   /** Caja: false mientras la asesora no ha iniciado sesión (no se ocupa la caja hasta que sea true). */
   habilitado?: boolean;
   /** Caja: la sesión de la asesora terminó (cambio de turno, cuenta desactivada o sin iniciar sesión). */
@@ -50,7 +52,7 @@ interface NuevoTurnoEvento { turno: number; caja: number; estado?: EstadoSistema
  *   caja: 1-4 (solo cuando tipo='caja')
  * bloqueoCaja: texto con el motivo si la caja está en uso por otro equipo (o se perdió).
  */
-export function useSocket({ tipo = 'caja', caja = null, habilitado = true, alSesionAsesoraVencida, alNuevoTurno, alTurnoDevuelto, alTurnoRepetido, alSesionCerrada, alNovedadResuelta, alNovedades }: OpcionesSocket = {}) {
+export function useSocket({ tipo = 'caja', caja = null, vozTV = true, habilitado = true, alSesionAsesoraVencida, alNuevoTurno, alTurnoDevuelto, alTurnoRepetido, alSesionCerrada, alNovedadResuelta, alNovedades }: OpcionesSocket = {}) {
   const turnoRef = useRef(alNuevoTurno);
   turnoRef.current = alNuevoTurno;
   const devueltoRef = useRef(alTurnoDevuelto);
@@ -81,14 +83,14 @@ export function useSocket({ tipo = 'caja', caja = null, habilitado = true, alSes
 
   const identificar = useCallback(() => {
     if (tipo === 'caja' && !habilitado) return;   // todavía no inició sesión: no se ocupa la caja
-    socket.emit('identificar', { tipo, caja, clientId: obtenerClientId() }, (resp?: AckSocket) => {
+    socket.emit('identificar', { tipo, caja, clientId: obtenerClientId(), ...(tipo === 'pantalla' ? { voz: vozTV } : {}) }, (resp?: AckSocket) => {
       fueraRef.current = !!(resp as { fuera?: boolean } | undefined)?.fuera;
       setCajaAsignada(resp?.cajaAsignada ?? 0);
       if (resp?.ok) setBloqueoCaja('');
       else if (tipo === 'caja' && resp?.sesion) asesoraVencidaRef.current?.(resp.error || 'Inicia sesión para usar la caja.');
       else if (tipo === 'caja') setBloqueoCaja(resp?.error || 'No se pudo ocupar la caja');
     });
-  }, [tipo, caja, habilitado]);
+  }, [tipo, caja, habilitado, vozTV]);
 
   useEffect(() => {
     function arrancar() {

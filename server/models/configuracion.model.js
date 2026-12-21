@@ -60,6 +60,9 @@ function getCierreSesiones() { const c = store.datos.config.cierre_sesiones; ret
 function setCierreSesiones(c) { store.datos.config.cierre_sesiones = { activo: !!c.activo, hora: c.hora, ultimoDia: c.ultimoDia || '' }; store.guardar(); }
 /** Día de Colombia (AAAA-MM-DD). */
 const diaBogota = (ahora = Date.now()) => new Date(ahora - 5 * 3600_000).toISOString().slice(0, 10);
+// Cuántas TV se esperan en la sala (para avisar si se apaga una). Por defecto 1.
+const getPantallasEsperadas = () => { const n = parseInt(store.datos.config.pantallas_esperadas); return n >= 1 && n <= 4 ? n : 1; };
+function setPantallasEsperadas(n) { store.datos.config.pantallas_esperadas = n; store.guardar(); }
 function getIps() { const v = store.datos.config.ip_permitidas; return { activa: !!(v && v.activa), lista: Array.isArray(v?.lista) ? v.lista : [] }; }
 function setIps(v) { store.datos.config.ip_permitidas = { activa: !!v.activa, lista: v.lista }; store.guardar(); }
 function getConfigPublica() {
@@ -115,4 +118,4 @@ function getSessionSecret() {
 /** 'postgres' si turnos y contador tienen copia permanente en Supabase; 'archivo' si solo están en disco. */
 const dondeSeGuardanTurnos = () => store.dondeGuarda();
 
-module.exports = { getCierreSesiones, setCierreSesiones, diaBogota, asesorasObligatorio, asesorasObligatorioForzado, setAsesorasObligatorio, getHorario, setHorario, servicioAbierto, mensajeFueraDeServicio, minutosBogota, getIps, setIps, getConfig, setConfig, getConfigPublica, getCategoriasAyuda, setCategoriasAyuda, CATEGORIAS_AYUDA_INICIALES, MAX_CATEGORIAS_AYUDA, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };
+module.exports = { getPantallasEsperadas, setPantallasEsperadas, getCierreSesiones, setCierreSesiones, diaBogota, asesorasObligatorio, asesorasObligatorioForzado, setAsesorasObligatorio, getHorario, setHorario, servicioAbierto, mensajeFueraDeServicio, minutosBogota, getIps, setIps, getConfig, setConfig, getConfigPublica, getCategoriasAyuda, setCategoriasAyuda, CATEGORIAS_AYUDA_INICIALES, MAX_CATEGORIAS_AYUDA, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };
