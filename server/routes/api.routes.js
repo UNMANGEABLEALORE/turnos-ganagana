@@ -22,6 +22,7 @@ router.get('/config', config.obtener);
 router.get('/cajas/estado', redAutorizada, cajas.estados);
 router.get ('/seguridad', requireAdmin, seguridad.obtener);
 router.post('/seguridad', requireAdmin, seguridad.guardar);
+router.post('/seguridad/cerrar-sesiones', requireAdmin, seguridad.cerrarSesiones);
 router.get ('/respaldo', requireAdmin, limitadorRespaldo({ max: 3, ventanaMs: 60_000, bloqueoMs: 60_000, grupo: 'respaldo' }), respaldo.descargar);
 router.get('/salud', sistema.salud);
 
@@ -50,6 +51,7 @@ router.post('/novedades/:id/tomar', requireAdmin, novedades.tomar);
 router.post('/novedades/:id/bloqueo', requireAdmin, novedades.bloqueo);
 router.post('/novedades/:id/liberar', requireAdmin, novedades.liberar);
 router.get ('/ayuda/categorias', requireAdmin, novedades.categorias);
+router.post('/ayuda/glpi/prueba', requireAdmin, limitadorRespaldo({ max: 3, ventanaMs: 60_000, bloqueoMs: 60_000, grupo: 'glpi-prueba' }), novedades.probarGlpi);
 router.post('/ayuda/categorias', requireAdmin, novedades.guardarCategorias);
 
 module.exports = router;

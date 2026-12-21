@@ -101,6 +101,12 @@ function expulsarSinSesion() {
   }
   if (alguna) emitirPresencia();
 }
+/** Saca de su caja a todas las asesoras con sesión (cambio de turno o cierre manual). Devuelve cuántas. */
+function expulsarTodasLasAsesoras(motivo) {
+  const ids = new Set(Object.values(ocupacion).map(o => o.asesoraId).filter(Boolean));
+  let n = 0; for (const id of ids) if (expulsarAsesora(id, motivo)) n++;
+  return n;
+}
 const cerrarSesionesDeAsesora = (asesoraId, motivo = 'Tu sesión terminó. Vuelve a entrar con tu cédula.') => expulsarAsesora(asesoraId, motivo);
 // Horario de servicio: al abrir o cerrar, todos los equipos reciben la configuración nueva (revisa cada 20 s)
 let estabaAbierto = configModel.servicioAbierto();
@@ -140,4 +146,4 @@ function cerrarSesionesDeAdmin(adminId, motivo = 'Tu usuario fue eliminado por e
   emitirPresencia();
 }
 
-module.exports = { expulsarSinSesion, cajaDeAsesora, soltarDeSocket, cerrarSesionesDeAsesora, emitirAdmins, emitirACaja, cerrarSesionesDeAdmin, setIo, emitir, emitirPresencia, intentarOcupar, liberarSocket, liberarCaja };
+module.exports = { expulsarTodasLasAsesoras, expulsarSinSesion, cajaDeAsesora, soltarDeSocket, cerrarSesionesDeAsesora, emitirAdmins, emitirACaja, cerrarSesionesDeAdmin, setIo, emitir, emitirPresencia, intentarOcupar, liberarSocket, liberarCaja };

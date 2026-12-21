@@ -82,4 +82,16 @@ async function guardarCategorias(req, res) {
 /** GET /api/ayuda/categorias */
 function categorias(_req, res) { res.json({ ok: true, categorias: configModel.getCategoriasAyuda(), glpi: require('../services/glpi.service').activo() }); }
 
-module.exports = { listar, actualizar, tomar, bloqueo, liberar, guardarCategorias, categorias };
+/** POST /api/ayuda/glpi/prueba — prueba la conexión con GLPI creando un ticket de PRUEBA (no toca ninguna ayuda). */
+async function probarGlpi(req, res) {
+  try {
+    res.locals.fallo?.();   // cuenta para el límite (3 por minuto)
+    const r = await require('../services/glpi.service').probar();
+    await require('../models/actividad.model').registrar(req.admin, 'Probó la conexión con GLPI', r.ok ? `Ticket de prueba #${r.ticket}` : `Falló: ${r.paso}`, req.ip);
+    res.json(r);   // 200 también si falla: es el resultado del diagnóstico
+  } catch (e) {
+    console.error('Error al probar GLPI:', e.message);
+    res.status(500).json({ ok: false, paso: 'servidor', error: 'No se pudo hacer la prueba.' });
+  }
+}
+module.exports = { listar, actualizar, tomar, bloqueo, liberar, guardarCategorias, categorias, probarGlpi };

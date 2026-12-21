@@ -31,6 +31,19 @@ export default function Ayudas({ recargar, onPendientes, onSesionVencida }: {
   const [guardando, setGuardando] = useState(false);
   const [error, setError]     = useState('');
   const [glpi, setGlpi]       = useState(false);
+  const [probando, setProbando] = useState(false);
+  const [pruebaGlpi, setPruebaGlpi] = useState<{ ok: boolean; texto: string } | null>(null);
+  async function probarGlpi() {
+    if (probando) return;
+    setProbando(true); setPruebaGlpi(null);
+    const r = await api<{ ok: boolean; ticket?: string; paso?: string; error?: string }>('/api/ayuda/glpi/prueba', { method: 'POST' });
+    setProbando(false);
+    if (r.status === 401) return onSesionVencida();
+    const d = r.data as unknown as { ok: boolean; ticket?: string; paso?: string; error?: string };
+    if (r.status === 429) setPruebaGlpi({ ok: false, texto: 'Espera un minuto antes de volver a probar.' });
+    else if (d.ok) setPruebaGlpi({ ok: true, texto: `Conexión correcta: se creó el ticket de prueba #${d.ticket} en GLPI. Puedes cerrarlo allá.` });
+    else setPruebaGlpi({ ok: false, texto: `Falló en "${d.paso || 'la prueba'}": ${d.error || 'sin detalle'}` });
+  }
   async function cargar() {
     const r = await api<{ novedades: Novedad[]; pendientes: number }>(`/api/novedades?estado=${filtro}&limite=200`);
     if (r.status === 401) return onSesionVencida();
@@ -79,7 +92,9 @@ export default function Ayudas({ recargar, onPendientes, onSesionVencida }: {
           <option value="">Historial completo</option>
         </select>
         <button className="btn btn-sky" onClick={cargar}>🔄 Actualizar</button>
+        <button className="btn btn-sky" onClick={probarGlpi} disabled={probando} title="Crea un ticket de PRUEBA en GLPI para comprobar la conexión">{probando ? 'Probando…' : '🎫 Probar GLPI'}</button>
       </div>
+      {pruebaGlpi && <p className={`admin-msg-box${pruebaGlpi.ok ? '' : ' admin-msg-box--err'}`}>{pruebaGlpi.ok ? '✅' : '⚠'} {pruebaGlpi.texto}</p>}
       {error && <p className="admin-msg-box admin-msg-box--err">⚠ {error}</p>}
       <div className="historial-table-wrap">
         <table className="historial-table nv-tabla">

@@ -115,7 +115,8 @@ await require('./models/asesora.model').iniciar();   // cuentas de las asesoras 
   await require('./models/novedad.model').iniciar();  // novedades reportadas por las asesoras
   await require('./models/telegram.model').iniciar(); // quién recibe alertas en Telegram
   require('./services/telegram.service').iniciar();   // bot de Telegram (solo si hay TELEGRAM_BOT_TOKEN)
-  require('./services/ayuda.service').iniciarRecordatorios();   // recordatorios de ayudas sin tomar y reintentos de GLPI
+  require('./services/ayuda.service').iniciarRecordatorios();
+  require('./services/cierreSesiones.service').iniciar();   // cierre de sesiones al cambio de turno (si el administrador lo activó)   // recordatorios de ayudas sin tomar y reintentos de GLPI
   require('./services/vigilancia.service').iniciar(io); // revisa todo cada 30 s y avisa por Telegram
   require('./services/vigilanteExterno.service').instalar(); // instala/actualiza el vigilante de Supabase (no bloquea)
   actividad.depurar();                                // el reporte de actividad guarda 90 días

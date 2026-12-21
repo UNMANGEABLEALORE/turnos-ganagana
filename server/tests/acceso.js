@@ -148,6 +148,7 @@ async function main() {
     await cdp('Network.setCookie', { name: ckN.trim(), value: ckV.join('='), url: BASE });
     await cdp('Page.navigate', { url: `${BASE}/admin` });
     t = await esperarTexto(/Carla Mejía/, 10000);
+    await esperarTexto(/Descargar respaldo/i, 10000); t = await texto();   // el bloque de seguridad carga un instante después
     chk('el panel muestra la sección Asesoras con la solicitud pendiente', /Asesoras/i.test(t) && /Carla Mejía/.test(t) && /Por aprobar/i.test(t), t.slice(0, 160));
     chk('muestra la sección Seguridad y horario', /Seguridad y horario/i.test(t) && /Exigir cédula y PIN/i.test(t) && /El servidor ve tu IP como/i.test(t) && /Descargar respaldo/i.test(t));
     chk('no muestra la cédula completa', !t.includes('1055555555') && /···555/.test(t));

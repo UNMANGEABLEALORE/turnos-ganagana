@@ -168,6 +168,12 @@ async function cerrarSesionesDe(asesoraId, exceptoHuella = null) {
   if (modo === 'postgres') await db.consulta('DELETE FROM asesora_sesiones WHERE asesora_id = $1 AND token_hash <> $2', [asesoraId, exceptoHuella || '']); else guardarSesionesArchivo();
 }
 const totalSesiones = () => sesiones.size;
+/** Cierra TODAS las sesiones de todas las asesoras. Devuelve cuántas había. */
+async function cerrarTodasLasSesiones() {
+  const n = sesiones.size; sesiones.clear();
+  if (modo === 'postgres') await db.consulta('DELETE FROM asesora_sesiones'); else guardarSesionesArchivo();
+  return n;
+}
 // ── PIN de 4 números ────────────────────────────────────────────────────────
 // Con solo 10.000 combinaciones, el PIN se protege con tres cosas: (1) se cifra con una CLAVE SECRETA DEL SERVIDOR (PIN_SECRET o,
 // si no existe, la clave de sesión) antes de scrypt, así robar la base de datos no basta para adivinarlo; (2) los PIN fáciles
@@ -210,5 +216,5 @@ const publico = a => ({
   id: a.id, nombre: a.nombre, cedulaFin: a.cedulaFin, estado: a.estado, debeCambiar: !!a.debeCambiar, claveSolicitada: a.claveSolicitada || null,
   aprobadaPor: a.aprobadaPor || '', ultimoIngreso: a.ultimoIngreso || null, creadoEn: a.creadoEn || null
 });
-module.exports = { validarPin, hashPin, verificarPin, crearSesion, sesionDeToken, cerrarSesionToken, cerrarSesionesDe, totalSesiones, huellaToken, iniciar, listar, buscarPorId, buscarPorCedula, crear, actualizar, eliminar, publico, normalizarCedula,
+module.exports = { cerrarTodasLasSesiones, validarPin, hashPin, verificarPin, crearSesion, sesionDeToken, cerrarSesionToken, cerrarSesionesDe, totalSesiones, huellaToken, iniciar, listar, buscarPorId, buscarPorCedula, crear, actualizar, eliminar, publico, normalizarCedula,
   bloqueada, registrarFallo, limpiarFallos, ESTADOS, modo: () => modo };

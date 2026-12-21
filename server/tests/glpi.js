@@ -113,12 +113,21 @@ async function main() {
     const sg2 = await esperarCond(() => glpi.seguimientos.find(s => /Resuelta por/.test(s.content)));
     check('al resolverla, el ticket recibe quién la resolvió y cómo (escapado)', !!sg2 && /Laura Martínez/.test(sg2.content) && sg2.content.includes('&lt;i&gt;') && !/<i>/.test(sg2.content), sg2?.content);
 
+    seccion('Botón "Probar GLPI" del panel');
+    const sinSesionPr = await fetch(`${BASE}/api/ayuda/glpi/prueba`, { method: 'POST' });
+    check('sin sesión de administrador no se puede probar → 401', sinSesionPr.status === 401);
+    const antesPrueba = glpi.tickets.length;
+    const pr = await (await fetch(`${BASE}/api/ayuda/glpi/prueba`, { method: 'POST', headers: { cookie: ck } })).json();
+    check('el administrador prueba y GLPI devuelve el número del ticket de prueba', pr.ok === true && /^\d+$/.test(pr.ticket || ''), JSON.stringify(pr));
+    const tPrueba = glpi.tickets[glpi.tickets.length - 1];
+    check('se creó UN ticket de PRUEBA, claramente marcado y de urgencia baja', glpi.tickets.length === antesPrueba + 1 && /PRUEBA/.test(tPrueba.input.name) && tPrueba.input.urgency === 1 && tPrueba.input.entities_id === 2);
+    check('la sesión de GLPI se cerró después de la prueba', await esperarCond(() => glpi.activas.size === 0) === true);
     seccion('Ayuda sin turno que no bloquea → urgencia normal');
     await dormir(450);
     const c2 = await conectar(); sockets.push(c2);
     await emitir(c2, 'identificar', { tipo: 'caja', caja: 2, clientId: 'eq-2' });
     const a2 = await emitir(c2, 'pedir_ayuda', { caja: 2, categoria: 'apoyo' });
-    const tk2 = await esperarCond(() => glpi.tickets[1]);
+    const tk2 = await esperarCond(() => glpi.tickets.slice(1).find(x => !/PRUEBA/.test(x.input.name)));   // se salta el ticket de prueba del botón
     check('sin turno: el ticket dice "Sin turno en atención" y la urgencia es normal (3)', a2.ok && tk2 && /Sin turno en atención/.test(tk2.input.content) && tk2.input.urgency === 3 && !/Mensaje de la asesora/.test(tk2.input.content), tk2?.input.content);
     await fetch(`${BASE}/api/novedades/${a2.ayuda.id}/liberar`, { method: 'POST', headers: H, body: JSON.stringify({ solucion: 'Todo bien.' }) });
 
@@ -154,6 +163,8 @@ async function main() {
     const e4 = await esperarCond(async () => (await ayudas(ck2)).find(x => x.id === a4.ayuda.id && x.glpiEstado === 'error'));
     check('con un token equivocado la ayuda sale igual, queda "error" y no se crea ningún ticket', a4.ok && !!e4 && glpi.tickets.length === antesMal, JSON.stringify(e4));
     check('el log dice que GLPI rechazó el acceso pero no imprime ningún token', /GLPI respondió 401/.test(srv.log) && !srv.log.includes('TOKEN-MALO-9999') && !srv.log.includes(APP));
+    const prMal = await (await fetch(`${BASE}/api/ayuda/glpi/prueba`, { method: 'POST', headers: { cookie: ck2 } })).json();
+    check('con un token equivocado la prueba dice en qué paso falló y NO muestra ningún token', prMal.ok === false && prMal.paso === 'conexión y tokens' && /401/.test(prMal.error || '') && !JSON.stringify(prMal).includes('TOKEN-MALO-9999') && !JSON.stringify(prMal).includes(APP), JSON.stringify(prMal));
     const dc = await (await fetch(`${BASE}/api/ayuda/categorias`, { headers: { cookie: ck2 } })).json();
     check('el panel sabe que GLPI está configurado', dc.glpi === true);
     check('no queda ninguna sesión abierta en GLPI', glpi.activas.size === 0);

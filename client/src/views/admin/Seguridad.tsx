@@ -9,12 +9,26 @@ export default function Seguridad({ onSesionVencida }: { onSesionVencida: () => 
   const [horarioActivo, setHorarioActivo] = useState(false);
   const [ips, setIps] = useState<string[]>([]);
   const [ipActiva, setIpActiva] = useState(false);
+  const [cierreActivo, setCierreActivo] = useState(false);
+  const [cierreHora, setCierreHora] = useState('14:00');
   const [nueva, setNueva] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   function aplicar(d: SeguridadEstado) {
     setS(d); setInicio(d.horario.inicio); setFin(d.horario.fin); setHorarioActivo(d.horario.activo); setIps(d.ip.lista); setIpActiva(d.ip.activa);
+    setCierreActivo(d.cierreSesiones?.activo ?? false); setCierreHora(d.cierreSesiones?.hora ?? '14:00');
+  }
+  async function cerrarSesionesYa() {
+    if (guardando) return;
+    if (!window.confirm('¿Cerrar la sesión de TODAS las asesoras ahora?\nLas cajas abiertas volverán a pedir cédula y PIN.')) return;
+    setGuardando(true); setMsg(''); setError('');
+    const r = await api<{ sesiones: number; cajas: number }>('/api/seguridad/cerrar-sesiones', { method: 'POST' });
+    setGuardando(false);
+    if (r.status === 401) return onSesionVencida();
+    if (!r.ok) { setError(r.data.error || 'No se pudieron cerrar las sesiones.'); return; }
+    const d = r.data as unknown as { sesiones: number; cajas: number };
+    setMsg(`Se cerraron ${d.sesiones} sesión(es) y ${d.cajas} caja(s) volvieron a pedir cédula y PIN.`);
   }
   async function cargar() {
     const r = await api<SeguridadEstado>('/api/seguridad');
@@ -64,6 +78,13 @@ export default function Seguridad({ onSesionVencida }: { onSesionVencida: () => 
           <span>Exigir cédula y PIN para abrir una caja</span>
         </label>
         {s.forzadoPorEntorno && <p className="seg-nota">Fijado por la variable <code>ASESORAS_OBLIGATORIO</code> del servidor.</p>}
+        <p className="admin-warn-txt" style={{ marginTop: '.8rem' }}>La sesión de cada asesora <strong>se queda abierta</strong> hasta que pulse <strong>Salir</strong>. Si comparten equipo entre turnos, puedes hacer que se cierren solas cada día.</p>
+        <label className="seg-check"><input type="checkbox" checked={cierreActivo} disabled={guardando} onChange={e => setCierreActivo(e.target.checked)} /><span>Cerrar las sesiones de todas las asesoras cada día a las</span></label>
+        <div className="seg-fila">
+          <input type="time" value={cierreHora} onChange={e => setCierreHora(e.target.value)} disabled={!cierreActivo || guardando} aria-label="Hora del cierre de sesiones" />
+          <button className="btn-gg-primary" disabled={guardando} onClick={() => guardar({ cierreSesiones: { activo: cierreActivo, hora: cierreHora } }, cierreActivo ? `Las sesiones se cerrarán cada día a las ${cierreHora}.` : 'Cierre automático apagado.')}>Guardar</button>
+          <button className="btn btn-sky" disabled={guardando} onClick={cerrarSesionesYa}>Cerrar todas las sesiones ahora</button>
+        </div>
       </div>
       <div className="seg-bloque">
         <h3>2. Horario de servicio (hora de Colombia)</h3>

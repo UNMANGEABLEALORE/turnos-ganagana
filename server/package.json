@@ -1,6 +1,6 @@
 {
   "name": "turnos-server",
-  "version": "2.13.0",
+  "version": "2.14.0",
   "description": "Servidor del sistema de turnos GanaGana",
   "main": "index.js",
   "scripts": {

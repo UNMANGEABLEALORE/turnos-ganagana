@@ -54,6 +54,12 @@ function servicioAbierto(ahora = Date.now()) {
 }
 const hora12 = s => { const [h, m] = String(s).split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
 function mensajeFueraDeServicio() { const h = getHorario(); return `Turnero fuera de servicio. Atendemos de ${hora12(h.inicio)} a ${hora12(h.fin)}`; }
+// Cierre automático de las sesiones de las asesoras al cambio de turno (apagado por defecto: la sesión dura hasta que ella pulse Salir)
+const CIERRE_INICIAL = { activo: false, hora: '14:00', ultimoDia: '' };
+function getCierreSesiones() { const c = store.datos.config.cierre_sesiones; return { ...CIERRE_INICIAL, ...(c && typeof c === 'object' ? c : {}) }; }
+function setCierreSesiones(c) { store.datos.config.cierre_sesiones = { activo: !!c.activo, hora: c.hora, ultimoDia: c.ultimoDia || '' }; store.guardar(); }
+/** Día de Colombia (AAAA-MM-DD). */
+const diaBogota = (ahora = Date.now()) => new Date(ahora - 5 * 3600_000).toISOString().slice(0, 10);
 function getIps() { const v = store.datos.config.ip_permitidas; return { activa: !!(v && v.activa), lista: Array.isArray(v?.lista) ? v.lista : [] }; }
 function setIps(v) { store.datos.config.ip_permitidas = { activa: !!v.activa, lista: v.lista }; store.guardar(); }
 function getConfigPublica() {
@@ -109,4 +115,4 @@ function getSessionSecret() {
 /** 'postgres' si turnos y contador tienen copia permanente en Supabase; 'archivo' si solo están en disco. */
 const dondeSeGuardanTurnos = () => store.dondeGuarda();
 
-module.exports = { asesorasObligatorio, asesorasObligatorioForzado, setAsesorasObligatorio, getHorario, setHorario, servicioAbierto, mensajeFueraDeServicio, minutosBogota, getIps, setIps, getConfig, setConfig, getConfigPublica, getCategoriasAyuda, setCategoriasAyuda, CATEGORIAS_AYUDA_INICIALES, MAX_CATEGORIAS_AYUDA, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };
+module.exports = { getCierreSesiones, setCierreSesiones, diaBogota, asesorasObligatorio, asesorasObligatorioForzado, setAsesorasObligatorio, getHorario, setHorario, servicioAbierto, mensajeFueraDeServicio, minutosBogota, getIps, setIps, getConfig, setConfig, getConfigPublica, getCategoriasAyuda, setCategoriasAyuda, CATEGORIAS_AYUDA_INICIALES, MAX_CATEGORIAS_AYUDA, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };

@@ -6,7 +6,7 @@ Sistema de turnos para la oficina de GanaGana (Ibagué, Tolima): las asesoras ll
 NOTA: Este es el único documento del proyecto. Cada vez que haya un cambio, se actualiza la sección Historial de cambios siguiendo las instrucciones de Cómo actualizar este README. La misma documentación en texto normal (para leer o pasar a Word) está en DOCUMENTACION.txt.
 
 Dato	Valor
-Versión actual	2.13 (diciembre de 2026)
+Versión actual	2.14 (diciembre de 2026)
 Autor y responsable	J.D.P. — analista y desarrollador de software (pasantía GanaGana)
 En producción	https://turnos-ganagana.onrender.com
 Repositorio	https://github.com/UNMANGEABLEALORE/turnos-ganagana
@@ -164,7 +164,8 @@ Sin esto todo funciona igual (la ayuda llega a Telegram y queda registrada); GLP
    2. En GLPI: Configuración → General → API → Habilitar la API REST y habilitar el acceso con token de usuario. En Clientes de la API crea uno para el turnero y copia su token de aplicación.
    3. Crea un usuario de servicio (ej. turnero) con permiso para crear tickets y copia su token de API (Preferencias → Claves de acceso remoto).
    4. En Render → Environment Group → agrega: GLPI_URL (ej. https://glpi.miempresa.com), GLPI_APP_TOKEN y GLPI_USER_TOKEN. Opcionales: GLPI_ENTIDAD_ID (entidad de los tickets), GLPI_CATEGORIA_ID (categoría por defecto) y GLPI_TIPO (1 incidente, 2 solicitud).
-   5. Pide una ayuda de prueba desde una caja: en el panel (Ayudas de las cajas) aparece la columna GLPI con 🎫 #número. Si dice error (reintenta), el servidor lo vuelve a intentar solo cada minuto (hasta 5 veces); el mensaje del error está en los Logs de Render.
+   5. Prueba la conexión sin molestar a nadie: en el panel, Ayudas de las cajas → botón 🎫 Probar GLPI. Abre sesión y crea un ticket de PRUEBA (título "[Turnero] PRUEBA de conexión"); te dice el número o en qué paso falló (configuración, conexión y tokens, o crear el ticket). Después ciérralo en GLPI. Máximo 3 pruebas por minuto.
+   6. Pide también una ayuda de prueba desde una caja: en el panel (Ayudas de las cajas) aparece la columna GLPI con 🎫 #número. Si dice error (reintenta), el servidor lo vuelve a intentar solo cada minuto (hasta 5 veces); el mensaje del error está en los Logs de Render.
 Qué se envía: título [Turnero] Caja N · categoría, caja, turno (o "sin turno"), hora, categoría, si la caja quedó detenida y el mensaje de la asesora (escapado). Urgencia alta si detiene la caja. Al tomarla o resolverla se agrega un seguimiento al ticket con el nombre del administrador. Importante: la integración se probó contra un GLPI simulado que sigue la API oficial; la primera vez contra el GLPI real puede pedir un ajuste (por ejemplo, la entidad o la categoría ITIL). Revisa el primer ticket de prueba.
 
 
@@ -200,7 +201,7 @@ Seguridad: solo reciben alertas los chats vinculados con un código del panel; s
 
 Parte	Tecnología
 Servidor	Node.js 18+ · Express 4 · Socket.IO 4 (tiempo real)
-Cliente	React 18 · TypeScript 5 · Vite 5 · React Router 6 · Chart.js 4 (solo en reportes)
+Cliente	React 18 · TypeScript 5 · Vite 7 · React Router 7 · Chart.js 4 (solo en reportes)
 Base de datos	Supabase (PostgreSQL) en producción · archivo JSON sin base de datos · PGlite en las pruebas
 Hospedaje	Render (plan gratuito), despliegue automático desde GitHub
 Voz	SpeechSynthesis del navegador (es-CO / es-MX)
@@ -350,7 +351,7 @@ No pongas DATABASE_URL ni TELEGRAM_BOT_TOKEN en tu PC mientras Render esté func
    • Bloqueo tras varios intentos fallidos de inicio de sesión (máx. 5 por minuto); los intentos quedan en Actividad.
    • Salir anula la sesión en el servidor: una cookie copiada deja de servir al instante.
    • No existe ninguna cuenta fija en el código. Si una cuenta guardada todavía tiene la contraseña que estuvo publicada en el repositorio (cuenta JUAN-PORRAS, v2.5 y anteriores), al arrancar se bloquea con una clave aleatoria; se recupera con Telegram, Google o Restablecer clave desde otro principal.
-   • Dependencias del servidor sin vulnerabilidades conocidas (npm audit). En el cliente quedan avisos de react-router 6 y socket.io-client que solo se arreglan con versiones mayores; no afectan al turnero (no usa redirecciones con datos del usuario ni render en servidor).
+   • Dependencias: npm audit da 0 vulnerabilidades en servidor y cliente (desde la 2.14: React Router 7, Vite 7, ws actualizado).
    • La sesión lleva una huella de la contraseña: al cambiarla, recuperarla o restablecerla, todas las sesiones anteriores de esa cuenta se cierran.
    • Recuperación de contraseña: código de 6 dígitos por Telegram, de un solo uso, 10 min, 5 intentos, sin revelar qué usuarios existen (sección 5.1).
    • Google: solo correos verificados por Google y vinculados a un administrador; state aleatorio en cookie HttpOnly contra CSRF.
@@ -495,6 +496,14 @@ Telegram: no llegan alertas	Enviarme una prueba; vuelve a vincular; revisa que e
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
 
+2.14 — diciembre de 2026 · Dependencias al día, botón Probar GLPI y cierre de sesiones opcional
+-----------------------------------------------------------------------------------------------
+   • Cero vulnerabilidades (npm audit) en servidor y cliente: React Router 6 → 7, Vite 5 → 7 (+ plugin de React 5) y ws actualizado. Se comprobó con las pruebas de navegador real.
+   • 🎫 Probar GLPI (panel → Ayudas de las cajas): crea un ticket de PRUEBA y dice el número o en qué paso falló (sin mostrar tokens).
+   • Cierre de sesiones al cambio de turno, opcional (panel → Seguridad y horario → 1): apagado por defecto (la sesión dura hasta que ella pulse Salir). Si lo activas, cada día a la hora elegida se cierran todas las sesiones y las cajas piden cédula y PIN (si el servidor estaba reiniciando a esa hora, se cierra apenas vuelva; activarlo después de la hora empieza al día siguiente). También hay Cerrar todas las sesiones ahora.
+   • Pruebas: glpi.js 33 y panel.js 78. Total: 824 pruebas, 0 fallidas.
+
+
 2.13 — diciembre de 2026 · PIN de 4 números para las asesoras (registro corto)
 ------------------------------------------------------------------------------
    • El registro y la entrada usan un PIN de 4 números en 4 casillas (como las apps de banco): cédula + nombre + PIN al registrarse; cédula + PIN al entrar. Se acabó la clave larga con repetirla y "mostrar clave".
@@ -526,7 +535,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    • Horario de servicio (por ejemplo 5:30 a. m. – 10:00 p. m., hora de Colombia): fuera de horario no se llaman turnos ni ayudas, la TV muestra Fuera de servicio y la caja se reactiva sola al abrir.
    • Red autorizada: cajas y TV solo desde las IP de la oficina (se probó que no se puede falsificar con X-Forwarded-For).
    • Los turnos y las ayudas guardan el nombre de la asesora; llega también en el Telegram de las ayudas.
-   • Colección de Postman en herramientas/postman/ (121 comprobaciones en local, 85 de solo lectura contra Render; ver herramientas/postman/LEEME.md).
+   • Colección de Postman en herramientas/postman/ (125 comprobaciones en local, 85 de solo lectura contra Render; ver herramientas/postman/LEEME.md).
    • Pruebas nuevas: asesoras.js (68), panel.js (58), acceso.js (29, navegador real). Total: 767 pruebas, 0 fallidas.
 
 
@@ -663,7 +672,10 @@ Informe de lo que se hizo
    • [ ] Cambiar la contraseña del administrador principal por una más larga (Mi cuenta).
    • [ ] Generar un secreto nuevo de Google y de reCAPTCHA (se escribieron en el chat) y cambiarlos en Render.
    • [ ] Traspasar todas las cuentas a un correo de la empresa (sección 8.2).
-   • [ ] Conectar GLPI con el área de sistemas (sección 5.4) y revisar el primer ticket de prueba.
+   • [ ] Conectar GLPI con el área de sistemas (sección 5.4) y pulsar 🎫 Probar GLPI para ver el ticket de prueba.
+   • [ ] Captcha del login del administrador: crear las claves de Google reCAPTCHA v2 y poner RECAPTCHA_SITEKEY y RECAPTCHA_SECRET en Render (las variables hoy están como ..._OFF; renómbralas) — sección 5.3.
+   • [ ] Cuentas a un correo de la empresa (Render, Supabase, GitHub, Google Cloud, Telegram/BotFather, GLPI): sección 8.2. Los avisos de Supabase (pausa, uso) llegan a quien creó la cuenta.
+   • [ ] Decidir si se mantiene el plan gratis de Render o se pasa a Starter (≈ 7 USD/mes) si se agregan más cajas u oficinas.
    • [ ] Revisar con administración las categorías de ayuda y cuáles deben detener la caja (panel → Categorías de ayuda).
    • [ ] Capacitar a las asesoras: el botón 🆘 Ayuda reemplaza a "Reportar novedad" (sección 3).
    • [ ] Decidir cómo proteger las cajas (hoy cualquiera con el enlace puede abrir una caja): PIN por caja o solo desde la red de la oficina.
@@ -709,14 +721,14 @@ telegram.js	38	25 s	Integración con Telegram simulado (botones, recordatorio)
 vigilante.js	17	5 s	Vigilante externo (SQL de Supabase simulado)
 recuperacion.js	89	15 s	Acceso, Google, recuperación, sesiones
 ayuda.js	45	25 s	Pedir ayuda, categorías, migración de la base antigua
-glpi.js	28	20 s	Integración con GLPI simulado
+glpi.js	33	20 s	Integración con GLPI simulado
 asesoras.js	95	25 s	Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja
-panel.js	63	15 s	Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada)
+panel.js	78	15 s	Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada)
 acceso.js	34	40 s	Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario)
 estres.js	38	2 min	Pruebas tiranas: carga, fuzzing, ataques, apagón
 navegador.js	68	35 s	De punta a punta en un navegador real
 rendimiento.js	7	55 s	PC 6 veces más lento (todo en uno viejos)
-Total	804	≈ 9 min	0 fallidas
+Total	824	≈ 9 min	0 fallidas
 
 
 17.2 Qué se probó (casos de uso y ataques)
@@ -785,7 +797,6 @@ Memoria del servidor bajo estrés	72 MB estable (Render Free tiene 512 MB)
 --------------------------------------------------
    • Cajas sin clave: quien tenga el enlace puede abrir una caja libre. Mitigación actual: una caja solo la usa un equipo a la vez y el panel muestra quién está conectado. Mejora propuesta: PIN por caja o solo desde la red de la oficina.
    • Plan gratis de Render y Supabase: sin copias de seguridad automáticas y con límites de horas (ver 8.1).
-   • Cliente: avisos de react-router 6 y socket.io-client que solo se arreglan con versiones mayores; no afectan al turnero.
    • La voz depende del navegador del equipo de la TV (mejor con Edge y pantalla-tv.bat).
 
 

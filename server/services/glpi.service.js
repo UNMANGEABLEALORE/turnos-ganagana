@@ -107,4 +107,28 @@ async function seguimiento(n, texto) {
   }
 }
 
-module.exports = { activo, crearTicket, seguimiento, armarTicket, config };
+/**
+ * Prueba de conexión desde el panel: abre sesión y crea UN ticket de PRUEBA (no toca ninguna ayuda).
+ * Dice en qué paso falló. Los errores nunca incluyen los tokens.
+ */
+async function probar() {
+  const cfg = config();
+  if (!cfg) return { ok: false, paso: 'configuración', error: 'Faltan GLPI_URL, GLPI_APP_TOKEN o GLPI_USER_TOKEN en Render (o la dirección no es https).' };
+  let sesion;
+  try {
+    const r = await llamar(cfg, '/initSession');
+    sesion = r && r.session_token;
+    if (!sesion) throw new Error('GLPI no entregó una sesión (revisa los tokens)');
+  } catch (e) { return { ok: false, paso: 'conexión y tokens', error: e.message }; }
+  try {
+    const input = { name: '[Turnero] PRUEBA de conexión (puedes cerrar este ticket)', content: '<p>Ticket de prueba creado desde el panel del turnero GanaGana para comprobar la conexión con GLPI. Puedes cerrarlo.</p>', type: cfg.tipo, urgency: 1 };
+    if (cfg.entidad) input.entities_id = cfg.entidad;
+    if (cfg.categoria) input.itilcategories_id = cfg.categoria;
+    const r = await llamar(cfg, '/Ticket', { metodo: 'POST', sesion, cuerpo: { input } });
+    const id = r && (Array.isArray(r) ? r[0]?.id : r.id);
+    if (!id) throw new Error('GLPI no devolvió el número del ticket');
+    return { ok: true, ticket: String(id) };
+  } catch (e) { return { ok: false, paso: 'crear el ticket', error: e.message }; }
+  finally { llamar(cfg, '/killSession', { sesion }).catch(() => {}); }
+}
+module.exports = { activo, crearTicket, seguimiento, armarTicket, config, probar };
