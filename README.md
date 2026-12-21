@@ -10,7 +10,7 @@ con reportes, ayuda de las cajas (con ticket automático en GLPI) y alertas al c
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.12** (diciembre de 2026) |
+| Versión actual | **2.13** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -74,16 +74,16 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 ## 3. Guía para asesoras (cajas)
 
 **Registrarte (una sola vez)**
-1. Abre el enlace de tu caja con `?acceso=1` (por ejemplo `…/caja/2?acceso=1`) y pulsa **No tengo cuenta · Registrarme**. *(Cuando el administrador activa \\Exigir cédula y clave\\, el enlace normal ya muestra esta pantalla; el `?acceso=1` sirve para registrarse antes de activarlo.)*
-2. Escribe tu **cédula** (solo números), tu **nombre y apellido** y una **clave** de 8 o más caracteres con letras y números.
+1. Abre el enlace de tu caja con `?acceso=1` (por ejemplo `…/caja/2?acceso=1`) y pulsa **No tengo cuenta · Registrarme**. *(Cuando el administrador activa \\Exigir cédula y PIN\\, el enlace normal ya muestra esta pantalla; el `?acceso=1` sirve para registrarse antes de activarlo.)*
+2. Escribe tu **cédula** (solo números), tu **nombre y apellido** y crea tu **PIN de 4 números** (4 casillas; sin 0000, 1234 ni los últimos 4 de tu cédula).
    Autoriza el tratamiento de datos y pulsa **Enviar solicitud**. Un administrador debe **aprobarte** antes de que puedas entrar.
 
 **Entrar**
-1. Abre el enlace de **tu** caja (guárdalo en favoritos), escribe tu **cédula y clave** y pulsa **Entrar**.
-   *(Solo si el administrador activó "Exigir cédula y clave"; si no, la caja abre directo.)*
+1. Abre el enlace de **tu** caja (guárdalo en favoritos), escribe tu **cédula y tu PIN de 4 números** y pulsa **Entrar**.
+   *(Solo si el administrador activó "Exigir cédula y PIN"; si no, la caja abre directo.)*
 2. La sesión **se queda abierta** (aunque cierres el navegador o apagues el equipo) hasta que pulses **Salir** (arriba a la derecha). Si compartes equipo con otra asesora, **pulsa Salir al terminar tu turno**: si no, la que llegue entra con tu nombre.
 3. Si otra asesora ya tiene esa caja abierta, verás *"Caja X no disponible"* con su nombre. Una asesora solo puede tener **una** caja a la vez.
-4. ¿Olvidaste la clave? Pulsa **¿Olvidaste tu clave?**, escribe tu cédula y se avisa al administrador (panel y Telegram). Él confirma que eres tú y te da una **clave temporal**; al entrar eliges una nueva.
+4. ¿Olvidaste el PIN? Pulsa **¿Olvidaste tu PIN?**, escribe tu cédula y se avisa al administrador (panel y Telegram). Él confirma que eres tú y te da un **PIN temporal**; al entrar eliges uno nuevo.
 5. Fuera del **horario de servicio** la caja muestra *"Turnero fuera de servicio"* y se reactiva sola cuando abre.
 
 **Llamar al siguiente cliente**
@@ -142,9 +142,9 @@ Tras varios intentos fallidos hay que esperar unos minutos. La sesión dura 8 ho
 Mientras Render no tenga las claves de Google reCAPTCHA, se entra sin captcha (cómo activarlo: [5.3](#53-activar-el-captcha-google-recaptcha-una-sola-vez)).
 
 **Asesoras y seguridad** (secciones nuevas del panel)
-- **Asesoras:** aprobar o rechazar las solicitudes, desactivar, **restablecer clave** (la temporal se muestra una sola vez) y ver en qué caja está cada una y sus turnos de hoy. La cédula no se guarda: solo se ven los 3 últimos dígitos.
+- **Asesoras:** aprobar o rechazar las solicitudes, desactivar, **restablecer PIN** (el temporal se muestra una sola vez) y ver en qué caja está cada una y sus turnos de hoy. La cédula no se guarda: solo se ven los 3 últimos dígitos.
 - **Seguridad y horario:**
-  1. **Exigir cédula y clave** para abrir una caja (pide al menos una asesora aprobada). Con la variable `ASESORAS_OBLIGATORIO=si/no` en Render queda fijo y no se puede cambiar desde el panel.
+  1. **Exigir cédula y PIN** para abrir una caja (pide al menos una asesora aprobada). Con la variable `ASESORAS_OBLIGATORIO=si/no` en Render queda fijo y no se puede cambiar desde el panel.
   2. **Horario de servicio** (hora de Colombia), por ejemplo 5:30 a. m. a 10:00 p. m. Fuera de horario no se llaman turnos ni se piden ayudas; la TV muestra *Fuera de servicio*. El panel siempre funciona.
   3. **Red autorizada:** lista de IP de la oficina (o rangos como `190.1.2.0/24`). Con la restricción activa, cajas, TV y registro de asesoras solo funcionan desde esas IP. **Actívala estando en la oficina** y con su IP en la lista (botón *Agregar mi IP*). El panel no se bloquea. Si la oficina no tiene IP fija, no la actives: cuando cambie la IP, las cajas dejarían de funcionar.
 
@@ -558,6 +558,15 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.13 — diciembre de 2026 · PIN de 4 números para las asesoras (registro corto)
+- **El registro y la entrada usan un PIN de 4 números** en 4 casillas (como las apps de banco): cédula + nombre + PIN al registrarse; cédula + PIN al entrar. Se acabó la clave larga con repetirla y "mostrar clave".
+- **Por qué es seguro aunque sean 4 números:** (1) el PIN se cifra con una **clave secreta del servidor** (`PIN_SECRET`, o la de sesión) antes de guardarlo: robar la base de datos no basta para descubrirlo;
+  (2) están **prohibidos** los PIN fáciles (0000, 1111, 1234, 4321, 2580…) y los últimos 4 de la cédula; (3) el **bloqueo por cédula se alarga**: 5 fallos → 5 min; la siguiente ronda → 30 min → 2 h → 12 h → 24 h (se reinicia al entrar bien o tras 24 h sin fallos).
+  Además siguen el límite por IP y el aviso por Telegram. Si cambias `PIN_SECRET`/la clave de sesión, todos los PIN dejan de servir y hay que restablecerlos.
+- **Restablecer PIN** (administrador): da un PIN temporal de 4 números (una sola vez); al entrar la asesora elige el suyo.
+- **Cuentas creadas antes** con clave larga: no entran con el PIN; hay que **restablecerlas** (o rechazarlas y que se registren de nuevo).
+- Pruebas: `asesoras.js` 95 (PIN prohibidos, bloqueo que se alarga) y `acceso.js` 34 con las casillas en navegador real. Total: **804 pruebas, 0 fallidas**.
+
 ### 2.12 — diciembre de 2026 · Respaldo descargable y límites pensados para una oficina con una sola IP
 - **Botón *Descargar respaldo*** (panel → *Seguridad y horario* → 4): baja un JSON con turnos, ayudas, actividad y lista de asesoras. **No incluye claves, huellas de cédula, sesiones ni tokens.**
   El plan gratis de Supabase no guarda copias de seguridad: **descárgalo una vez por semana** y guárdalo fuera del computador (correo de la empresa o USB). Máximo 3 descargas por minuto; queda anotado en *Actividad*.
@@ -711,10 +720,10 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 ---
 
 ## 15. Pendientes
-- [ ] **Antes del primer día:** registrar y aprobar a todas las asesoras (enlace `…/caja/1?acceso=1`) y **después** marcar *Exigir cédula y clave*.
+- [ ] **Antes del primer día:** que cada asesora se registre con su **PIN de 4 números** (enlace `…/caja/1?acceso=1`) y aprobarlas y **después** marcar *Exigir cédula y PIN*.
 - [ ] **Cada semana:** descargar el respaldo (*Seguridad y horario* → 4) y guardarlo fuera del computador.
 - [ ] **Comprobar el vigilante externo** (que Render no se duerma): en Supabase → SQL Editor → `select jobname, schedule, active from cron.job;` debe mostrar el trabajo activo, y `select status_code, created from net._http_response order by created desc limit 5;` debe mostrar códigos 200 recientes.
-- [ ] Pedir a las asesoras que se **registren** en su caja y **aprobarlas** en el panel (*Asesoras*); luego activar **Exigir cédula y clave** (*Seguridad y horario*).
+- [ ] Pedir a las asesoras que se **registren** en su caja y **aprobarlas** en el panel (*Asesoras*); luego activar **Exigir cédula y PIN** (*Seguridad y horario*).
 - [ ] Activar el **horario de servicio** (5:30 a. m. – 10:00 p. m.) en *Seguridad y horario*.
 - [ ] Preguntar al proveedor de internet si la oficina tiene **IP fija**; si sí, activar la **red autorizada** desde la oficina.
 
@@ -780,13 +789,13 @@ npm run test:rendimiento --prefix server
 | `recuperacion.js` | 89 | 15 s | Acceso, Google, recuperación, sesiones |
 | `ayuda.js` | 45 | 25 s | Pedir ayuda, categorías, migración de la base antigua |
 | `glpi.js` | 28 | 20 s | Integración con GLPI simulado |
-| `asesoras.js` | 88 | 25 s | Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja |
+| `asesoras.js` | 95 | 25 s | Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja |
 | `panel.js` | 63 | 15 s | Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada) |
 | `acceso.js` | 34 | 40 s | Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario) |
 | `estres.js` | 38 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
 | `navegador.js` | 68 | 35 s | De punta a punta en un navegador real |
 | `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
-| **Total** | **797** | ≈ 9 min | **0 fallidas** |
+| **Total** | **804** | ≈ 9 min | **0 fallidas** |
 
 ### 17.2 Qué se probó (casos de uso y ataques)
 

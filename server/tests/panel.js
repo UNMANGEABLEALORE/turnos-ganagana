@@ -116,7 +116,7 @@ function arrancar() {
     check('Desde una IP no autorizada, /api/estado → 403', r.status === 403 && r.json.ip === true);
     r = await anon('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: 'x' });
     check('Y no deja iniciar sesión de asesora → 403', r.status === 403);
-    r = await anon('POST', '/api/asesoras/registro', { cedula: '1234567890', nombre: 'Laura Gómez', clave: 'Clave1234', consentimiento: true });
+    r = await anon('POST', '/api/asesoras/registro', { cedula: '1234567890', nombre: 'Laura Gómez', clave: '4827', consentimiento: true });
     check('Ni registrarse → 403', r.status === 403);
     r = await admin('GET', '/api/seguridad');
     check('El administrador sigue entrando (no se bloquea a sí mismo)', r.status === 200);
@@ -146,7 +146,7 @@ function arrancar() {
     const libre = await sock('');
     r = await emitir(libre, 'identificar', { tipo: 'caja', caja: 3, clientId: 'libre-3' });
     check('Mientras está apagado, la caja abre sin sesión', r.ok === true, JSON.stringify(r));
-    await anon('POST', '/api/asesoras/registro', { cedula: '1098765432', nombre: 'Ana Torres', clave: 'Clave1234', consentimiento: true });
+    await anon('POST', '/api/asesoras/registro', { cedula: '1098765432', nombre: 'Ana Torres', clave: '4827', consentimiento: true });
     const lista = (await admin('GET', '/api/asesoras')).json.asesoras;
     const a1 = lista.find(x => x.nombre === 'Ana Torres');
     r = await admin('POST', '/api/seguridad', { asesorasObligatorio: true });
@@ -163,7 +163,7 @@ function arrancar() {
     r = await emitir(nuevo, 'identificar', { tipo: 'caja', caja: 3, clientId: 'libre-3' });
     check('Ya no se puede abrir una caja sin sesión', r.ok === false && r.sesion === true);
     seccion('Nombre de la asesora en turnos y ayudas');
-    await ana('POST', '/api/asesoras/entrar', { cedula: '1098765432', clave: 'Clave1234' });
+    await ana('POST', '/api/asesoras/entrar', { cedula: '1098765432', clave: '4827' });
     const sAna = await sock(ana.cookie());
     r = await emitir(sAna, 'identificar', { tipo: 'caja', caja: 1, clientId: 'pc-ana' });
     check('Ana abre la Caja 1', r.ok === true, JSON.stringify(r));
@@ -187,7 +187,7 @@ function arrancar() {
     const cuerpo = await rr.text(); let rj = {}; try { rj = JSON.parse(cuerpo); } catch { /* nada */ }
     check('El administrador descarga un archivo JSON adjunto', rr.status === 200 && /attachment; filename="respaldo-turnero-\d{4}-\d{2}-\d{2}\.json"/.test(rr.headers.get('content-disposition') || ''), rr.headers.get('content-disposition'));
     check('Trae los turnos, ayudas, asesoras y administradores', Array.isArray(rj.tablas?.turnos) && rj.tablas.turnos.length >= 1 && Array.isArray(rj.tablas.novedades) && rj.tablas.novedades.length >= 1 && rj.tablas.asesoras.some(x => x.nombre === 'Ana Torres') && rj.tablas.administradores.length >= 1, Object.keys(rj.tablas || {}).join(','));
-    check('NO incluye claves, huellas, cédulas completas ni la clave de firma', !/clave_hash|"hash"|cedulaHash|cedula_hash|sessionSecret|1098765432|ClavePrueba9x|Clave1234/i.test(cuerpo));
+    check('NO incluye claves, huellas, cédulas completas ni la clave de firma', !/clave_hash|"hash"|cedulaHash|cedula_hash|sessionSecret|1098765432|ClavePrueba9x|"4827"/i.test(cuerpo));
     check('Es descarga sin guardar en caché', /no-store/.test(rr.headers.get('cache-control') || ''));
     check('El servidor no mostró errores', !/Error|Promesa rechazada/i.test(srv.log), srv.log.slice(-300));
   } catch (e) { check('La prueba terminó sin excepciones', false, e.stack); }

@@ -19,3 +19,11 @@
 .acceso-error { color: #B3261E; font-weight: 700; margin-top: .7rem; font-size: .95rem; }
 .acceso-ok { background: var(--gv-menta, #E8FBF0); color: var(--gv-verde-osc, #0B6B3A); border-radius: .7rem; padding: .6rem .8rem; font-weight: 700; margin-bottom: .5rem; font-size: .92rem; }
 .acceso-aviso { background: var(--gv-crema, #FFFBDA); color: #6b5300; border-radius: .7rem; padding: .6rem .8rem; font-weight: 700; margin-bottom: .5rem; font-size: .92rem; }
+
+/* PIN de 4 números: 4 casillas (se escribe una vez y avanza solo) */
+.acceso-tarjeta .pin-fila { display: flex; gap: .7rem; justify-content: center; margin: .5rem 0 .2rem; }
+.acceso-tarjeta .pin-fila input.pin-caja { width: 3.6rem; height: 4rem; padding: 0; text-align: center; font-size: 1.9rem; font-weight: 800; border-radius: .9rem; color: var(--gv-verde-prof, #0B3B28); }
+.acceso-tarjeta .pin-fila input.pin-caja:focus { border-color: var(--gv-verde, #00A650); box-shadow: 0 0 0 .2rem rgba(0,166,80,.2); }
+.acceso-pista { font-size: .85rem; color: #666; text-align: center; margin: .5rem 0 0; }
+.acceso-link--chico { font-size: .85rem; margin-top: .2rem; }
+@media (max-width: 380px) { .acceso-tarjeta .pin-fila input.pin-caja { width: 3.1rem; height: 3.6rem; } }

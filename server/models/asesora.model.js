@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const store  = require('./store');
 const db     = require('../config/postgres');
 const { getSessionSecret } = require('./configuracion.model');
+const sesionUtil = require('../utils/sesion');
 const ESTADOS = ['pendiente', 'activa', 'inactiva'];
 let cache = null;
 let modo  = 'archivo';
@@ -167,9 +168,27 @@ async function cerrarSesionesDe(asesoraId, exceptoHuella = null) {
   if (modo === 'postgres') await db.consulta('DELETE FROM asesora_sesiones WHERE asesora_id = $1 AND token_hash <> $2', [asesoraId, exceptoHuella || '']); else guardarSesionesArchivo();
 }
 const totalSesiones = () => sesiones.size;
-// ── Bloqueo por cédula: 5 fallos seguidos → 5 minutos (además del límite por IP) ───────────────
-const fallos = new Map();   // huella → { n, hasta }
-const MAX_FALLOS = 5, BLOQUEO_MS = 5 * 60_000;
+// ── PIN de 4 números ────────────────────────────────────────────────────────
+// Con solo 10.000 combinaciones, el PIN se protege con tres cosas: (1) se cifra con una CLAVE SECRETA DEL SERVIDOR (PIN_SECRET o,
+// si no existe, la clave de sesión) antes de scrypt, así robar la base de datos no basta para adivinarlo; (2) los PIN fáciles
+// están prohibidos; (3) el bloqueo por cédula se alarga con cada ronda de fallos (abajo).
+const pimienta = pin => crypto.createHmac('sha256', crypto.createHmac('sha256', process.env.PIN_SECRET || getSessionSecret()).update('pin-v1').digest()).update(String(pin)).digest('hex');
+const hashPin = pin => sesionUtil.hashPassword(pimienta(pin));
+const verificarPin = (pin, hash) => sesionUtil.checkPassword(pimienta(String(pin ?? '')), hash);
+const PIN_FACILES = new Set(['0123', '1234', '2345', '3456', '4567', '5678', '6789', '3210', '4321', '5432', '6543', '7654', '8765', '9876', '2580', '0852', '1212', '2121', '1004', '2000']);
+/** null si el PIN sirve; si no, el motivo (para mostrárselo a la asesora). */
+function validarPin(pin, cedula) {
+  if (typeof pin !== 'string' || !/^\d{4}$/.test(pin)) return 'El PIN debe tener exactamente 4 números.';
+  if (/^(\d)\1{3}$/.test(pin) || PIN_FACILES.has(pin)) return 'Ese PIN es muy fácil de adivinar (como 0000 o 1234). Elige otro.';
+  if (cedula && String(cedula).endsWith(pin)) return 'El PIN no puede ser los últimos 4 números de tu cédula.';
+  return null;
+}
+// ── Bloqueo por cédula que se alarga: 5 fallos → 5 min; la siguiente ronda → 30 min → 2 h → 12 h → 24 h ──────
+// Se reinicia al entrar bien o tras 24 h sin fallos. (BLOQUEO_BASE_MS acorta la base en las pruebas.)
+const fallos = new Map();   // huella → { n, hasta, nivel, ultimo }
+const MAX_FALLOS = 5;
+const BASE_MS = parseInt(process.env.BLOQUEO_BASE_MS) || 5 * 60_000;
+const ESCALA = [1, 6, 24, 144, 288].map(x => x * BASE_MS);
 function bloqueada(ced) {
   const n = normalizarCedula(ced); if (!n) return 0;
   const f = fallos.get(huellaCedula(n));
@@ -177,17 +196,19 @@ function bloqueada(ced) {
 }
 function registrarFallo(ced) {
   const n = normalizarCedula(ced); if (!n) return;
-  const h = huellaCedula(n), f = fallos.get(h) || { n: 0, hasta: 0 };
-  if (f.hasta && f.hasta <= Date.now()) { f.n = 0; f.hasta = 0; }
-  if (++f.n >= MAX_FALLOS) { f.hasta = Date.now() + BLOQUEO_MS; f.n = 0; }
+  const ahora = Date.now(), h = huellaCedula(n), f = fallos.get(h) || { n: 0, hasta: 0, nivel: 0, ultimo: 0 };
+  if (f.ultimo && ahora - f.ultimo > 24 * 3600_000) { f.n = 0; f.nivel = 0; f.hasta = 0; }
+  if (f.hasta && f.hasta <= ahora) f.hasta = 0;
+  f.ultimo = ahora;
+  if (++f.n >= MAX_FALLOS) { f.nivel++; f.hasta = ahora + ESCALA[Math.min(f.nivel, ESCALA.length) - 1]; f.n = 0; }
   fallos.set(h, f);
 }
 const limpiarFallos = ced => { const n = normalizarCedula(ced); if (n) fallos.delete(huellaCedula(n)); };
-setInterval(() => { const t = Date.now(); for (const [h, f] of fallos) if (f.hasta < t && f.n === 0) fallos.delete(h); }, 10 * 60_000).unref();
+setInterval(() => { const t = Date.now(); for (const [h, f] of fallos) if (t - f.ultimo > 24 * 3600_000) fallos.delete(h); }, 10 * 60_000).unref();
 /** Datos que pueden viajar al navegador (nunca el hash ni la huella de la cédula). */
 const publico = a => ({
   id: a.id, nombre: a.nombre, cedulaFin: a.cedulaFin, estado: a.estado, debeCambiar: !!a.debeCambiar, claveSolicitada: a.claveSolicitada || null,
   aprobadaPor: a.aprobadaPor || '', ultimoIngreso: a.ultimoIngreso || null, creadoEn: a.creadoEn || null
 });
-module.exports = { crearSesion, sesionDeToken, cerrarSesionToken, cerrarSesionesDe, totalSesiones, huellaToken, iniciar, listar, buscarPorId, buscarPorCedula, crear, actualizar, eliminar, publico, normalizarCedula,
+module.exports = { validarPin, hashPin, verificarPin, crearSesion, sesionDeToken, cerrarSesionToken, cerrarSesionesDe, totalSesiones, huellaToken, iniciar, listar, buscarPorId, buscarPorCedula, crear, actualizar, eliminar, publico, normalizarCedula,
   bloqueada, registrarFallo, limpiarFallos, ESTADOS, modo: () => modo };

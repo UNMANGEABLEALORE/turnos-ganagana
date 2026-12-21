@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { AsesoraSesion } from '../../models/types';
+import PinInput from './PinInput';
 import './AccesoAsesora.css';
 import '../styles/tema-vivo.css';
 type Modo = 'entrar' | 'registro' | 'cambiar' | 'olvide';
@@ -11,8 +12,8 @@ async function llamar(ruta: string, cuerpo: unknown): Promise<Resp> {
   } catch { return { ok: false, error: 'No hay conexión con el servidor. Revisa el internet e inténtalo de nuevo.' }; }
 }
 /**
- * Pantalla de acceso de la caja: entrar con cédula y clave, o registrarse (queda pendiente hasta que un administrador la apruebe).
- * Si el administrador restableció la clave, pide cambiarla antes de entrar.
+ * Pantalla de acceso de la caja: cédula + PIN de 4 números (entrar), registro corto (cédula, nombre y PIN),
+ * "¿Olvidaste tu PIN?" y cambio de PIN cuando el administrador lo restableció.
  */
 export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar }: {
   caja: number; establecimiento?: string; motivo?: string; onEntrar: (a: AsesoraSesion) => void;
@@ -20,40 +21,39 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
   const [modo, setModo] = useState<Modo>('entrar');
   const [cedula, setCedula] = useState('');
   const [nombre, setNombre] = useState('');
-  const [clave, setClave]   = useState('');
-  const [clave2, setClave2] = useState('');
-  const [nueva, setNueva]   = useState('');
+  const [pin, setPin]       = useState('');
+  const [nuevo, setNuevo]   = useState('');
   const [ver, setVer]       = useState(false);
   const [acepto, setAcepto] = useState(false);
   const [error, setError]   = useState('');
   const [info, setInfo]     = useState('');
   const [enviando, setEnviando] = useState(false);
-  const [pendiente, setPendiente] = useState<AsesoraSesion | null>(null);   // entró, pero debe cambiar la clave
+  const [pendiente, setPendiente] = useState<AsesoraSesion | null>(null);   // entró, pero debe cambiar el PIN
   const soloNumeros = (v: string) => v.replace(/\D/g, '').slice(0, 10);
-  function cambiarModo(m: Modo) { setModo(m); setError(''); setInfo(''); setClave2(''); }
+  function cambiarModo(m: Modo) { setModo(m); setError(''); setInfo(''); setPin(''); setNuevo(''); }
   async function entrar(e: React.FormEvent) {
     e.preventDefault(); if (enviando) return;
     if (cedula.length < 6) { setError('Escribe tu cédula (solo números).'); return; }
-    if (!clave) { setError('Escribe tu clave.'); return; }
+    if (pin.length < 4) { setError('Escribe tu PIN de 4 números.'); return; }
     setEnviando(true); setError('');
-    const r = await llamar('entrar', { cedula, clave });
+    const r = await llamar('entrar', { cedula, clave: pin });
     setEnviando(false);
-    if (!r.ok || !r.asesora) { setError(r.error || 'No se pudo entrar.'); return; }
-    if (r.asesora.debeCambiar) { setPendiente(r.asesora); setModo('cambiar'); setNueva(''); setClave2(''); return; }
+    if (!r.ok || !r.asesora) { setError(r.error || 'No se pudo entrar.'); setPin(''); return; }
+    if (r.asesora.debeCambiar) { setPendiente(r.asesora); setModo('cambiar'); setNuevo(''); return; }
     onEntrar(r.asesora);
   }
   async function registrar(e: React.FormEvent) {
     e.preventDefault(); if (enviando) return;
     if (cedula.length < 6) { setError('Escribe tu cédula (solo números).'); return; }
     if (nombre.trim().split(/\s+/).length < 2) { setError('Escribe tu nombre y apellido.'); return; }
-    if (clave !== clave2) { setError('Las dos claves no coinciden.'); return; }
+    if (pin.length < 4) { setError('Crea tu PIN de 4 números.'); return; }
     if (!acepto) { setError('Debes autorizar el tratamiento de tus datos personales.'); return; }
     setEnviando(true); setError('');
-    const r = await llamar('registro', { cedula, nombre, clave, consentimiento: true });
+    const r = await llamar('registro', { cedula, nombre, clave: pin, consentimiento: true });
     setEnviando(false);
     if (!r.ok) { setError(r.error || 'No se pudo enviar la solicitud.'); return; }
     setInfo(r.mensaje || 'Solicitud enviada. Un administrador debe aprobarla.');
-    setModo('entrar'); setClave(''); setClave2(''); setAcepto(false);
+    setModo('entrar'); setPin(''); setAcepto(false);
   }
   async function olvide(e: React.FormEvent) {
     e.preventDefault(); if (enviando) return;
@@ -63,30 +63,26 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
     setEnviando(false);
     if (!r.ok) { setError(r.error || 'No se pudo enviar el aviso.'); return; }
     setInfo(r.mensaje || 'Listo: ya se avisó al administrador.');
-    setModo('entrar'); setClave('');
+    setModo('entrar'); setPin('');
   }
   async function cambiar(e: React.FormEvent) {
     e.preventDefault(); if (enviando || !pendiente) return;
-    if (nueva !== clave2) { setError('Las dos claves no coinciden.'); return; }
+    if (nuevo.length < 4) { setError('Elige un PIN de 4 números.'); return; }
     setEnviando(true); setError('');
-    const r = await llamar('clave', { actual: clave, nueva });
+    const r = await llamar('clave', { actual: pin, nueva: nuevo });
     setEnviando(false);
-    if (!r.ok) { setError(r.error || 'No se pudo cambiar la clave.'); return; }
+    if (!r.ok) { setError(r.error || 'No se pudo cambiar el PIN.'); return; }
     onEntrar({ ...pendiente, debeCambiar: false });
   }
-  const campoClave = (valor: string, set: (v: string) => void, etiqueta: string, id: string, auto: string) => (
-    <>
-      <label htmlFor={id}>{etiqueta}</label>
-      <input id={id} type={ver ? 'text' : 'password'} value={valor} autoComplete={auto} disabled={enviando}
-        onChange={e => { set(e.target.value); setError(''); }} />
-    </>
-  );
+  const sub = modo === 'entrar' ? 'Entra con tu cédula y tu PIN' : modo === 'registro' ? 'Tu solicitud la aprueba un administrador'
+    : modo === 'olvide' ? 'Avisamos al administrador para que te dé un PIN nuevo' : 'Tu PIN fue restablecido: elige uno nuevo';
+  const titulo = modo === 'registro' ? 'Registrarme' : modo === 'cambiar' ? 'Cambia tu PIN' : modo === 'olvide' ? 'Olvidé mi PIN' : `Caja ${caja}`;
   return (
     <div className="tema-vivo acceso-pagina">
       <div className="acceso-tarjeta" role="dialog" aria-labelledby="acc-titulo">
         <div className="acceso-icono">👋</div>
-        <h1 id="acc-titulo">{modo === 'registro' ? 'Registrarme' : modo === 'cambiar' ? 'Cambia tu clave' : modo === 'olvide' ? 'Olvidé mi clave' : `Caja ${caja}`}</h1>
-        <p className="acceso-sub">{establecimiento ? `${establecimiento} · ` : ''}{modo === 'entrar' ? 'Entra con tu cédula y tu clave' : modo === 'registro' ? 'Tu solicitud la aprueba un administrador' : modo === 'olvide' ? 'Avisamos al administrador para que te dé una clave nueva' : 'Tu clave fue restablecida: elige una nueva'}</p>
+        <h1 id="acc-titulo">{titulo}</h1>
+        <p className="acceso-sub">{establecimiento ? `${establecimiento} · ` : ''}{sub}</p>
         {motivo && modo === 'entrar' && <p className="acceso-aviso" role="status">{motivo}</p>}
         {info && modo === 'entrar' && <p className="acceso-ok" role="status">✅ {info}</p>}
         {modo === 'entrar' && (
@@ -94,11 +90,12 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
             <label htmlFor="acc-ced">Cédula</label>
             <input id="acc-ced" inputMode="numeric" autoComplete="username" value={cedula} disabled={enviando} autoFocus
               onChange={e => { setCedula(soloNumeros(e.target.value)); setError(''); }} placeholder="Solo números" />
-            {campoClave(clave, setClave, 'Clave', 'acc-clave', 'current-password')}
-            <label className="acceso-ver"><input type="checkbox" checked={ver} onChange={e => setVer(e.target.checked)} /> Mostrar clave</label>
+            <label>PIN de 4 números</label>
+            <PinInput id="acc-pin" etiqueta="PIN" value={pin} masked={!ver} disabled={enviando} onChange={v => { setPin(v); setError(''); }} />
+            <button className="acceso-link acceso-link--chico" type="button" onClick={() => setVer(!ver)}>{ver ? '🙈 Ocultar PIN' : '👁 Ver PIN'}</button>
             {error && <p className="acceso-error" role="alert">{error}</p>}
             <button className="acceso-btn" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
-            <button className="acceso-link" type="button" onClick={() => cambiarModo('olvide')}>¿Olvidaste tu clave?</button>
+            <button className="acceso-link" type="button" onClick={() => cambiarModo('olvide')}>¿Olvidaste tu PIN?</button>
             <button className="acceso-link" type="button" onClick={() => cambiarModo('registro')}>No tengo cuenta · Registrarme</button>
           </form>
         )}
@@ -110,11 +107,11 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
             <label htmlFor="reg-nom">Nombre y apellido</label>
             <input id="reg-nom" autoComplete="name" value={nombre} maxLength={60} disabled={enviando}
               onChange={e => { setNombre(e.target.value); setError(''); }} />
-            {campoClave(clave, setClave, 'Clave (8 o más, con letras y números)', 'reg-clave', 'new-password')}
-            {campoClave(clave2, setClave2, 'Repite la clave', 'reg-clave2', 'new-password')}
-            <label className="acceso-ver"><input type="checkbox" checked={ver} onChange={e => setVer(e.target.checked)} /> Mostrar claves</label>
+            <label>Crea tu PIN de 4 números</label>
+            <PinInput id="reg-pin" etiqueta="PIN nuevo" value={pin} disabled={enviando} onChange={v => { setPin(v); setError(''); }} />
+            <p className="acceso-pista">Fácil de recordar para ti. Sin 0000, 1234 ni los últimos 4 de tu cédula.</p>
             <label className="acceso-acepto"><input type="checkbox" checked={acepto} onChange={e => { setAcepto(e.target.checked); setError(''); }} />
-              <span>Autorizo el tratamiento de mis datos personales (Ley 1581 de 2012) para el control de turnos. Mi cédula se guarda cifrada.</span></label>
+              <span>Autorizo el tratamiento de mis datos personales (Ley 1581 de 2012). Mi cédula se guarda cifrada.</span></label>
             {error && <p className="acceso-error" role="alert">{error}</p>}
             <button className="acceso-btn" type="submit" disabled={enviando}>{enviando ? 'Enviando…' : 'Enviar solicitud'}</button>
             <button className="acceso-link" type="button" onClick={() => cambiarModo('entrar')}>Ya tengo cuenta · Entrar</button>
@@ -125,7 +122,7 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
             <label htmlFor="olv-ced">Cédula</label>
             <input id="olv-ced" inputMode="numeric" value={cedula} disabled={enviando} autoFocus
               onChange={e => { setCedula(soloNumeros(e.target.value)); setError(''); }} placeholder="Solo números" />
-            <p className="acceso-sub" style={{ marginTop: '.7rem' }}>El administrador confirmará que eres tú y te dará una <strong>clave temporal</strong>. Con ella entras y eliges una nueva.</p>
+            <p className="acceso-pista">El administrador confirmará que eres tú y te dará un <strong>PIN temporal</strong>. Con él entras y eliges uno nuevo.</p>
             {error && <p className="acceso-error" role="alert">{error}</p>}
             <button className="acceso-btn" type="submit" disabled={enviando}>{enviando ? 'Enviando…' : 'Avisar al administrador'}</button>
             <button className="acceso-link" type="button" onClick={() => cambiarModo('entrar')}>Volver a entrar</button>
@@ -133,9 +130,9 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
         )}
         {modo === 'cambiar' && (
           <form onSubmit={cambiar} noValidate>
-            {campoClave(nueva, setNueva, 'Clave nueva (8 o más, con letras y números)', 'cam-nueva', 'new-password')}
-            {campoClave(clave2, setClave2, 'Repite la clave nueva', 'cam-nueva2', 'new-password')}
-            <label className="acceso-ver"><input type="checkbox" checked={ver} onChange={e => setVer(e.target.checked)} /> Mostrar claves</label>
+            <label>Tu PIN nuevo (4 números)</label>
+            <PinInput id="cam-pin" etiqueta="PIN nuevo" value={nuevo} disabled={enviando} autoFocus onChange={v => { setNuevo(v); setError(''); }} />
+            <p className="acceso-pista">Sin 0000, 1234 ni los últimos 4 de tu cédula.</p>
             {error && <p className="acceso-error" role="alert">{error}</p>}
             <button className="acceso-btn" type="submit" disabled={enviando}>{enviando ? 'Guardando…' : 'Guardar y entrar'}</button>
           </form>

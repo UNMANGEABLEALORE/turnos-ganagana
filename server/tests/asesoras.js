@@ -33,7 +33,7 @@ function arrancar(extra = {}) {
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
     env: { ...process.env, PORT: String(PORT), STORE_PATH: path.join(TMP, 'store.json'), CREDENCIALES_DIR: path.join(TMP, 'cred'),
       DATABASE_URL: '', NODE_ENV: 'test', ADMIN_PRINCIPAL_USER: 'Ganaadmin', ADMIN_PRINCIPAL_PASSWORD: ADMIN_CLAVE,
-      TELEGRAM_BOT_TOKEN: '', ASESORAS_OBLIGATORIO: 'si', RECAPTCHA_SITEKEY: '', RECAPTCHA_SECRET: '', ...extra },
+      TELEGRAM_BOT_TOKEN: '', ASESORAS_OBLIGATORIO: 'si', RECAPTCHA_SITEKEY: '', RECAPTCHA_SECRET: '', BLOQUEO_BASE_MS: '1500', ...extra },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   p.log = ''; p.stdout.on('data', d => p.log += d); p.stderr.on('data', d => p.log += d);
@@ -49,32 +49,38 @@ function arrancar(extra = {}) {
   check('El administrador de prueba entra', login.status === 200, JSON.stringify(login.json));
   try {
     seccion('Registro: validaciones');
-    let r = await anon('POST', '/api/asesoras/registro', { cedula: '1234567890', nombre: 'Laura Gómez', clave: 'Clave1234' });
+    let r = await anon('POST', '/api/asesoras/registro', { cedula: '1234567890', nombre: 'Laura Gómez', clave: '4827' });
     check('Sin autorizar datos personales → 400', r.status === 400);
-    r = await anon('POST', '/api/asesoras/registro', REG('12ab', 'Laura Gómez', 'Clave1234'));
+    r = await anon('POST', '/api/asesoras/registro', REG('12ab', 'Laura Gómez', '4827'));
     check('Cédula con letras → 400', r.status === 400);
-    r = await anon('POST', '/api/asesoras/registro', REG('123', 'Laura Gómez', 'Clave1234'));
+    r = await anon('POST', '/api/asesoras/registro', REG('123', 'Laura Gómez', '4827'));
     check('Cédula muy corta → 400', r.status === 400);
-    r = await anon('POST', '/api/asesoras/registro', REG('1234567890', 'Asdf 123', 'Clave1234'));
+    r = await anon('POST', '/api/asesoras/registro', REG('1234567890', 'Asdf 123', '4827'));
     check('Nombre falso → 400', r.status === 400);
-    r = await anon('POST', '/api/asesoras/registro', REG('1234567890', 'Laura Gómez', 'corta'));
-    check('Clave débil → 400', r.status === 400);
-    r = await anon('POST', '/api/asesoras/registro', REG('1234567890', 'Laura Gómez', 'Ab1234567890'));
-    check('Clave que contiene la cédula → 400', r.status === 400);
+    r = await anon('POST', '/api/asesoras/registro', REG('1234567890', 'Laura Gómez', 'abc'));
+    check('PIN que no son 4 números → 400', r.status === 400);
+    r = await anon('POST', '/api/asesoras/registro', REG('1234567890', 'Laura Gómez', '48271'));
+    check('PIN de 5 números → 400', r.status === 400);
+    for (const facil of ['0000', '1234', '9999', '4321']) {
+      r = await anon('POST', '/api/asesoras/registro', REG('1234567890', 'Laura Gómez', facil));
+      check(`PIN fácil de adivinar (${facil}) → 400`, r.status === 400 && /fácil/i.test(r.json.error || ''), JSON.stringify(r.json));
+    }
+    r = await anon('POST', '/api/asesoras/registro', REG('1234567890', 'Laura Gómez', '7890'));
+    check('PIN igual a los últimos 4 números de la cédula → 400', r.status === 400);
     r = await anon('GET', '/api/asesoras/yo');
     check('Todavía no hay cuentas creadas', r.status === 401);
     seccion('Registro correcto');
-    r = await anon('POST', '/api/asesoras/registro', REG('1.234.567.890', 'laura gómez', 'Clave1234'));
+    r = await anon('POST', '/api/asesoras/registro', REG('1.234.567.890', 'laura gómez', '4827'));
     check('Registro con puntos en la cédula → 201', r.status === 201, JSON.stringify(r.json));
-    r = await anon('POST', '/api/asesoras/registro', REG('1234567890', 'Laura Gómez', 'Clave1234'));
+    r = await anon('POST', '/api/asesoras/registro', REG('1234567890', 'Laura Gómez', '4827'));
     check('La misma cédula otra vez → 409', r.status === 409);
     await dormir(1200);
     const guardado = fs.readFileSync(path.join(TMP, 'store.json'), 'utf8');
     check('La cédula NO se guarda en claro', !guardado.includes('1234567890') && !guardado.includes('1.234.567.890'));
     check('Se guardan solo los 3 últimos dígitos', guardado.includes('"cedulaFin": "890"'));
-    check('La clave se guarda cifrada', !guardado.includes('Clave1234'));
+    check('El PIN se guarda cifrado (no aparece en el archivo)', !guardado.includes('"4827"') && !guardado.includes('"clave"'));
     seccion('Entrar estando pendiente');
-    r = await laura('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: 'Clave1234' });
+    r = await laura('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: '4827' });
     check('Con clave correcta pero pendiente → 403 con aviso', r.status === 403 && r.json.pendiente === true);
     r = await laura('GET', '/api/asesoras/yo');
     check('Y no queda ninguna sesión', r.status === 401);
@@ -96,10 +102,10 @@ function arrancar(extra = {}) {
     r = await admin('POST', '/api/asesoras/999/aprobar');
     check('Aprobar una que no existe → 404', r.status === 404);
     seccion('Acceso y sesión');
-    r = await laura('POST', '/api/asesoras/entrar', { cedula: '1.234.567.890', clave: 'Clave1234' });
+    r = await laura('POST', '/api/asesoras/entrar', { cedula: '1.234.567.890', clave: '4827' });
     check('Entra con cédula (con puntos) y clave → 200', r.status === 200 && r.json.asesora?.nombre === 'Laura Gómez', JSON.stringify(r.json));
     {
-      const crudo = await fetch(BASE + '/api/asesoras/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1234567890', clave: 'Clave1234' }) });
+      const crudo = await fetch(BASE + '/api/asesoras/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1234567890', clave: '4827' }) });
       const sc = crudo.headers.getSetCookie().find(c => c.startsWith('gg_as=')) || '';
       check('La cookie de sesión es HttpOnly y dura meses (no se cierra al cambio de turno)', /HttpOnly/i.test(sc) && Number((/Max-Age=(\d+)/i.exec(sc) || [])[1]) >= 90 * 86400, sc.slice(0, 120));
       check('La cookie es un código al azar: no contiene la cédula ni el nombre', !/1234567890|Laura/i.test(sc) && sc.split(';')[0].length > 40);
@@ -112,17 +118,17 @@ function arrancar(extra = {}) {
     r = await laura('GET', '/api/asesoras');
     check('Una asesora no puede ver la lista de asesoras → 401', r.status === 401);
     seccion('Cambio de clave');
-    r = await laura('POST', '/api/asesoras/clave', { actual: 'mala', nueva: 'NuevaClave55' });
+    r = await laura('POST', '/api/asesoras/clave', { actual: 'mala', nueva: '7391' });
     check('Con la clave actual mala → 401', r.status === 401);
-    r = await laura('POST', '/api/asesoras/clave', { actual: 'Clave1234', nueva: 'corta' });
+    r = await laura('POST', '/api/asesoras/clave', { actual: '4827', nueva: 'corta' });
     check('Clave nueva débil → 400', r.status === 400);
-    r = await laura('POST', '/api/asesoras/clave', { actual: 'Clave1234', nueva: 'NuevaClave55' });
+    r = await laura('POST', '/api/asesoras/clave', { actual: '4827', nueva: '7391' });
     check('Cambio correcto → 200', r.status === 200);
     r = await laura('GET', '/api/asesoras/yo');
     check('Sigue con sesión (se le entrega una nueva)', r.status === 200);
-    r = await otra('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: 'Clave1234' });
+    r = await otra('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: '4827' });
     check('La clave vieja ya no entra', r.status === 401);
-    r = await otra('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: 'NuevaClave55' });
+    r = await otra('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: '7391' });
     check('La clave nueva sí entra (otro equipo)', r.status === 200);
     seccion('Salir');
     await laura('POST', '/api/asesoras/salir');
@@ -133,28 +139,35 @@ function arrancar(extra = {}) {
     check('El administrador la desactiva', r.status === 200 && r.json.asesora.estado === 'inactiva');
     r = await otra('GET', '/api/asesoras/yo');
     check('Su sesión abierta deja de valer al instante', r.status === 401);
-    r = await laura('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: 'NuevaClave55' });
+    r = await laura('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: '7391' });
     check('Desactivada no puede entrar → 403', r.status === 403);
     r = await admin('POST', `/api/asesoras/${a1.id}/estado`, { estado: 'borrada' });
     check('Estado inválido → 400', r.status === 400);
     await admin('POST', `/api/asesoras/${a1.id}/estado`, { estado: 'activa' });
     r = await admin('POST', `/api/asesoras/${a1.id}/restablecer`);
     const temporal = r.json.temporal;
-    check('Restablecer da una clave temporal que cumple las reglas', r.status === 200 && /^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(temporal || ''));
-    r = await laura('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: 'NuevaClave55' });
+    check('Restablecer da un PIN temporal de 4 números (no trivial)', r.status === 200 && /^\d{4}$/.test(temporal || ''));
+    r = await laura('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: '7391' });
     check('La clave anterior ya no sirve', r.status === 401);
     r = await laura('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: temporal });
     check('La temporal entra y marca "debe cambiar"', r.status === 200 && r.json.asesora.debeCambiar === true);
-    r = await laura('POST', '/api/asesoras/clave', { actual: temporal, nueva: 'ClaveDefinitiva7' });
+    r = await laura('POST', '/api/asesoras/clave', { actual: temporal, nueva: '5206' });
     r = await laura('GET', '/api/asesoras/yo');
     check('Tras cambiarla ya no debe cambiar', r.json.asesora?.debeCambiar === false);
     seccion('Bloqueo por intentos');
-    r = await otra('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: 'ClaveDefinitiva7' });   // éxito: reinicia el límite por IP
+    r = await otra('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: '5206' });   // éxito: reinicia el límite por IP
     const codigos = [];
     for (let i = 0; i < 6; i++) { r = await anon('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: 'mala' + i }); codigos.push(r.status); }
     check('5 fallos seguidos con la misma cédula → bloqueo (429)', codigos.slice(0, 5).every(c => c === 401) && codigos[5] === 429, codigos.join(','));
-    r = await anon('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: 'ClaveDefinitiva7' });
+    r = await anon('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: '5206' });
     check('Mientras está bloqueada, ni la clave buena entra', r.status === 429);
+    await dormir(1800);   // pasó el primer bloqueo (1,5 s en pruebas)
+    const ronda2 = [];
+    for (let i = 0; i < 6; i++) { r = await anon('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: '8' + i + '0' + i }); ronda2.push(r.status); }
+    check('Segunda ronda de 5 fallos: vuelve a bloquear', ronda2.slice(0, 5).every(c => c === 401) && ronda2[5] === 429, ronda2.join(','));
+    await dormir(2200);   // más que el primer bloqueo (1,5 s) pero menos que el segundo (9 s)
+    r = await anon('POST', '/api/asesoras/entrar', { cedula: '1234567890', clave: '5206' });
+    check('El segundo bloqueo dura MÁS que el primero (con el PIN bueno todavía no entra)', r.status === 429, String(r.status));
     seccion('Rechazar / eliminar');
     r = await admin('DELETE', `/api/asesoras/${a1.id}`);
     check('El administrador elimina la cuenta', r.status === 200);
@@ -165,11 +178,11 @@ function arrancar(extra = {}) {
     seccion('Cajas: solo con sesión de asesora (socket)');
     r = await anon('GET', '/api/config');
     check('La config pública avisa que las cajas piden sesión', r.json.asesorasObligatorio === true);
-    const reg = async (ced, nom) => { await anon('POST', '/api/asesoras/registro', REG(ced, nom, 'Clave1234')); const l = (await admin('GET', '/api/asesoras')).json.asesoras; const x = l.find(y => y.nombre === nom); await admin('POST', `/api/asesoras/${x.id}/aprobar`); return x; };
+    const reg = async (ced, nom) => { await anon('POST', '/api/asesoras/registro', REG(ced, nom, '4827')); const l = (await admin('GET', '/api/asesoras')).json.asesoras; const x = l.find(y => y.nombre === nom); await admin('POST', `/api/asesoras/${x.id}/aprobar`); return x; };
     const xa = await reg('1111111111', 'Ana Torres'), xb = await reg('2222222222', 'Beatriz Ruiz');
     const ana = persona(), bea = persona();
-    await ana('POST', '/api/asesoras/entrar', { cedula: '1111111111', clave: 'Clave1234' });
-    await bea('POST', '/api/asesoras/entrar', { cedula: '2222222222', clave: 'Clave1234' });
+    await ana('POST', '/api/asesoras/entrar', { cedula: '1111111111', clave: '4827' });
+    await bea('POST', '/api/asesoras/entrar', { cedula: '2222222222', clave: '4827' });
     const sAnon = await conectar('');
     r = await emitir(sAnon, 'identificar', { tipo: 'caja', caja: 1, clientId: 'intruso' });
     check('Sin sesión no se puede ocupar una caja', r.ok === false && r.sesion === true, JSON.stringify(r));
@@ -210,7 +223,7 @@ function arrancar(extra = {}) {
     seccion('Sesión guardada: no se cierra sola');
     const xl = await reg('3333333333', 'Luisa Pardo');
     const l1 = persona(), l2 = persona(), l3 = persona();
-    const entrarL = (p, clave = 'Clave1234') => p('POST', '/api/asesoras/entrar', { cedula: '3333333333', clave });
+    const entrarL = (p, clave = '4827') => p('POST', '/api/asesoras/entrar', { cedula: '3333333333', clave });
     await entrarL(l1); await entrarL(l2); await entrarL(l3);
     check('Luisa entra desde tres equipos', (await l1('GET', '/api/asesoras/yo')).status === 200 && (await l2('GET', '/api/asesoras/yo')).status === 200);
     const cookieAntes = l1.cookie();
@@ -218,7 +231,7 @@ function arrancar(extra = {}) {
     r = await fetch(BASE + '/api/asesoras/yo', { headers: { Cookie: cookieAntes } });
     check('Una cookie copiada de una sesión cerrada con Salir ya no sirve (la sesión se borra del servidor)', r.status === 401);
     check('Salir en un equipo no cierra la sesión de los otros', (await l2('GET', '/api/asesoras/yo')).status === 200);
-    r = await l2('POST', '/api/asesoras/clave', { actual: 'Clave1234', nueva: 'NuevaClave55' });
+    r = await l2('POST', '/api/asesoras/clave', { actual: '4827', nueva: '7391' });
     check('Cambiar la clave desde un equipo cierra las sesiones de los otros', r.status === 200 && (await l3('GET', '/api/asesoras/yo')).status === 401 && (await l2('GET', '/api/asesoras/yo')).status === 200);
     seccion('Olvidé mi clave');
     r = await anon('POST', '/api/asesoras/olvide', { cedula: 'abc' });
@@ -227,7 +240,7 @@ function arrancar(extra = {}) {
     check('Luisa pide restablecer su clave → 200', olv.status === 200 && /administrador/i.test(olv.json.mensaje || ''), JSON.stringify(olv.json));
     r = await anon('POST', '/api/asesoras/olvide', { cedula: '9999999991' });
     check('Con una cédula que no existe responde IGUAL (no revela quién tiene cuenta)', r.status === 200 && r.json.mensaje === olv.json.mensaje && r.json.ok === true);
-    await anon('POST', '/api/asesoras/registro', REG('4444444444', 'Marta Díaz', 'Clave1234'));
+    await anon('POST', '/api/asesoras/registro', REG('4444444444', 'Marta Díaz', '4827'));
     r = await anon('POST', '/api/asesoras/olvide', { cedula: '4444444444' });
     check('Una cuenta pendiente responde igual y no genera aviso', r.status === 200 && r.json.mensaje === olv.json.mensaje);
     let lista2 = (await admin('GET', '/api/asesoras')).json.asesoras;
@@ -261,11 +274,11 @@ function arrancar(extra = {}) {
     srv = arrancar({ DATABASE_URL: 'pglite:' + dirPg }); await listo();
     const adm2 = persona(), nora = persona();
     await adm2('POST', '/api/auth/login', { usuario: 'Ganaadmin', clave: ADMIN_CLAVE, consentimiento: true, captcha: '10000000-aaaa-bbbb-cccc-000000000001' });
-    r = await nora('POST', '/api/asesoras/registro', REG('5555555555', 'Nora Lozano', 'Clave1234'));
+    r = await nora('POST', '/api/asesoras/registro', REG('5555555555', 'Nora Lozano', '4827'));
     check('Con Postgres: la solicitud se guarda', r.status === 201, JSON.stringify(r.json));
     const noraId = (await adm2('GET', '/api/asesoras')).json.asesoras.find(x => x.nombre === 'Nora Lozano').id;
     await adm2('POST', `/api/asesoras/${noraId}/aprobar`);
-    r = await nora('POST', '/api/asesoras/entrar', { cedula: '5555555555', clave: 'Clave1234' });
+    r = await nora('POST', '/api/asesoras/entrar', { cedula: '5555555555', clave: '4827' });
     check('Con Postgres: Nora entra', r.status === 200, JSON.stringify(r.json));
     await dormir(800);
     srv.kill(); await dormir(1200);
@@ -283,7 +296,7 @@ function arrancar(extra = {}) {
     const adm3 = persona(); await adm3('POST', '/api/auth/login', { usuario: 'Ganaadmin', clave: ADMIN_CLAVE, consentimiento: true, captcha: '10000000-aaaa-bbbb-cccc-000000000001' });
     const rb = await fetch(BASE + '/api/respaldo', { headers: { Cookie: adm3.cookie() } }); const rbt = await rb.text(); let rbj = {}; try { rbj = JSON.parse(rbt); } catch { /* nada */ }
     check('Con Postgres: el respaldo se genera desde la base de datos', rb.status === 200 && rbj.origen === 'postgres' && Array.isArray(rbj.tablas?.turnos) && rbj.tablas.asesoras.some(x => x.nombre === 'Nora Lozano'), rbt.slice(0, 200));
-    check('Con Postgres: el respaldo tampoco trae claves, huellas ni cédulas', !/clave_hash|cedula_hash|sessionSecret|5555555555|Clave1234|ClavePrueba9x/i.test(rbt));
+    check('Con Postgres: el respaldo tampoco trae claves, huellas ni cédulas', !/clave_hash|cedula_hash|sessionSecret|5555555555|"4827"|ClavePrueba9x/i.test(rbt));
     check('El servidor no mostró errores', !/Error|Promesa rechazada/i.test(srv.log.replace(/Error en identificar/g, '')), srv.log.slice(-300));
   } catch (e) { check('La prueba terminó sin excepciones', false, e.stack); }
   srv.kill();

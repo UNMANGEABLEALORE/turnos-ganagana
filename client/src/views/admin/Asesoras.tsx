@@ -33,16 +33,16 @@ export default function Asesoras({ onSesionVencida }: { onSesionVencida: () => v
     <section className="card admin-section" id="gestion-asesoras">
       <h2>Asesoras{pendientes > 0 && <span className="as-contador" title="Solicitudes por aprobar"> {pendientes}</span>}</h2>
       <p className="admin-warn-txt">
-        Cada asesora entra a su caja con <strong>cédula y clave</strong>. Cuando alguien se registra aparece aquí <strong>por aprobar</strong>.
-        La cédula no se guarda: solo se ven los 3 últimos dígitos. Si una asesora olvida su clave, pulsa <strong>¿Olvidaste tu clave?</strong> en su caja y aquí aparece <strong>🔑 Pidió restablecer su clave</strong> (y te llega a Telegram): confirma que sea ella y usa <strong>Restablecer clave</strong>. La sesión de cada asesora se queda abierta hasta que pulse <strong>Salir</strong>.
+        Cada asesora entra a su caja con <strong>cédula y PIN de 4 números</strong>. Cuando alguien se registra aparece aquí <strong>por aprobar</strong>.
+        La cédula no se guarda: solo se ven los 3 últimos dígitos. Si una asesora olvida su PIN, pulsa <strong>¿Olvidaste tu PIN?</strong> en su caja y aquí aparece <strong>🔑 Pidió restablecer su PIN</strong> (y te llega a Telegram): confirma que sea ella y usa <strong>Restablecer PIN</strong>. La sesión de cada asesora se queda abierta hasta que pulse <strong>Salir</strong>.
       </p>
       {msg && <p className="admin-msg-box">✅ {msg}</p>}
       {error && <p className="admin-msg-box admin-msg-box--err">⚠ {error}</p>}
       {temporal && (
         <div className="as-temporal" role="alert">
-          <strong>Clave temporal de {temporal.nombre}:</strong> <code>{temporal.clave}</code>
-          <p>Entrégasela en persona. <strong>No se vuelve a mostrar</strong> y al entrar tendrá que cambiarla.</p>
-          <button className="btn btn-sky" onClick={() => setTemporal(null)}>Ya la anoté</button>
+          <strong>PIN temporal de {temporal.nombre}:</strong> <code>{temporal.clave}</code>
+          <p>Entrégaselo en persona. <strong>No se vuelve a mostrar</strong> y al entrar tendrá que elegir uno nuevo.</p>
+          <button className="btn btn-sky" onClick={() => setTemporal(null)}>Ya lo anoté</button>
         </div>
       )}
       <div className="historial-table-wrap">
@@ -54,7 +54,7 @@ export default function Asesoras({ onSesionVencida }: { onSesionVencida: () => v
               <tr key={a.id} className={a.estado === 'pendiente' || a.claveSolicitada ? 'nv-fila--pendiente' : ''}>
                 <td><strong>{a.nombre}</strong></td>
                 <td>···{a.cedulaFin}</td>
-                <td>{ETIQUETA[a.estado]}{a.debeCambiar ? ' · debe cambiar clave' : ''}{a.claveSolicitada && <><br /><strong title={`Pedida: ${hora(a.claveSolicitada)}`}>🔑 Pidió restablecer su clave</strong></>}</td>
+                <td>{ETIQUETA[a.estado]}{a.debeCambiar ? ' · debe cambiar PIN' : ''}{a.claveSolicitada && <><br /><strong title={`Pedida: ${hora(a.claveSolicitada)}`}>🔑 Pidió restablecer su PIN</strong></>}</td>
                 <td>{a.caja ? `Caja ${a.caja}` : '—'}</td>
                 <td>{a.turnosHoy}</td>
                 <td className="historial-hora">{hora(a.ultimoIngreso)}</td>
@@ -64,7 +64,7 @@ export default function Asesoras({ onSesionVencida }: { onSesionVencida: () => v
                     <button className="btn btn-sky" disabled={ocupado} onClick={() => window.confirm(`¿Rechazar la solicitud de ${a.nombre}?\nSe borra y puede volver a registrarse.`) && accion(a, '', 'DELETE', undefined, 'Solicitud rechazada.')}>✖ Rechazar</button>
                   </>}
                   {a.estado === 'activa' && <>
-                    <button className="btn btn-sky" disabled={ocupado} onClick={() => window.confirm(`¿Restablecer la clave de ${a.nombre}?\nSi está en una caja, la sesión se cierra.`) && accion(a, '/restablecer', 'POST', undefined, 'Clave restablecida: entrégale la temporal.')}>🔑 Restablecer clave</button>
+                    <button className="btn btn-sky" disabled={ocupado} onClick={() => window.confirm(`¿Restablecer el PIN de ${a.nombre}?\nSi está en una caja, la sesión se cierra.`) && accion(a, '/restablecer', 'POST', undefined, 'PIN restablecido: entrégale el temporal.')}>🔑 Restablecer PIN</button>
                     <button className="btn btn-sky" disabled={ocupado} onClick={() => window.confirm(`¿Desactivar a ${a.nombre}?\nSi está en una caja, se cierra ahora.`) && accion(a, '/estado', 'POST', { estado: 'inactiva' }, `${a.nombre} desactivada.`)}>⛔ Desactivar</button>
                   </>}
                   {a.estado === 'inactiva' && <>

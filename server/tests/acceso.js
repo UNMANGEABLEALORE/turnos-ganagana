@@ -40,6 +40,8 @@ async function main() {
     const escribir = (sel, v) => evl(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false;
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(v)}); e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
     const clic = txt => evl(`(() => { const b = [...document.querySelectorAll('button,label')].find(x => x.innerText.includes(${JSON.stringify(txt)})); if (!b) return false; b.click(); return true; })()`);
+    // El PIN son 4 casillas (ids base-0 … base-3)
+    const escribirPin = async (base, pin) => { for (let k = 0; k < 4; k++) await escribir(`${base}-${k}`, String(pin)[k]); };
     const foto = async nombre => { const r = await cdp('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(os.tmpdir(), nombre), Buffer.from(r.result.data, 'base64')); };
     const tecla = async (key, code, vk) => { for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk }); };
     await cdp('Page.enable'); await cdp('Runtime.enable');
@@ -54,7 +56,7 @@ async function main() {
     t = await esperarTexto(/Tu solicitud la aprueba/);
     chk('abre el formulario de registro', /Enviar solicitud/.test(t), t.slice(0, 120));
     await escribir('#reg-ced', '1098765432'); await escribir('#reg-nom', 'Ana Torres');
-    await escribir('#reg-clave', 'Clave1234'); await escribir('#reg-clave2', 'Clave1234');
+    await escribirPin('#reg-pin', '4827');
     await clic('Enviar solicitud');
     t = await esperarTexto(/autorizar el tratamiento/i, 3000);
     chk('sin aceptar el tratamiento de datos no se envía', /autorizar el tratamiento/i.test(t), t.slice(0, 200));
@@ -64,7 +66,7 @@ async function main() {
     t = await esperarTexto(/Solicitud enviada/);
     chk('registro enviado: avisa que un administrador debe aprobarla', /Solicitud enviada/.test(t), t.slice(0, 200));
     console.log('\n▶ Entrar estando pendiente');
-    await escribir('#acc-ced', '1098765432'); await escribir('#acc-clave', 'Clave1234');
+    await escribir('#acc-ced', '1098765432'); await escribirPin('#acc-pin', '4827');
     await clic('Entrar');
     t = await esperarTexto(/pendiente de aprobación/);
     chk('le dice que está pendiente de aprobación', /pendiente de aprobación/.test(t), t.slice(0, 200));
@@ -78,6 +80,7 @@ async function main() {
     const ana = lista.find(a => a.nombre === 'Ana Torres');
     chk('el administrador ve la solicitud', !!ana && ana.estado === 'pendiente', JSON.stringify(lista));
     await fetch(`${BASE}/api/asesoras/${ana.id}/aprobar`, { method: 'POST', headers: { Cookie: cookie } });
+    await escribirPin('#acc-pin', '4827');   // tras el aviso de "pendiente" las casillas se vacían (más seguro)
     await clic('Entrar');
     t = await esperarTexto(/CAJA 1/);
     chk('entra a la Caja 1 y se ve su nombre', /CAJA 1/.test(t) && /Ana Torres/.test(t), t.slice(0, 200));
@@ -98,11 +101,11 @@ async function main() {
     t = await esperarTexto(/Turno en atención\s*\n?\s*A00/i, 4000);
     chk('y muestra su turno actual (A00), no ---', /Turno en atención\s*\n?\s*A00/i.test(t), t.slice(0, 200));
     console.log('\n▶ Otra asesora no puede abrir la misma caja');
-    const b = await fetch(`${BASE}/api/asesoras/registro`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1012345678', nombre: 'Beatriz Ruiz', clave: 'Clave1234', consentimiento: true }) });
+    const b = await fetch(`${BASE}/api/asesoras/registro`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1012345678', nombre: 'Beatriz Ruiz', clave: '4827', consentimiento: true }) });
     const lista2 = (await (await fetch(`${BASE}/api/asesoras`, { headers: { Cookie: cookie } })).json()).asesoras;
     const bea = lista2.find(a => a.nombre === 'Beatriz Ruiz');
     await fetch(`${BASE}/api/asesoras/${bea.id}/aprobar`, { method: 'POST', headers: { Cookie: cookie } });
-    const eb = await fetch(`${BASE}/api/asesoras/entrar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1012345678', clave: 'Clave1234' }) });
+    const eb = await fetch(`${BASE}/api/asesoras/entrar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1012345678', clave: '4827' }) });
     chk('Beatriz puede iniciar sesión', eb.status === 200 && b.status === 201);
     console.log('\n▶ La sesión sigue aunque se cierre el navegador');
     const cookies = (await cdp('Network.getCookies', { urls: [BASE] })).result?.cookies || [];
@@ -120,9 +123,9 @@ async function main() {
     t = await esperarTexto(/Entra con tu cédula/);
     chk('recargar después de Salir NO deja entrar (la sesión se cerró)', /Entra con tu cédula/.test(t) && !/Llamar siguiente/.test(t), t.slice(0, 160));
     console.log('\n▶ "¿Olvidaste tu clave?" desde la caja');
-    await clic('¿Olvidaste tu clave?');
+    await clic('¿Olvidaste tu PIN?');
     t = await esperarTexto(/Avisar al administrador/i, 4000);
-    chk('abre la pantalla "Olvidé mi clave"', /Olvidé mi clave/i.test(t) && /clave temporal/i.test(t), t.slice(0, 160));
+    chk('abre la pantalla "Olvidé mi clave"', /Olvidé mi PIN/i.test(t) && /PIN temporal/i.test(t), t.slice(0, 160));
     await escribir('#olv-ced', '1098765432'); await clic('Avisar al administrador');
     t = await esperarTexto(/ya se avisó al administrador/i, 6000);
     chk('le responde que se avisó al administrador (sin revelar si la cédula existe)', /ya se avisó al administrador/i.test(t) && /Entra con tu cédula/i.test(t), t.slice(0, 200));
@@ -130,23 +133,23 @@ async function main() {
     chk('el panel recibe la marca "pidió restablecer su clave"', !!listaOlv.find(x => x.nombre === 'Ana Torres')?.claveSolicitada);
     console.log('\n▶ Clave restablecida: obliga a cambiarla');
     const rs = await (await fetch(`${BASE}/api/asesoras/${ana.id}/restablecer`, { method: 'POST', headers: { Cookie: cookie } })).json();
-    await escribir('#acc-ced', '1098765432'); await escribir('#acc-clave', rs.temporal);
+    await escribir('#acc-ced', '1098765432'); await escribirPin('#acc-pin', rs.temporal);
     await clic('Entrar');
-    t = await esperarTexto(/Cambia tu clave/);
-    chk('pide elegir una clave nueva antes de entrar', /Cambia tu clave/.test(t) && !/Llamar siguiente/.test(t), t.slice(0, 160));
-    await escribir('#cam-nueva', 'ClaveNueva77'); await escribir('#cam-nueva2', 'ClaveNueva77');
+    t = await esperarTexto(/Cambia tu PIN/);
+    chk('pide elegir una clave nueva antes de entrar', /Cambia tu PIN/.test(t) && !/Llamar siguiente/.test(t), t.slice(0, 160));
+    await escribirPin('#cam-pin', '6153');
     await clic('Guardar y entrar');
     t = await esperarTexto(/CAJA 1/);
     chk('con la clave nueva entra a la caja', /CAJA 1/.test(t) && /Ana Torres/.test(t), t.slice(0, 160));
     console.log('\n▶ Panel de administración: aprobar una asesora desde la pantalla');
-    await fetch(`${BASE}/api/asesoras/registro`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1055555555', nombre: 'Carla Mejía', clave: 'Clave1234', consentimiento: true }) });
+    await fetch(`${BASE}/api/asesoras/registro`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1055555555', nombre: 'Carla Mejía', clave: '4827', consentimiento: true }) });
     const [ckN, ...ckV] = cookie.split(';')[0].split('=');
     await cdp('Network.enable');
     await cdp('Network.setCookie', { name: ckN.trim(), value: ckV.join('='), url: BASE });
     await cdp('Page.navigate', { url: `${BASE}/admin` });
     t = await esperarTexto(/Carla Mejía/, 10000);
     chk('el panel muestra la sección Asesoras con la solicitud pendiente', /Asesoras/i.test(t) && /Carla Mejía/.test(t) && /Por aprobar/i.test(t), t.slice(0, 160));
-    chk('muestra la sección Seguridad y horario', /Seguridad y horario/i.test(t) && /Exigir cédula y clave/i.test(t) && /El servidor ve tu IP como/i.test(t) && /Descargar respaldo/i.test(t));
+    chk('muestra la sección Seguridad y horario', /Seguridad y horario/i.test(t) && /Exigir cédula y PIN/i.test(t) && /El servidor ve tu IP como/i.test(t) && /Descargar respaldo/i.test(t));
     chk('no muestra la cédula completa', !t.includes('1055555555') && /···555/.test(t));
     await evl(`document.querySelector('#gestion-asesoras').scrollIntoView()`); await dormir(300);
     await foto('panel-asesoras.png');
@@ -176,7 +179,7 @@ async function main() {
     }
     await cdp('Page.navigate', { url: `${BASE}/caja/1` });
     await esperarTexto(/Entra con tu cédula/, 6000);
-    await escribir('#acc-ced', '1055555555'); await escribir('#acc-clave', 'Clave1234'); await clic('Entrar');
+    await escribir('#acc-ced', '1055555555'); await escribirPin('#acc-pin', '4827'); await clic('Entrar');
     t = await esperarTexto(/fuera de servicio/i, 8000);
     chk('la caja avisa que el turnero está fuera de servicio', /fuera de servicio/i.test(t) && /Atendemos de/.test(t), t.slice(0, 200));
     await fetch(`${BASE}/api/seguridad`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ horario: { activo: false, inicio: '05:30', fin: '22:00' } }) });

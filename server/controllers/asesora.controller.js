@@ -8,7 +8,7 @@ const sesion = require('../utils/sesion');
 const asesoraModel = require('../models/asesora.model');
 const actividad = require('../models/actividad.model');
 const sesionAsesora = require('../middlewares/sesionAsesora');
-const { validarNombreReal, formatearNombre, validarClave } = require('../utils/validaciones');
+const { validarNombreReal, formatearNombre } = require('../utils/validaciones');
 const telegram = require('../services/telegram.service');
 const cedulaDe = req => asesoraModel.normalizarCedula(req.body?.cedula);
 /** POST /api/asesoras/registro — queda "pendiente" hasta que un administrador la apruebe. */
@@ -19,17 +19,16 @@ async function registrar(req, res) {
   if (!cedula) return res.status(400).json({ ok: false, error: 'Escribe tu cédula solo con números (6 a 10 dígitos).' });
   const errNombre = validarNombreReal(nombre);
   if (errNombre) return res.status(400).json({ ok: false, error: errNombre });
-  const errClave = validarClave(clave);
-  if (errClave) return res.status(400).json({ ok: false, error: errClave });
-  if (String(clave).includes(cedula)) return res.status(400).json({ ok: false, error: 'La clave no puede contener tu cédula.' });
+  const errPin = asesoraModel.validarPin(clave, cedula);   // "clave" en la API = el PIN de 4 números
+  if (errPin) return res.status(400).json({ ok: false, error: errPin });
   try {
-    const a = await asesoraModel.crear({ cedula, nombre: formatearNombre(nombre), hash: sesion.hashPassword(clave) });
+    const a = await asesoraModel.crear({ cedula, nombre: formatearNombre(nombre), hash: asesoraModel.hashPin(clave) });
     res.locals.fallo?.();   // cuenta para el límite de registros por IP
     await actividad.registrar(null, 'Solicitud de asesora', `${a.nombre} (cédula ···${a.cedulaFin})`, req.ip);
     telegram.difundir?.(`🧾 <b>Nueva asesora por aprobar</b>\n${telegram.esc(a.nombre)} · cédula ···${a.cedulaFin}\nApruébala en el panel → Asesoras.`).catch(() => {});
     res.status(201).json({ ok: true, mensaje: 'Solicitud enviada. Un administrador debe aprobarla antes de que puedas entrar.' });
   } catch (e) {
-    if (e.code === 'DUPLICADO') return res.status(409).json({ ok: false, error: 'Esa cédula ya está registrada. Si olvidaste tu clave, pide al administrador que la restablezca.' });
+    if (e.code === 'DUPLICADO') return res.status(409).json({ ok: false, error: 'Esa cédula ya está registrada. Si olvidaste tu PIN, usa "¿Olvidaste tu PIN?" o pide al administrador que lo restablezca.' });
     throw e;
   }
 }
@@ -37,12 +36,12 @@ async function registrar(req, res) {
 async function entrar(req, res) {
   const { clave } = req.body || {};
   const cedula = cedulaDe(req);
-  const MAL = 'Cédula o clave incorrectas.';
+  const MAL = 'Cédula o PIN incorrectos.';
   if (!cedula || typeof clave !== 'string') { res.locals.fallo(); return res.status(401).json({ ok: false, error: MAL }); }
   const espera = asesoraModel.bloqueada(cedula);
   if (espera) return res.status(429).json({ ok: false, error: `Demasiados intentos con esta cédula. Espera ${espera}s.`, espera });
   const a = asesoraModel.buscarPorCedula(cedula);
-  const ok = sesion.checkPassword(clave, a ? a.hash : 'x:00');   // se ejecuta aunque no exista, para no revelar cuentas por tiempo
+  const ok = asesoraModel.verificarPin(clave, a ? a.hash : 'x:00');   // se ejecuta aunque no exista, para no revelar cuentas por tiempo
   if (!a || !ok) {
     res.locals.fallo(); asesoraModel.registrarFallo(cedula);
     return res.status(401).json({ ok: false, error: MAL });
@@ -66,10 +65,10 @@ function yo(req, res) {
 async function cambiarClave(req, res) {
   const { actual, nueva } = req.body || {};
   const a = req.asesora;
-  if (!sesion.checkPassword(String(actual ?? ''), a.hash)) { res.locals.fallo?.(); return res.status(401).json({ ok: false, error: 'La clave actual no es correcta.' }); }
-  const err = validarClave(nueva);
+  if (!asesoraModel.verificarPin(actual, a.hash)) { res.locals.fallo?.(); return res.status(401).json({ ok: false, error: 'El PIN actual no es correcto.' }); }
+  const err = asesoraModel.validarPin(nueva);
   if (err) return res.status(400).json({ ok: false, error: err });
-  await asesoraModel.actualizar(a.id, { hash: sesion.hashPassword(nueva), debeCambiar: false, claveSolicitada: null });
+  await asesoraModel.actualizar(a.id, { hash: asesoraModel.hashPin(nueva), debeCambiar: false, claveSolicitada: null });
   await asesoraModel.cerrarSesionesDe(a.id, req.sesionHuella);   // las sesiones de otros equipos se cierran; esta sigue abierta
   res.json({ ok: true });
 }
@@ -83,11 +82,11 @@ async function olvide(req, res) {
     const reciente = a.claveSolicitada && Date.now() - new Date(a.claveSolicitada).getTime() < 10 * 60_000;   // no se repite el aviso en 10 min
     if (!reciente) {
       await asesoraModel.actualizar(a.id, { claveSolicitada: new Date().toISOString() });
-      await actividad.registrar(null, 'Asesora olvidó su clave', `${a.nombre} (cédula ···${a.cedulaFin})`, req.ip);
-      telegram.difundir?.(`🔑 <b>${telegram.esc(a.nombre)}</b> (cédula ···${a.cedulaFin}) olvidó su clave.\nConfirma que sea ella y usa <b>Restablecer clave</b> en el panel → Asesoras.`)?.catch?.(() => {});
+      await actividad.registrar(null, 'Asesora olvidó su PIN', `${a.nombre} (cédula ···${a.cedulaFin})`, req.ip);
+      telegram.difundir?.(`🔑 <b>${telegram.esc(a.nombre)}</b> (cédula ···${a.cedulaFin}) olvidó su PIN.\nConfirma que sea ella y usa <b>Restablecer PIN</b> en el panel → Asesoras.`)?.catch?.(() => {});
     }
   }
-  res.json({ ok: true, mensaje: 'Listo. Si tu cédula está registrada, ya se avisó al administrador: te dará una clave temporal.' });
+  res.json({ ok: true, mensaje: 'Listo. Si tu cédula está registrada, ya se avisó al administrador: te dará un PIN temporal.' });
 }
 // ── Administración ───────────────────────────────────────────────────────────
 const idDe = req => { const n = parseInt(req.params.id); return Number.isInteger(n) ? n : 0; };
@@ -117,11 +116,12 @@ async function cambiarEstado(req, res) {
 /** Genera una clave temporal (se muestra UNA vez) y obliga a cambiarla al entrar. */
 async function restablecer(req, res) {
   const a = asesoraModel.buscarPorId(idDe(req)); if (!a) return noExiste(res);
-  const temporal = 'Gg' + crypto.randomBytes(4).toString('hex') + crypto.randomInt(10, 99);   // letras y números, 12 caracteres
-  await asesoraModel.actualizar(a.id, { hash: sesion.hashPassword(temporal), debeCambiar: true, claveSolicitada: null });
+  let temporal;
+  do { temporal = String(crypto.randomInt(0, 10000)).padStart(4, '0'); } while (asesoraModel.validarPin(temporal));   // PIN temporal de 4 números, no trivial
+  await asesoraModel.actualizar(a.id, { hash: asesoraModel.hashPin(temporal), debeCambiar: true, claveSolicitada: null });
   await asesoraModel.cerrarSesionesDe(a.id);
   require('../services/tiempoReal.service').cerrarSesionesDeAsesora?.(a.id);
-  await actividad.registrar(req.admin, 'Restableció la clave de una asesora', `${a.nombre} (···${a.cedulaFin})`, req.ip);
+  await actividad.registrar(req.admin, 'Restableció el PIN de una asesora', `${a.nombre} (···${a.cedulaFin})`, req.ip);
   res.json({ ok: true, temporal });
 }
 async function eliminar(req, res) {

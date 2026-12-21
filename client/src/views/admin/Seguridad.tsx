@@ -57,11 +57,11 @@ export default function Seguridad({ onSesionVencida }: { onSesionVencida: () => 
       {error && <p className="admin-msg-box admin-msg-box--err">⚠ {error}</p>}
       <div className="seg-bloque">
         <h3>1. Inicio de sesión de las asesoras</h3>
-        <p className="admin-warn-txt">Si lo activas, nadie puede abrir una caja sin cédula y clave de una asesora aprobada. Hay <strong>{s.asesorasActivas}</strong> asesora(s) activa(s).</p>
+        <p className="admin-warn-txt">Si lo activas, nadie puede abrir una caja sin cédula y PIN de una asesora aprobada. Hay <strong>{s.asesorasActivas}</strong> asesora(s) activa(s).</p>
         <label className="seg-check">
           <input type="checkbox" checked={s.asesorasObligatorio} disabled={guardando || s.forzadoPorEntorno}
-            onChange={e => guardar({ asesorasObligatorio: e.target.checked }, e.target.checked ? 'Ahora las cajas piden cédula y clave.' : 'Las cajas abren sin pedir cédula.')} />
-          <span>Exigir cédula y clave para abrir una caja</span>
+            onChange={e => guardar({ asesorasObligatorio: e.target.checked }, e.target.checked ? 'Ahora las cajas piden cédula y PIN.' : 'Las cajas abren sin pedir cédula ni PIN.')} />
+          <span>Exigir cédula y PIN para abrir una caja</span>
         </label>
         {s.forzadoPorEntorno && <p className="seg-nota">Fijado por la variable <code>ASESORAS_OBLIGATORIO</code> del servidor.</p>}
       </div>
