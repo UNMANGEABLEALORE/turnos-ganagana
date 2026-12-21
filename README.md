@@ -574,7 +574,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 - **Horario de servicio** (por ejemplo 5:30 a. m. – 10:00 p. m., hora de Colombia): fuera de horario no se llaman turnos ni ayudas, la TV muestra *Fuera de servicio* y la caja se reactiva sola al abrir.
 - **Red autorizada:** cajas y TV solo desde las IP de la oficina (se probó que no se puede falsificar con `X-Forwarded-For`).
 - Los turnos y las ayudas guardan **el nombre de la asesora**; llega también en el Telegram de las ayudas.
-- Colección de **Postman** en `herramientas/postman/` (97 pruebas en local, 71 de solo lectura contra Render).
+- Colección de **Postman** en `herramientas/postman/` (121 comprobaciones en local, 85 de solo lectura contra Render; ver herramientas/postman/LEEME.md).
 - Pruebas nuevas: `asesoras.js` (68), `panel.js` (58), `acceso.js` (29, navegador real). Total: **767 pruebas, 0 fallidas**.
 
 ### 2.9 — diciembre de 2026 · Pedir ayuda (reemplaza a "Reportar novedad") y GLPI
