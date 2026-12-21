@@ -403,7 +403,9 @@ export default function CajaPage() {
         if (!vivo) return;
         setEstab(c?.establecimiento || '');
         try { localStorage.setItem('gg_asesoras_obl', c?.asesorasObligatorio === false ? 'no' : 'si'); } catch { /* sin almacenamiento */ }
-        if (c?.asesorasObligatorio === false) { setAcceso('ok'); return; }
+        // Con ?acceso=1 se muestra la pantalla de acceso aunque no se exija: así las asesoras pueden registrarse y entrar antes de activarlo.
+        const forzarAcceso = new URLSearchParams(window.location.search).has('acceso');
+        if (c?.asesorasObligatorio === false && !forzarAcceso) { setAcceso('ok'); return; }
         const r = await fetch('/api/asesoras/yo');
         if (r.ok) { const j = await r.json(); if (vivo) { setAsesora(j.asesora); setAcceso('ok'); } }
         else if (vivo) setAcceso('login');

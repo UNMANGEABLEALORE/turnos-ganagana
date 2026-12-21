@@ -68,7 +68,7 @@ Desde otro equipo de la misma red local, cambia localhost por la IP del computad
 
 Registrarte (una sola vez)
 
-   1. Abre el enlace de tu caja (por ejemplo …/caja/2) y pulsa No tengo cuenta · Registrarme.
+   1. Abre el enlace de tu caja con ?acceso=1 (por ejemplo …/caja/2?acceso=1) y pulsa No tengo cuenta · Registrarme. (Cuando el administrador activa \\Exigir cédula y clave\\, el enlace normal ya muestra esta pantalla; el ?acceso=1 sirve para registrarse antes de activarlo.)
    2. Escribe tu cédula (solo números), tu nombre y apellido y una clave de 8 o más caracteres con letras y números. Autoriza el tratamiento de datos y pulsa Enviar solicitud. Un administrador debe aprobarte antes de que puedas entrar.
 
 Entrar
@@ -509,7 +509,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
    • Horario de servicio (por ejemplo 5:30 a. m. – 10:00 p. m., hora de Colombia): fuera de horario no se llaman turnos ni ayudas, la TV muestra Fuera de servicio y la caja se reactiva sola al abrir.
    • Red autorizada: cajas y TV solo desde las IP de la oficina (se probó que no se puede falsificar con X-Forwarded-For).
    • Los turnos y las ayudas guardan el nombre de la asesora; llega también en el Telegram de las ayudas.
-   • Colección de Postman en herramientas/postman/ (97 pruebas en local, 71 de solo lectura contra Render).
+   • Colección de Postman en herramientas/postman/ (121 comprobaciones en local, 85 de solo lectura contra Render; ver herramientas/postman/LEEME.md).
    • Pruebas nuevas: asesoras.js (68), panel.js (58), acceso.js (29, navegador real). Total: 767 pruebas, 0 fallidas.
 
 

@@ -74,7 +74,7 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 ## 3. Guía para asesoras (cajas)
 
 **Registrarte (una sola vez)**
-1. Abre el enlace de tu caja (por ejemplo `…/caja/2`) y pulsa **No tengo cuenta · Registrarme**.
+1. Abre el enlace de tu caja con `?acceso=1` (por ejemplo `…/caja/2?acceso=1`) y pulsa **No tengo cuenta · Registrarme**. *(Cuando el administrador activa \\Exigir cédula y clave\\, el enlace normal ya muestra esta pantalla; el `?acceso=1` sirve para registrarse antes de activarlo.)*
 2. Escribe tu **cédula** (solo números), tu **nombre y apellido** y una **clave** de 8 o más caracteres con letras y números.
    Autoriza el tratamiento de datos y pulsa **Enviar solicitud**. Un administrador debe **aprobarte** antes de que puedas entrar.
 
