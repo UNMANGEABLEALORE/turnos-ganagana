@@ -30,6 +30,10 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
   const [enviando, setEnviando] = useState(false);
   const [pendiente, setPendiente] = useState<AsesoraSesion | null>(null);   // entró, pero debe cambiar el PIN
   const soloNumeros = (v: string) => v.replace(/\D/g, '').slice(0, 10);
+  /** Pasa el cursor al siguiente campo: al completar los 10 números de la cédula, o al pulsar Enter (cédulas de 6 a 9 números). */
+  const irA = (id: string) => setTimeout(() => document.getElementById(id)?.focus(), 0);
+  const alEscribirCedula = (v: string, siguiente: string) => { const n = soloNumeros(v); if (n.length === 10 && cedula.length < 10) irA(siguiente); setCedula(n); setError(''); };
+  const alEnterCedula = (e: React.KeyboardEvent, siguiente: string) => { if (e.key === 'Enter' && cedula.length >= 6) { e.preventDefault(); irA(siguiente); } };
   function cambiarModo(m: Modo) { setModo(m); setError(''); setInfo(''); setPin(''); setNuevo(''); }
   async function entrar(e: React.FormEvent) {
     e.preventDefault(); if (enviando) return;
@@ -89,7 +93,7 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
           <form onSubmit={entrar} noValidate>
             <label htmlFor="acc-ced">Cédula</label>
             <input id="acc-ced" inputMode="numeric" autoComplete="username" value={cedula} disabled={enviando} autoFocus
-              onChange={e => { setCedula(soloNumeros(e.target.value)); setError(''); }} placeholder="Solo números" />
+              onChange={e => alEscribirCedula(e.target.value, 'acc-pin-0')} onKeyDown={e => alEnterCedula(e, 'acc-pin-0')} placeholder="Solo números" />
             <label>PIN de 4 números</label>
             <PinInput id="acc-pin" etiqueta="PIN" value={pin} masked={!ver} disabled={enviando} onChange={v => { setPin(v); setError(''); }} />
             <button className="acceso-link acceso-link--chico" type="button" onClick={() => setVer(!ver)}>{ver ? '🙈 Ocultar PIN' : '👁 Ver PIN'}</button>
@@ -103,7 +107,7 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
           <form onSubmit={registrar} noValidate>
             <label htmlFor="reg-ced">Cédula</label>
             <input id="reg-ced" inputMode="numeric" value={cedula} disabled={enviando} autoFocus
-              onChange={e => { setCedula(soloNumeros(e.target.value)); setError(''); }} placeholder="Solo números" />
+              onChange={e => alEscribirCedula(e.target.value, 'reg-nom')} onKeyDown={e => alEnterCedula(e, 'reg-nom')} placeholder="Solo números" />
             <label htmlFor="reg-nom">Nombre y apellido</label>
             <input id="reg-nom" autoComplete="name" value={nombre} maxLength={60} disabled={enviando}
               onChange={e => { setNombre(e.target.value); setError(''); }} />

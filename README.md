@@ -573,6 +573,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 - **La primera caja que abre una asesora queda como la suya y no puede usar otra**, ni saliendo y volviendo a iniciar sesión (antes solo se impedía tener dos abiertas a la vez, y al salirse de la 1 podía abrir la 2).
   Si abre el enlace de otra caja, la pantalla la lleva a la suya; con sesión abierta no se muestra *← Inicio*; el servidor también lo rechaza ("Tu caja es la Caja N…").
 - El administrador puede **asignar, cambiar o quitar** la caja de cada asesora desde el panel (*Asesoras → Su caja*); si estaba abierta en otra caja, sale de ella con un aviso.
+- **El cursor pasa solo de la cédula al PIN** (al completar 10 números, o con Enter para cédulas más cortas), y del registro al nombre. Se encontró simulando a una asesora con teclado real: al escribir la cédula y el PIN seguidos, los 4 números del PIN caían en la cédula y no se podía entrar.
 - Pruebas: `asesoras.js` 112 y `acceso.js` 36. Total: **844 pruebas, 0 fallidas**.
 
 ### 2.14 — diciembre de 2026 · Dependencias al día, botón Probar GLPI y cierre de sesiones opcional
