@@ -10,6 +10,8 @@ const reportes  = require('../controllers/reporte.controller');
 const telegram  = require('../controllers/telegram.controller');
 const { requireAdmin } = require('../middlewares/autenticacion');
 const seguridad = require('../controllers/seguridad.controller');
+const respaldo = require('../controllers/respaldo.controller');
+const { limitador: limitadorRespaldo } = require('../middlewares/seguridad');
 const { redAutorizada } = require('../middlewares/redAutorizada');
 
 const router = Router();
@@ -20,6 +22,7 @@ router.get('/config', config.obtener);
 router.get('/cajas/estado', redAutorizada, cajas.estados);
 router.get ('/seguridad', requireAdmin, seguridad.obtener);
 router.post('/seguridad', requireAdmin, seguridad.guardar);
+router.get ('/respaldo', requireAdmin, limitadorRespaldo({ max: 3, ventanaMs: 60_000, bloqueoMs: 60_000, grupo: 'respaldo' }), respaldo.descargar);
 router.get('/salud', sistema.salud);
 
 // Solo administradores

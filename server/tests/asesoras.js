@@ -236,8 +236,9 @@ function arrancar(extra = {}) {
     await anon('POST', '/api/asesoras/olvide', { cedula: '3333333333' });
     lista2 = (await admin('GET', '/api/asesoras')).json.asesoras;
     check('Pedirlo otra vez enseguida no repite el aviso', lista2.find(x => x.nombre === 'Luisa Pardo').claveSolicitada === luisa.claveSolicitada);
-    r = await anon('POST', '/api/asesoras/olvide', { cedula: '3333333333' });
-    check('Demasiados intentos desde la misma IP → 429', r.status === 429, String(r.status));
+    let st = 0;
+    for (let i = 0; i < 25 && st !== 429; i++) st = (await anon('POST', '/api/asesoras/olvide', { cedula: '3333333333' })).status;
+    check('Demasiados intentos desde la misma IP → 429 (el límite es holgado: la oficina comparte IP)', st === 429, String(st));
     r = await admin('POST', `/api/asesoras/${xl.id}/restablecer`);
     const temporal2 = r.json.temporal;
     check('El administrador restablece la clave', r.status === 200 && !!temporal2);
@@ -279,6 +280,10 @@ function arrancar(extra = {}) {
     r = await nora('GET', '/api/asesoras/yo');
     check('Después de Salir, reiniciar no la deja entrar: la fila se borró de la base', r.status === 401);
     check('Y el arranque ya no tiene sesiones guardadas', /Sesiones de asesoras guardadas: 0/.test(srv.log), srv.log.slice(-300));
+    const adm3 = persona(); await adm3('POST', '/api/auth/login', { usuario: 'Ganaadmin', clave: ADMIN_CLAVE, consentimiento: true, captcha: '10000000-aaaa-bbbb-cccc-000000000001' });
+    const rb = await fetch(BASE + '/api/respaldo', { headers: { Cookie: adm3.cookie() } }); const rbt = await rb.text(); let rbj = {}; try { rbj = JSON.parse(rbt); } catch { /* nada */ }
+    check('Con Postgres: el respaldo se genera desde la base de datos', rb.status === 200 && rbj.origen === 'postgres' && Array.isArray(rbj.tablas?.turnos) && rbj.tablas.asesoras.some(x => x.nombre === 'Nora Lozano'), rbt.slice(0, 200));
+    check('Con Postgres: el respaldo tampoco trae claves, huellas ni cédulas', !/clave_hash|cedula_hash|sessionSecret|5555555555|Clave1234|ClavePrueba9x/i.test(rbt));
     check('El servidor no mostró errores', !/Error|Promesa rechazada/i.test(srv.log.replace(/Error en identificar/g, '')), srv.log.slice(-300));
   } catch (e) { check('La prueba terminó sin excepciones', false, e.stack); }
   srv.kill();

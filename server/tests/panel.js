@@ -180,6 +180,15 @@ function arrancar() {
     check('El panel de asesoras muestra sus turnos de hoy y su caja', fila?.turnosHoy === 1 && fila?.caja === 1, JSON.stringify(fila));
     r = await admin('POST', '/api/seguridad', { asesorasObligatorio: false });
     check('Se puede volver a apagar', r.status === 200 && r.json.asesorasObligatorio === false);
+    seccion('Respaldo descargable');
+    r = await anon('GET', '/api/respaldo');
+    check('Sin sesión de administrador no se descarga → 401', r.status === 401);
+    const rr = await fetch(BASE + '/api/respaldo', { headers: { Cookie: admin.cookie() } });
+    const cuerpo = await rr.text(); let rj = {}; try { rj = JSON.parse(cuerpo); } catch { /* nada */ }
+    check('El administrador descarga un archivo JSON adjunto', rr.status === 200 && /attachment; filename="respaldo-turnero-\d{4}-\d{2}-\d{2}\.json"/.test(rr.headers.get('content-disposition') || ''), rr.headers.get('content-disposition'));
+    check('Trae los turnos, ayudas, asesoras y administradores', Array.isArray(rj.tablas?.turnos) && rj.tablas.turnos.length >= 1 && Array.isArray(rj.tablas.novedades) && rj.tablas.novedades.length >= 1 && rj.tablas.asesoras.some(x => x.nombre === 'Ana Torres') && rj.tablas.administradores.length >= 1, Object.keys(rj.tablas || {}).join(','));
+    check('NO incluye claves, huellas, cédulas completas ni la clave de firma', !/clave_hash|"hash"|cedulaHash|cedula_hash|sessionSecret|1098765432|ClavePrueba9x|Clave1234/i.test(cuerpo));
+    check('Es descarga sin guardar en caché', /no-store/.test(rr.headers.get('cache-control') || ''));
     check('El servidor no mostró errores', !/Error|Promesa rechazada/i.test(srv.log), srv.log.slice(-300));
   } catch (e) { check('La prueba terminó sin excepciones', false, e.stack); }
   for (const x of abiertos) try { x.close(); } catch { /* nada */ }

@@ -32,6 +32,22 @@ export default function Seguridad({ onSesionVencida }: { onSesionVencida: () => 
     if (!r.ok) { setError(r.data.error || 'No se pudo guardar.'); return; }
     aplicar(r.data as unknown as SeguridadEstado); setMsg(exito);
   }
+  async function descargarRespaldo() {
+    if (guardando) return;
+    setGuardando(true); setMsg(''); setError('');
+    try {
+      const r = await fetch('/api/respaldo', { credentials: 'include' });
+      if (r.status === 401) { setGuardando(false); return onSesionVencida(); }
+      if (!r.ok) { setError(r.status === 429 ? 'Espera un minuto antes de pedir otro respaldo.' : 'No se pudo generar el respaldo.'); setGuardando(false); return; }
+      const blob = await r.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `respaldo-turnero-${new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })}.json`;
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+      setMsg('Respaldo descargado. Guárdalo fuera de este computador (correo de la empresa o una USB).');
+    } catch { setError('No se pudo descargar el respaldo. Revisa tu conexión.'); }
+    setGuardando(false);
+  }
   const agregar = (v: string) => { const x = v.trim(); if (x && !ips.includes(x)) setIps([...ips, x]); setNueva(''); };
   if (!s) return <section className="card admin-section"><h2>Seguridad y horario</h2><p>{error || 'Cargando…'}</p></section>;
   return (
@@ -72,6 +88,12 @@ export default function Seguridad({ onSesionVencida }: { onSesionVencida: () => 
         </div>
         <label className="seg-check"><input type="checkbox" checked={ipActiva} disabled={guardando} onChange={e => setIpActiva(e.target.checked)} /><span>Solo permitir estas IP</span></label>
         <button className="btn-gg-primary" disabled={guardando} onClick={() => guardar({ ip: { activa: ipActiva, lista: ips } }, ipActiva ? 'Red autorizada activada.' : 'Lista guardada (restricción apagada).')}>Guardar red autorizada</button>
+      </div>
+      <div className="seg-bloque">
+        <h3>4. Respaldo de los datos</h3>
+        <p className="admin-warn-txt">El plan gratis de Supabase <strong>no guarda copias de seguridad</strong>. Descarga un respaldo <strong>una vez por semana</strong> (turnos, ayudas, actividad y lista de asesoras) y guárdalo fuera de este computador.
+          No incluye claves ni cédulas.</p>
+        <button className="btn-gg-primary" disabled={guardando} onClick={descargarRespaldo}>⬇ Descargar respaldo</button>
       </div>
     </section>
   );

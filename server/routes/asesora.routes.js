@@ -11,9 +11,10 @@ const w = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e 
   console.error('Error en asesoras:', e.message);
   if (!res.headersSent) res.status(500).json({ ok: false, error: 'No se pudo completar la operación. Intenta de nuevo.' });
 });
-const limiteEntrar   = limitador({ max: 8, ventanaMs: 60_000, bloqueoMs: 60_000, grupo: 'asesora-entrar' });
-const limiteRegistro = limitador({ max: 5, ventanaMs: 10 * 60_000, bloqueoMs: 30 * 60_000, grupo: 'asesora-registro' });
-const limiteOlvide   = limitador({ max: 5, ventanaMs: 10 * 60_000, bloqueoMs: 15 * 60_000, grupo: 'asesora-olvide' });
+// Toda la oficina comparte una IP: los límites por IP son holgados; el freno fuerte es por cédula (5 fallos = 5 min).
+const limiteEntrar   = limitador({ max: 20, ventanaMs: 60_000, bloqueoMs: 60_000, grupo: 'asesora-entrar' });
+const limiteRegistro = limitador({ max: 20, ventanaMs: 10 * 60_000, bloqueoMs: 10 * 60_000, grupo: 'asesora-registro' });
+const limiteOlvide   = limitador({ max: 15, ventanaMs: 10 * 60_000, bloqueoMs: 10 * 60_000, grupo: 'asesora-olvide' });
 const limiteClave    = limitador({ max: 5, ventanaMs: 60_000, bloqueoMs: 5 * 60_000, grupo: 'asesora-clave' });
 // Públicas
 router.post('/registro', redAutorizada, limiteRegistro, w(c.registrar));

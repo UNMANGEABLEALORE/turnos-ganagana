@@ -10,7 +10,7 @@ con reportes, ayuda de las cajas (con ticket automático en GLPI) y alertas al c
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.11** (diciembre de 2026) |
+| Versión actual | **2.12** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -558,13 +558,21 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.12 — diciembre de 2026 · Respaldo descargable y límites pensados para una oficina con una sola IP
+- **Botón *Descargar respaldo*** (panel → *Seguridad y horario* → 4): baja un JSON con turnos, ayudas, actividad y lista de asesoras. **No incluye claves, huellas de cédula, sesiones ni tokens.**
+  El plan gratis de Supabase no guarda copias de seguridad: **descárgalo una vez por semana** y guárdalo fuera del computador (correo de la empresa o USB). Máximo 3 descargas por minuto; queda anotado en *Actividad*.
+- **Límites por IP más holgados** (toda la oficina comparte una IP pública): registro 20 por 10 min (antes 5), intentos de entrada fallidos 20 por minuto (antes 8), "olvidé mi clave" 15 por 10 min (antes 5).
+  El freno fuerte sigue siendo **por cédula** (5 fallos = 5 minutos bloqueada).
+- Regla de trabajo: **no subir cambios (`git push`) en horario de atención**: cada despliegue reinicia el servidor 1–2 minutos (las cajas se reconectan solas y el contador y las sesiones no se pierden, pero hay un corte breve). Subir de noche.
+- Pruebas: `panel.js` 63 (respaldo) y `asesoras.js` 88 (respaldo con Postgres). Total: **797 pruebas, 0 fallidas**.
+
 ### 2.11 — diciembre de 2026 · Sesión de las asesoras guardada en la base y "¿Olvidaste tu clave?"
 - **La sesión de la asesora se guarda en la base de datos** (tabla `asesora_sesiones`; en el archivo si no hay base). Sobrevive a reinicios y despliegues y **no vence por hora**:
   solo se cierra con **Salir**, al cambiar o restablecer la clave, al desactivar o eliminar a la asesora, o tras 180 días sin usarse. La cookie es un código al azar de 400 días (HttpOnly);
   en la base solo queda su huella SHA-256 (no se puede reconstruir la cookie desde la base). Se quitó el cierre automático del cambio de turno (2:00 p. m.).
 - **Recuperar la clave:** botón **¿Olvidaste tu clave?** en la pantalla de acceso. Avisa al administrador (marca *🔑 Pidió restablecer su clave* en el panel y mensaje en Telegram, máx. 1 aviso cada 10 min)
   y responde igual exista o no la cédula. El administrador confirma la identidad y usa *Restablecer clave* (clave temporal de un solo uso; al entrar la asesora elige una nueva y se cierran sus otras sesiones).
-- Pruebas: `asesoras.js` pasa a 86 (sesión tras reiniciar con archivo y con Postgres, cookie persistente, cierre de sesiones, olvidé mi clave) y `acceso.js` a 34. Total: **790 pruebas, 0 fallidas**.
+- Pruebas: `asesoras.js` pasa a 86 (sesión tras reiniciar con archivo y con Postgres, cookie persistente, cierre de sesiones, olvidé mi clave) y `acceso.js` a 34. Total: **797 pruebas, 0 fallidas**.
 
 ### 2.10 — diciembre de 2026 · Cuentas de asesoras, horario de servicio y red autorizada
 - **Las asesoras entran con cédula y clave** (registro con aprobación del administrador). La cédula no se guarda: solo una huella cifrada y los 3 últimos dígitos (Ley 1581).
@@ -703,6 +711,9 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 ---
 
 ## 15. Pendientes
+- [ ] **Antes del primer día:** registrar y aprobar a todas las asesoras (enlace `…/caja/1?acceso=1`) y **después** marcar *Exigir cédula y clave*.
+- [ ] **Cada semana:** descargar el respaldo (*Seguridad y horario* → 4) y guardarlo fuera del computador.
+- [ ] **Comprobar el vigilante externo** (que Render no se duerma): en Supabase → SQL Editor → `select jobname, schedule, active from cron.job;` debe mostrar el trabajo activo, y `select status_code, created from net._http_response order by created desc limit 5;` debe mostrar códigos 200 recientes.
 - [ ] Pedir a las asesoras que se **registren** en su caja y **aprobarlas** en el panel (*Asesoras*); luego activar **Exigir cédula y clave** (*Seguridad y horario*).
 - [ ] Activar el **horario de servicio** (5:30 a. m. – 10:00 p. m.) en *Seguridad y horario*.
 - [ ] Preguntar al proveedor de internet si la oficina tiene **IP fija**; si sí, activar la **red autorizada** desde la oficina.
@@ -769,13 +780,13 @@ npm run test:rendimiento --prefix server
 | `recuperacion.js` | 89 | 15 s | Acceso, Google, recuperación, sesiones |
 | `ayuda.js` | 45 | 25 s | Pedir ayuda, categorías, migración de la base antigua |
 | `glpi.js` | 28 | 20 s | Integración con GLPI simulado |
-| `asesoras.js` | 86 | 25 s | Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja |
-| `panel.js` | 58 | 15 s | Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada) |
+| `asesoras.js` | 88 | 25 s | Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja |
+| `panel.js` | 63 | 15 s | Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada) |
 | `acceso.js` | 34 | 40 s | Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario) |
 | `estres.js` | 38 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
 | `navegador.js` | 68 | 35 s | De punta a punta en un navegador real |
 | `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
-| **Total** | **790** | ≈ 9 min | **0 fallidas** |
+| **Total** | **797** | ≈ 9 min | **0 fallidas** |
 
 ### 17.2 Qué se probó (casos de uso y ataques)
 
