@@ -50,17 +50,17 @@ async function entrar(req, res) {
   if (a.estado === 'pendiente') return res.status(403).json({ ok: false, pendiente: true, error: 'Tu registro está pendiente de aprobación por un administrador.' });
   if (a.estado !== 'activa') return res.status(403).json({ ok: false, error: 'Tu cuenta está desactivada. Habla con un administrador.' });
   res.locals.exito(); asesoraModel.limpiarFallos(cedula);
-  const seg = sesionAsesora.iniciarSesion(req, res, a);
+  await sesionAsesora.iniciarSesion(req, res, a);
   await asesoraModel.actualizar(a.id, { ultimoIngreso: new Date().toISOString() });
-  res.json({ ok: true, asesora: asesoraModel.publico(a), venceEnSeg: seg });
+  res.json({ ok: true, asesora: asesoraModel.publico(a) });
 }
 /** POST /api/asesoras/salir */
-function salir(req, res) { sesionAsesora.cerrarSesion(req, res); res.json({ ok: true }); }
+async function salir(req, res) { await sesionAsesora.cerrarSesion(req, res); res.json({ ok: true }); }
 /** GET /api/asesoras/yo */
 function yo(req, res) {
   const a = sesionAsesora.asesoraDeCookie(req.headers.cookie);
   if (!a) return res.status(401).json({ ok: false });
-  res.json({ ok: true, asesora: asesoraModel.publico(a), venceEnSeg: sesionAsesora.segundosHastaCambio() });
+  res.json({ ok: true, asesora: asesoraModel.publico(a) });
 }
 /** POST /api/asesoras/clave — la asesora cambia su propia clave (obligatorio tras un restablecimiento). */
 async function cambiarClave(req, res) {
@@ -69,9 +69,25 @@ async function cambiarClave(req, res) {
   if (!sesion.checkPassword(String(actual ?? ''), a.hash)) { res.locals.fallo?.(); return res.status(401).json({ ok: false, error: 'La clave actual no es correcta.' }); }
   const err = validarClave(nueva);
   if (err) return res.status(400).json({ ok: false, error: err });
-  await asesoraModel.actualizar(a.id, { hash: sesion.hashPassword(nueva), debeCambiar: false });
-  sesionAsesora.iniciarSesion(req, res, asesoraModel.buscarPorId(a.id));   // la sesión anterior deja de valer; esta es la nueva
+  await asesoraModel.actualizar(a.id, { hash: sesion.hashPassword(nueva), debeCambiar: false, claveSolicitada: null });
+  await asesoraModel.cerrarSesionesDe(a.id, req.sesionHuella);   // las sesiones de otros equipos se cierran; esta sigue abierta
   res.json({ ok: true });
+}
+/** POST /api/asesoras/olvide — "¿Olvidaste tu clave?": avisa al administrador por el panel y Telegram. No revela si la cédula existe. */
+async function olvide(req, res) {
+  const cedula = cedulaDe(req);
+  res.locals.fallo?.();   // cada petición cuenta para el límite por IP
+  if (!cedula) return res.status(400).json({ ok: false, error: 'Escribe tu cédula (solo números).' });
+  const a = asesoraModel.buscarPorCedula(cedula);
+  if (a && a.estado === 'activa') {
+    const reciente = a.claveSolicitada && Date.now() - new Date(a.claveSolicitada).getTime() < 10 * 60_000;   // no se repite el aviso en 10 min
+    if (!reciente) {
+      await asesoraModel.actualizar(a.id, { claveSolicitada: new Date().toISOString() });
+      await actividad.registrar(null, 'Asesora olvidó su clave', `${a.nombre} (cédula ···${a.cedulaFin})`, req.ip);
+      telegram.difundir?.(`🔑 <b>${telegram.esc(a.nombre)}</b> (cédula ···${a.cedulaFin}) olvidó su clave.\nConfirma que sea ella y usa <b>Restablecer clave</b> en el panel → Asesoras.`)?.catch?.(() => {});
+    }
+  }
+  res.json({ ok: true, mensaje: 'Listo. Si tu cédula está registrada, ya se avisó al administrador: te dará una clave temporal.' });
 }
 // ── Administración ───────────────────────────────────────────────────────────
 const idDe = req => { const n = parseInt(req.params.id); return Number.isInteger(n) ? n : 0; };
@@ -94,7 +110,7 @@ async function cambiarEstado(req, res) {
   const estado = req.body?.estado;
   if (!['activa', 'inactiva'].includes(estado)) return res.status(400).json({ ok: false, error: 'Estado inválido.' });
   await asesoraModel.actualizar(a.id, { estado });
-  if (estado === 'inactiva') require('../services/tiempoReal.service').cerrarSesionesDeAsesora?.(a.id);
+  if (estado === 'inactiva') { await asesoraModel.cerrarSesionesDe(a.id); require('../services/tiempoReal.service').cerrarSesionesDeAsesora?.(a.id); }
   await actividad.registrar(req.admin, estado === 'activa' ? 'Activó una asesora' : 'Desactivó una asesora', `${a.nombre} (···${a.cedulaFin})`, req.ip);
   res.json({ ok: true, asesora: asesoraModel.publico(a) });
 }
@@ -102,7 +118,8 @@ async function cambiarEstado(req, res) {
 async function restablecer(req, res) {
   const a = asesoraModel.buscarPorId(idDe(req)); if (!a) return noExiste(res);
   const temporal = 'Gg' + crypto.randomBytes(4).toString('hex') + crypto.randomInt(10, 99);   // letras y números, 12 caracteres
-  await asesoraModel.actualizar(a.id, { hash: sesion.hashPassword(temporal), debeCambiar: true });
+  await asesoraModel.actualizar(a.id, { hash: sesion.hashPassword(temporal), debeCambiar: true, claveSolicitada: null });
+  await asesoraModel.cerrarSesionesDe(a.id);
   require('../services/tiempoReal.service').cerrarSesionesDeAsesora?.(a.id);
   await actividad.registrar(req.admin, 'Restableció la clave de una asesora', `${a.nombre} (···${a.cedulaFin})`, req.ip);
   res.json({ ok: true, temporal });
@@ -114,4 +131,4 @@ async function eliminar(req, res) {
   await actividad.registrar(req.admin, a.estado === 'pendiente' ? 'Rechazó una solicitud de asesora' : 'Eliminó una asesora', `${a.nombre} (···${a.cedulaFin})`, req.ip);
   res.json({ ok: true });
 }
-module.exports = { registrar, entrar, salir, yo, cambiarClave, listar, aprobar, cambiarEstado, restablecer, eliminar };
+module.exports = { olvide, registrar, entrar, salir, yo, cambiarClave, listar, aprobar, cambiarEstado, restablecer, eliminar };

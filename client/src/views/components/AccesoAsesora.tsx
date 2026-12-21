@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import type { AsesoraSesion } from '../../models/types';
 import './AccesoAsesora.css';
 import '../styles/tema-vivo.css';
-type Modo = 'entrar' | 'registro' | 'cambiar';
+type Modo = 'entrar' | 'registro' | 'cambiar' | 'olvide';
 interface Resp { ok: boolean; error?: string; pendiente?: boolean; mensaje?: string; asesora?: AsesoraSesion }
 async function llamar(ruta: string, cuerpo: unknown): Promise<Resp> {
   try {
@@ -55,6 +55,16 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
     setInfo(r.mensaje || 'Solicitud enviada. Un administrador debe aprobarla.');
     setModo('entrar'); setClave(''); setClave2(''); setAcepto(false);
   }
+  async function olvide(e: React.FormEvent) {
+    e.preventDefault(); if (enviando) return;
+    if (cedula.length < 6) { setError('Escribe tu cédula (solo números).'); return; }
+    setEnviando(true); setError('');
+    const r = await llamar('olvide', { cedula });
+    setEnviando(false);
+    if (!r.ok) { setError(r.error || 'No se pudo enviar el aviso.'); return; }
+    setInfo(r.mensaje || 'Listo: ya se avisó al administrador.');
+    setModo('entrar'); setClave('');
+  }
   async function cambiar(e: React.FormEvent) {
     e.preventDefault(); if (enviando || !pendiente) return;
     if (nueva !== clave2) { setError('Las dos claves no coinciden.'); return; }
@@ -75,8 +85,8 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
     <div className="tema-vivo acceso-pagina">
       <div className="acceso-tarjeta" role="dialog" aria-labelledby="acc-titulo">
         <div className="acceso-icono">👋</div>
-        <h1 id="acc-titulo">{modo === 'registro' ? 'Registrarme' : modo === 'cambiar' ? 'Cambia tu clave' : `Caja ${caja}`}</h1>
-        <p className="acceso-sub">{establecimiento ? `${establecimiento} · ` : ''}{modo === 'entrar' ? 'Entra con tu cédula y tu clave' : modo === 'registro' ? 'Tu solicitud la aprueba un administrador' : 'Tu clave fue restablecida: elige una nueva'}</p>
+        <h1 id="acc-titulo">{modo === 'registro' ? 'Registrarme' : modo === 'cambiar' ? 'Cambia tu clave' : modo === 'olvide' ? 'Olvidé mi clave' : `Caja ${caja}`}</h1>
+        <p className="acceso-sub">{establecimiento ? `${establecimiento} · ` : ''}{modo === 'entrar' ? 'Entra con tu cédula y tu clave' : modo === 'registro' ? 'Tu solicitud la aprueba un administrador' : modo === 'olvide' ? 'Avisamos al administrador para que te dé una clave nueva' : 'Tu clave fue restablecida: elige una nueva'}</p>
         {motivo && modo === 'entrar' && <p className="acceso-aviso" role="status">{motivo}</p>}
         {info && modo === 'entrar' && <p className="acceso-ok" role="status">✅ {info}</p>}
         {modo === 'entrar' && (
@@ -88,6 +98,7 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
             <label className="acceso-ver"><input type="checkbox" checked={ver} onChange={e => setVer(e.target.checked)} /> Mostrar clave</label>
             {error && <p className="acceso-error" role="alert">{error}</p>}
             <button className="acceso-btn" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
+            <button className="acceso-link" type="button" onClick={() => cambiarModo('olvide')}>¿Olvidaste tu clave?</button>
             <button className="acceso-link" type="button" onClick={() => cambiarModo('registro')}>No tengo cuenta · Registrarme</button>
           </form>
         )}
@@ -107,6 +118,17 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
             {error && <p className="acceso-error" role="alert">{error}</p>}
             <button className="acceso-btn" type="submit" disabled={enviando}>{enviando ? 'Enviando…' : 'Enviar solicitud'}</button>
             <button className="acceso-link" type="button" onClick={() => cambiarModo('entrar')}>Ya tengo cuenta · Entrar</button>
+          </form>
+        )}
+        {modo === 'olvide' && (
+          <form onSubmit={olvide} noValidate>
+            <label htmlFor="olv-ced">Cédula</label>
+            <input id="olv-ced" inputMode="numeric" value={cedula} disabled={enviando} autoFocus
+              onChange={e => { setCedula(soloNumeros(e.target.value)); setError(''); }} placeholder="Solo números" />
+            <p className="acceso-sub" style={{ marginTop: '.7rem' }}>El administrador confirmará que eres tú y te dará una <strong>clave temporal</strong>. Con ella entras y eliges una nueva.</p>
+            {error && <p className="acceso-error" role="alert">{error}</p>}
+            <button className="acceso-btn" type="submit" disabled={enviando}>{enviando ? 'Enviando…' : 'Avisar al administrador'}</button>
+            <button className="acceso-link" type="button" onClick={() => cambiarModo('entrar')}>Volver a entrar</button>
           </form>
         )}
         {modo === 'cambiar' && (

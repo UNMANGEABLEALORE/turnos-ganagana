@@ -78,7 +78,7 @@ function registrar(io) {
         if (tipo === 'caja') {
           if (!esCajaValida(caja, configModel.getNumCajas())) return responder({ ok: false, error: `Esa caja no existe: hay ${configModel.getNumCajas()} cajas.` });
           if (!clientId) return responder({ ok: false, error: 'Falta identificador del equipo' });
-          const r = tiempoReal.intentarOcupar(socket, caja, clientId, sesionAs?.asesora ?? null, sesionAs?.exp ?? null);
+          const r = tiempoReal.intentarOcupar(socket, caja, clientId, sesionAs?.asesora ?? null);
           if (!r.ok) return responder(r);
         }
         presencia[socket.id] = { tipo, caja: tipo === 'caja' ? caja : null, lastHB: Date.now(), adminId: admin ? admin.id : null, asesora: sesionAs ? sesionAs.asesora.nombre : '' };

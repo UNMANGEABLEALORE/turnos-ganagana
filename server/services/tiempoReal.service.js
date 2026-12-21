@@ -40,7 +40,7 @@ function emitirPresencia() {
 
 const socketVivo = id => !!id && !!io && io.sockets.sockets.has(id);
 
-function intentarOcupar(socket, caja, clientId, asesora = null, vence = null) {
+function intentarOcupar(socket, caja, clientId, asesora = null) {
   const occ   = ocupacion[caja];
   const ahora = Date.now();
 
@@ -62,7 +62,7 @@ function intentarOcupar(socket, caja, clientId, asesora = null, vence = null) {
       delete presencia[occ.socketId];
     }
   }
-  ocupacion[caja] = { clientId, socketId: socket.id, liberadaEn: null, asesoraId: asesora?.id ?? null, asesoraNombre: asesora?.nombre ?? '', vence: vence ?? null };
+  ocupacion[caja] = { clientId, socketId: socket.id, liberadaEn: null, asesoraId: asesora?.id ?? null, asesoraNombre: asesora?.nombre ?? '' };
   return { ok: true };
 }
 /** Caja que ya tiene abierta esta asesora en otra conexión viva (distinta de `socketId`), o 0. Una asesora = una caja. */
@@ -107,13 +107,6 @@ let estabaAbierto = configModel.servicioAbierto();
 setInterval(() => {
   const ahora = configModel.servicioAbierto();
   if (ahora !== estabaAbierto) { estabaAbierto = ahora; emitir('config_actualizada', configModel.getConfigPublica()); }
-}, 20_000).unref();
-// Cambio de turno: cuando vence la sesión de una asesora, su caja se libera sola (revisa cada 20 s)
-setInterval(() => {
-  const t = Date.now();
-  for (const occ of Object.values(ocupacion)) {
-    if (occ.asesoraId && occ.vence && occ.vence < t) expulsarAsesora(occ.asesoraId, 'Terminó tu turno. Vuelve a entrar con tu cédula.');
-  }
 }, 20_000).unref();
 
 /** Marca como "recién liberadas" las cajas de un socket que se desconectó. */

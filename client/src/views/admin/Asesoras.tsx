@@ -28,13 +28,13 @@ export default function Asesoras({ onSesionVencida }: { onSesionVencida: () => v
     if (t) setTemporal({ nombre: a.nombre, clave: t });
     setMsg(exito); cargar();
   }
-  const pendientes = lista.filter(a => a.estado === 'pendiente').length;
+  const pendientes = lista.filter(a => a.estado === 'pendiente' || !!a.claveSolicitada).length;
   return (
     <section className="card admin-section" id="gestion-asesoras">
       <h2>Asesoras{pendientes > 0 && <span className="as-contador" title="Solicitudes por aprobar"> {pendientes}</span>}</h2>
       <p className="admin-warn-txt">
         Cada asesora entra a su caja con <strong>cédula y clave</strong>. Cuando alguien se registra aparece aquí <strong>por aprobar</strong>.
-        La cédula no se guarda: solo se ven los 3 últimos dígitos. Si una asesora olvida su clave, usa <strong>Restablecer clave</strong>.
+        La cédula no se guarda: solo se ven los 3 últimos dígitos. Si una asesora olvida su clave, pulsa <strong>¿Olvidaste tu clave?</strong> en su caja y aquí aparece <strong>🔑 Pidió restablecer su clave</strong> (y te llega a Telegram): confirma que sea ella y usa <strong>Restablecer clave</strong>. La sesión de cada asesora se queda abierta hasta que pulse <strong>Salir</strong>.
       </p>
       {msg && <p className="admin-msg-box">✅ {msg}</p>}
       {error && <p className="admin-msg-box admin-msg-box--err">⚠ {error}</p>}
@@ -51,10 +51,10 @@ export default function Asesoras({ onSesionVencida }: { onSesionVencida: () => v
           <tbody>
             {lista.length === 0 && <tr><td colSpan={7} className="historial-empty">Todavía no hay asesoras registradas</td></tr>}
             {lista.map(a => (
-              <tr key={a.id} className={a.estado === 'pendiente' ? 'nv-fila--pendiente' : ''}>
+              <tr key={a.id} className={a.estado === 'pendiente' || a.claveSolicitada ? 'nv-fila--pendiente' : ''}>
                 <td><strong>{a.nombre}</strong></td>
                 <td>···{a.cedulaFin}</td>
-                <td>{ETIQUETA[a.estado]}{a.debeCambiar ? ' · debe cambiar clave' : ''}</td>
+                <td>{ETIQUETA[a.estado]}{a.debeCambiar ? ' · debe cambiar clave' : ''}{a.claveSolicitada && <><br /><strong title={`Pedida: ${hora(a.claveSolicitada)}`}>🔑 Pidió restablecer su clave</strong></>}</td>
                 <td>{a.caja ? `Caja ${a.caja}` : '—'}</td>
                 <td>{a.turnosHoy}</td>
                 <td className="historial-hora">{hora(a.ultimoIngreso)}</td>

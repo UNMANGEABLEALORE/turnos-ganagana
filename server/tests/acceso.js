@@ -104,6 +104,11 @@ async function main() {
     await fetch(`${BASE}/api/asesoras/${bea.id}/aprobar`, { method: 'POST', headers: { Cookie: cookie } });
     const eb = await fetch(`${BASE}/api/asesoras/entrar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1012345678', clave: 'Clave1234' }) });
     chk('Beatriz puede iniciar sesión', eb.status === 200 && b.status === 201);
+    console.log('\n▶ La sesión sigue aunque se cierre el navegador');
+    const cookies = (await cdp('Network.getCookies', { urls: [BASE] })).result?.cookies || [];
+    const ck = cookies.find(c => c.name === 'gg_as');
+    chk('la cookie de la asesora es persistente (meses), no de "solo mientras el navegador está abierto"', !!ck && ck.session === false && ck.expires * 1000 - Date.now() > 90 * 86400_000, JSON.stringify(ck && { session: ck.session, expires: ck.expires }));
+    chk('y es HttpOnly (la página no puede leerla)', !!ck && ck.httpOnly === true);
     console.log('\n▶ Salir');
     await clic('Salir');
     t = await esperarTexto(/Entra con tu cédula/);
@@ -114,6 +119,15 @@ async function main() {
     await cdp('Page.navigate', { url: `${BASE}/caja/1` });
     t = await esperarTexto(/Entra con tu cédula/);
     chk('recargar después de Salir NO deja entrar (la sesión se cerró)', /Entra con tu cédula/.test(t) && !/Llamar siguiente/.test(t), t.slice(0, 160));
+    console.log('\n▶ "¿Olvidaste tu clave?" desde la caja');
+    await clic('¿Olvidaste tu clave?');
+    t = await esperarTexto(/Avisar al administrador/i, 4000);
+    chk('abre la pantalla "Olvidé mi clave"', /Olvidé mi clave/i.test(t) && /clave temporal/i.test(t), t.slice(0, 160));
+    await escribir('#olv-ced', '1098765432'); await clic('Avisar al administrador');
+    t = await esperarTexto(/ya se avisó al administrador/i, 6000);
+    chk('le responde que se avisó al administrador (sin revelar si la cédula existe)', /ya se avisó al administrador/i.test(t) && /Entra con tu cédula/i.test(t), t.slice(0, 200));
+    const listaOlv = (await (await fetch(`${BASE}/api/asesoras`, { headers: { Cookie: cookie } })).json()).asesoras;
+    chk('el panel recibe la marca "pidió restablecer su clave"', !!listaOlv.find(x => x.nombre === 'Ana Torres')?.claveSolicitada);
     console.log('\n▶ Clave restablecida: obliga a cambiarla');
     const rs = await (await fetch(`${BASE}/api/asesoras/${ana.id}/restablecer`, { method: 'POST', headers: { Cookie: cookie } })).json();
     await escribir('#acc-ced', '1098765432'); await escribir('#acc-clave', rs.temporal);

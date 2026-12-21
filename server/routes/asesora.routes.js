@@ -13,11 +13,13 @@ const w = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e 
 });
 const limiteEntrar   = limitador({ max: 8, ventanaMs: 60_000, bloqueoMs: 60_000, grupo: 'asesora-entrar' });
 const limiteRegistro = limitador({ max: 5, ventanaMs: 10 * 60_000, bloqueoMs: 30 * 60_000, grupo: 'asesora-registro' });
+const limiteOlvide   = limitador({ max: 5, ventanaMs: 10 * 60_000, bloqueoMs: 15 * 60_000, grupo: 'asesora-olvide' });
 const limiteClave    = limitador({ max: 5, ventanaMs: 60_000, bloqueoMs: 5 * 60_000, grupo: 'asesora-clave' });
 // Públicas
 router.post('/registro', redAutorizada, limiteRegistro, w(c.registrar));
 router.post('/entrar',   redAutorizada, limiteEntrar,   w(c.entrar));
-router.post('/salir',    c.salir);
+router.post('/olvide',   redAutorizada, limiteOlvide, w(c.olvide));
+router.post('/salir',    w(c.salir));
 router.get ('/yo',       c.yo);
 router.post('/clave',    limiteClave, requireAsesora, w(c.cambiarClave));
 // Administración

@@ -29,11 +29,11 @@ const conectar = async cookie => { const s = io(BASE, { transports: ['websocket'
 const emitir = (s, ev, d) => new Promise(r => s.emit(ev, d, r));
 const esperarEvento = (s, ev, ms = 3000) => new Promise(r => { const t = setTimeout(() => r(null), ms); s.once(ev, d => { clearTimeout(t); r(d); }); });
 const REG = (cedula, nombre, clave) => ({ cedula, nombre, clave, consentimiento: true });
-function arrancar() {
+function arrancar(extra = {}) {
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
     env: { ...process.env, PORT: String(PORT), STORE_PATH: path.join(TMP, 'store.json'), CREDENCIALES_DIR: path.join(TMP, 'cred'),
       DATABASE_URL: '', NODE_ENV: 'test', ADMIN_PRINCIPAL_USER: 'Ganaadmin', ADMIN_PRINCIPAL_PASSWORD: ADMIN_CLAVE,
-      TELEGRAM_BOT_TOKEN: '', ASESORAS_OBLIGATORIO: 'si', RECAPTCHA_SITEKEY: '', RECAPTCHA_SECRET: '' },
+      TELEGRAM_BOT_TOKEN: '', ASESORAS_OBLIGATORIO: 'si', RECAPTCHA_SITEKEY: '', RECAPTCHA_SECRET: '', ...extra },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   p.log = ''; p.stdout.on('data', d => p.log += d); p.stderr.on('data', d => p.log += d);
@@ -41,8 +41,9 @@ function arrancar() {
 }
 (async () => {
   fs.mkdirSync(TMP, { recursive: true });
-  const srv = arrancar();
-  for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/api/salud')).ok) break; } catch { /* aún no */ } await dormir(150); }
+  let srv = arrancar();
+  const listo = async () => { for (let i = 0; i < 200; i++) { try { if ((await fetch(BASE + '/api/salud')).ok) return true; } catch { /* aún no */ } await dormir(150); } return false; };
+  await listo();
   const admin = persona(), anon = persona(), laura = persona(), otra = persona();
   const login = await admin('POST', '/api/auth/login', { usuario: 'Ganaadmin', clave: ADMIN_CLAVE, consentimiento: true, captcha: '10000000-aaaa-bbbb-cccc-000000000001' });
   check('El administrador de prueba entra', login.status === 200, JSON.stringify(login.json));
@@ -97,7 +98,12 @@ function arrancar() {
     seccion('Acceso y sesión');
     r = await laura('POST', '/api/asesoras/entrar', { cedula: '1.234.567.890', clave: 'Clave1234' });
     check('Entra con cédula (con puntos) y clave → 200', r.status === 200 && r.json.asesora?.nombre === 'Laura Gómez', JSON.stringify(r.json));
-    check('La sesión vence en el cambio de turno (≤ 16 h)', r.json.venceEnSeg > 0 && r.json.venceEnSeg <= 16 * 3600);
+    {
+      const crudo = await fetch(BASE + '/api/asesoras/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cedula: '1234567890', clave: 'Clave1234' }) });
+      const sc = crudo.headers.getSetCookie().find(c => c.startsWith('gg_as=')) || '';
+      check('La cookie de sesión es HttpOnly y dura meses (no se cierra al cambio de turno)', /HttpOnly/i.test(sc) && Number((/Max-Age=(\d+)/i.exec(sc) || [])[1]) >= 90 * 86400, sc.slice(0, 120));
+      check('La cookie es un código al azar: no contiene la cédula ni el nombre', !/1234567890|Laura/i.test(sc) && sc.split(';')[0].length > 40);
+    }
     check('La respuesta no trae hash ni cédula completa', !JSON.stringify(r.json).includes('hash') && !JSON.stringify(r.json).includes('1234567890'));
     r = await laura('GET', '/api/asesoras/yo');
     check('/yo reconoce la sesión', r.status === 200 && r.json.asesora.cedulaFin === '890');
@@ -201,14 +207,78 @@ function arrancar() {
     check('La pantalla pública sigue sin pedir sesión', r.ok === true);
     for (const s of [sAnon, sAna, sAna2, sBea, sAdm, sPan]) s.close();
     await admin('DELETE', `/api/asesoras/${xa.id}`); await admin('DELETE', `/api/asesoras/${xb.id}`);
-    seccion('Hora del cambio de turno (Colombia)');
-    process.env.STORE_PATH = path.join(TMP, 'unidad.json'); process.env.CREDENCIALES_DIR = path.join(TMP, 'cred2');
-    const { segundosHastaCambio } = require('../middlewares/sesionAsesora');
-    check('A las 12:00 faltan 2 h', segundosHastaCambio(Date.UTC(2026, 0, 5, 17, 0)) === 7200);
-    check('A las 13:00 falta 1 h', segundosHastaCambio(Date.UTC(2026, 0, 5, 18, 0)) === 3600);
-    check('A las 14:30 vale hasta el cambio siguiente (tope 16 h)', segundosHastaCambio(Date.UTC(2026, 0, 5, 19, 30)) === 16 * 3600);
-    check('Con menos de 1 min para el cambio, vale hasta el siguiente', segundosHastaCambio(Date.UTC(2026, 0, 5, 18, 59, 40)) > 3600);
-    check('A las 5:30 am vale hasta las 2 pm (8,5 h)', segundosHastaCambio(Date.UTC(2026, 0, 5, 10, 30)) === 30600);
+    seccion('Sesión guardada: no se cierra sola');
+    const xl = await reg('3333333333', 'Luisa Pardo');
+    const l1 = persona(), l2 = persona(), l3 = persona();
+    const entrarL = (p, clave = 'Clave1234') => p('POST', '/api/asesoras/entrar', { cedula: '3333333333', clave });
+    await entrarL(l1); await entrarL(l2); await entrarL(l3);
+    check('Luisa entra desde tres equipos', (await l1('GET', '/api/asesoras/yo')).status === 200 && (await l2('GET', '/api/asesoras/yo')).status === 200);
+    const cookieAntes = l1.cookie();
+    await l1('POST', '/api/asesoras/salir');
+    r = await fetch(BASE + '/api/asesoras/yo', { headers: { Cookie: cookieAntes } });
+    check('Una cookie copiada de una sesión cerrada con Salir ya no sirve (la sesión se borra del servidor)', r.status === 401);
+    check('Salir en un equipo no cierra la sesión de los otros', (await l2('GET', '/api/asesoras/yo')).status === 200);
+    r = await l2('POST', '/api/asesoras/clave', { actual: 'Clave1234', nueva: 'NuevaClave55' });
+    check('Cambiar la clave desde un equipo cierra las sesiones de los otros', r.status === 200 && (await l3('GET', '/api/asesoras/yo')).status === 401 && (await l2('GET', '/api/asesoras/yo')).status === 200);
+    seccion('Olvidé mi clave');
+    r = await anon('POST', '/api/asesoras/olvide', { cedula: 'abc' });
+    check('Con una cédula inválida → 400', r.status === 400);
+    const olv = await anon('POST', '/api/asesoras/olvide', { cedula: '3333333333' });
+    check('Luisa pide restablecer su clave → 200', olv.status === 200 && /administrador/i.test(olv.json.mensaje || ''), JSON.stringify(olv.json));
+    r = await anon('POST', '/api/asesoras/olvide', { cedula: '9999999991' });
+    check('Con una cédula que no existe responde IGUAL (no revela quién tiene cuenta)', r.status === 200 && r.json.mensaje === olv.json.mensaje && r.json.ok === true);
+    await anon('POST', '/api/asesoras/registro', REG('4444444444', 'Marta Díaz', 'Clave1234'));
+    r = await anon('POST', '/api/asesoras/olvide', { cedula: '4444444444' });
+    check('Una cuenta pendiente responde igual y no genera aviso', r.status === 200 && r.json.mensaje === olv.json.mensaje);
+    let lista2 = (await admin('GET', '/api/asesoras')).json.asesoras;
+    const luisa = lista2.find(x => x.nombre === 'Luisa Pardo'), marta = lista2.find(x => x.nombre === 'Marta Díaz');
+    check('El panel marca que Luisa pidió restablecer su clave (y Marta no)', !!luisa.claveSolicitada && !marta.claveSolicitada, JSON.stringify([luisa.claveSolicitada, marta.claveSolicitada]));
+    await anon('POST', '/api/asesoras/olvide', { cedula: '3333333333' });
+    lista2 = (await admin('GET', '/api/asesoras')).json.asesoras;
+    check('Pedirlo otra vez enseguida no repite el aviso', lista2.find(x => x.nombre === 'Luisa Pardo').claveSolicitada === luisa.claveSolicitada);
+    r = await anon('POST', '/api/asesoras/olvide', { cedula: '3333333333' });
+    check('Demasiados intentos desde la misma IP → 429', r.status === 429, String(r.status));
+    r = await admin('POST', `/api/asesoras/${xl.id}/restablecer`);
+    const temporal2 = r.json.temporal;
+    check('El administrador restablece la clave', r.status === 200 && !!temporal2);
+    check('Restablecer cierra todas sus sesiones abiertas', (await l2('GET', '/api/asesoras/yo')).status === 401);
+    lista2 = (await admin('GET', '/api/asesoras')).json.asesoras;
+    check('Y quita la marca de "pidió restablecer"', lista2.find(x => x.nombre === 'Luisa Pardo').claveSolicitada === null);
+    const l4 = persona();
+    r = await entrarL(l4, temporal2);
+    check('Entra con la clave temporal y le toca cambiarla', r.status === 200 && r.json.asesora.debeCambiar === true);
+    await admin('DELETE', `/api/asesoras/${marta.id}`);
+    seccion('La sesión sobrevive a un reinicio del servidor (archivo)');
+    await dormir(1500);
+    srv.kill(); await dormir(900); srv = arrancar(); await listo();
+    r = await l4('GET', '/api/asesoras/yo');
+    check('Tras reiniciar el servidor Luisa sigue con la sesión abierta', r.status === 200 && r.json.asesora?.nombre === 'Luisa Pardo', JSON.stringify(r.json));
+    seccion('La sesión se guarda en la base de datos (Postgres de laboratorio)');
+    await dormir(1500);
+    srv.kill(); await dormir(900);
+    const dirPg = path.join(TMP, 'pg'); fs.mkdirSync(dirPg, { recursive: true });
+    srv = arrancar({ DATABASE_URL: 'pglite:' + dirPg }); await listo();
+    const adm2 = persona(), nora = persona();
+    await adm2('POST', '/api/auth/login', { usuario: 'Ganaadmin', clave: ADMIN_CLAVE, consentimiento: true, captcha: '10000000-aaaa-bbbb-cccc-000000000001' });
+    r = await nora('POST', '/api/asesoras/registro', REG('5555555555', 'Nora Lozano', 'Clave1234'));
+    check('Con Postgres: la solicitud se guarda', r.status === 201, JSON.stringify(r.json));
+    const noraId = (await adm2('GET', '/api/asesoras')).json.asesoras.find(x => x.nombre === 'Nora Lozano').id;
+    await adm2('POST', `/api/asesoras/${noraId}/aprobar`);
+    r = await nora('POST', '/api/asesoras/entrar', { cedula: '5555555555', clave: 'Clave1234' });
+    check('Con Postgres: Nora entra', r.status === 200, JSON.stringify(r.json));
+    await dormir(800);
+    srv.kill(); await dormir(1200);
+    srv = arrancar({ DATABASE_URL: 'pglite:' + dirPg }); await listo();
+    r = await nora('GET', '/api/asesoras/yo');
+    check('Tras reiniciar el servidor, la sesión de Nora sigue abierta (leída de la tabla asesora_sesiones)', r.status === 200 && r.json.asesora?.nombre === 'Nora Lozano', JSON.stringify(r.json));
+    check('El arranque cargó la sesión desde la base de datos', /Sesiones de asesoras guardadas: 1/.test(srv.log), srv.log.slice(-300));
+    await nora('POST', '/api/asesoras/salir');
+    await dormir(500);
+    srv.kill(); await dormir(1200);
+    srv = arrancar({ DATABASE_URL: 'pglite:' + dirPg }); await listo();
+    r = await nora('GET', '/api/asesoras/yo');
+    check('Después de Salir, reiniciar no la deja entrar: la fila se borró de la base', r.status === 401);
+    check('Y el arranque ya no tiene sesiones guardadas', /Sesiones de asesoras guardadas: 0/.test(srv.log), srv.log.slice(-300));
     check('El servidor no mostró errores', !/Error|Promesa rechazada/i.test(srv.log.replace(/Error en identificar/g, '')), srv.log.slice(-300));
   } catch (e) { check('La prueba terminó sin excepciones', false, e.stack); }
   srv.kill();

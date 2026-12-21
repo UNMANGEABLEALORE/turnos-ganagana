@@ -6,7 +6,7 @@ Sistema de turnos para la oficina de GanaGana (Ibagué, Tolima): las asesoras ll
 NOTA: Este es el único documento del proyecto. Cada vez que haya un cambio, se actualiza la sección Historial de cambios siguiendo las instrucciones de Cómo actualizar este README. La misma documentación en texto normal (para leer o pasar a Word) está en DOCUMENTACION.txt.
 
 Dato	Valor
-Versión actual	2.10 (diciembre de 2026)
+Versión actual	2.11 (diciembre de 2026)
 Autor y responsable	J.D.P. — analista y desarrollador de software (pasantía GanaGana)
 En producción	https://turnos-ganagana.onrender.com
 Repositorio	https://github.com/UNMANGEABLEALORE/turnos-ganagana
@@ -74,9 +74,9 @@ Registrarte (una sola vez)
 Entrar
 
    1. Abre el enlace de tu caja (guárdalo en favoritos), escribe tu cédula y clave y pulsa Entrar. (Solo si el administrador activó "Exigir cédula y clave"; si no, la caja abre directo.)
-   2. La sesión dura hasta el cambio de turno (2:00 p. m.); a esa hora la caja vuelve a pedir la clave. Pulsa Salir (arriba a la derecha) al terminar.
+   2. La sesión se queda abierta (aunque cierres el navegador o apagues el equipo) hasta que pulses Salir (arriba a la derecha). Si compartes equipo con otra asesora, pulsa Salir al terminar tu turno: si no, la que llegue entra con tu nombre.
    3. Si otra asesora ya tiene esa caja abierta, verás "Caja X no disponible" con su nombre. Una asesora solo puede tener una caja a la vez.
-   4. ¿Olvidaste la clave? Pide al administrador que la restablezca: te da una clave temporal y al entrar eliges una nueva.
+   4. ¿Olvidaste la clave? Pulsa ¿Olvidaste tu clave?, escribe tu cédula y se avisa al administrador (panel y Telegram). Él confirma que eres tú y te da una clave temporal; al entrar eliges una nueva.
    5. Fuera del horario de servicio la caja muestra "Turnero fuera de servicio" y se reactiva sola cuando abre.
 
 Llamar al siguiente cliente
@@ -495,9 +495,16 @@ Telegram: no llegan alertas	Enviarme una prueba; vuelve a vincular; revisa que e
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
 
+2.11 — diciembre de 2026 · Sesión de las asesoras guardada en la base y "¿Olvidaste tu clave?"
+----------------------------------------------------------------------------------------------
+   • La sesión de la asesora se guarda en la base de datos (tabla asesora_sesiones; en el archivo si no hay base). Sobrevive a reinicios y despliegues y no vence por hora: solo se cierra con Salir, al cambiar o restablecer la clave, al desactivar o eliminar a la asesora, o tras 180 días sin usarse. La cookie es un código al azar de 400 días (HttpOnly); en la base solo queda su huella SHA-256 (no se puede reconstruir la cookie desde la base). Se quitó el cierre automático del cambio de turno (2:00 p. m.).
+   • Recuperar la clave: botón ¿Olvidaste tu clave? en la pantalla de acceso. Avisa al administrador (marca 🔑 Pidió restablecer su clave en el panel y mensaje en Telegram, máx. 1 aviso cada 10 min) y responde igual exista o no la cédula. El administrador confirma la identidad y usa Restablecer clave (clave temporal de un solo uso; al entrar la asesora elige una nueva y se cierran sus otras sesiones).
+   • Pruebas: asesoras.js pasa a 86 (sesión tras reiniciar con archivo y con Postgres, cookie persistente, cierre de sesiones, olvidé mi clave) y acceso.js a 34. Total: 790 pruebas, 0 fallidas.
+
+
 2.10 — diciembre de 2026 · Cuentas de asesoras, horario de servicio y red autorizada
 ------------------------------------------------------------------------------------
-   • Las asesoras entran con cédula y clave (registro con aprobación del administrador). La cédula no se guarda: solo una huella cifrada y los 3 últimos dígitos (Ley 1581). La sesión dura hasta el cambio de turno (2:00 p. m., variable HORA_CAMBIO_TURNO). Una asesora = una caja; Salir la libera al instante. Bloqueo tras 5 intentos fallidos con la misma cédula y límite por IP. El servidor rechaza cajas sin sesión (antes cualquiera con el enlace podía llamar turnos).
+   • Las asesoras entran con cédula y clave (registro con aprobación del administrador). La cédula no se guarda: solo una huella cifrada y los 3 últimos dígitos (Ley 1581). (En la 2.10 la sesión vencía a las 2:00 p. m.; desde la 2.11 ya no.) Una asesora = una caja; Salir la libera al instante. Bloqueo tras 5 intentos fallidos con la misma cédula y límite por IP. El servidor rechaza cajas sin sesión (antes cualquiera con el enlace podía llamar turnos).
    • Panel: secciones Asesoras (aprobar, desactivar, restablecer clave, caja actual y turnos de hoy) y Seguridad y horario (exigir sesión, horario de servicio, red autorizada).
    • Horario de servicio (por ejemplo 5:30 a. m. – 10:00 p. m., hora de Colombia): fuera de horario no se llaman turnos ni ayudas, la TV muestra Fuera de servicio y la caja se reactiva sola al abrir.
    • Red autorizada: cajas y TV solo desde las IP de la oficina (se probó que no se puede falsificar con X-Forwarded-For).
@@ -627,7 +634,6 @@ Informe de lo que se hizo
    • [ ] Pedir a las asesoras que se registren en su caja y aprobarlas en el panel (Asesoras); luego activar Exigir cédula y clave (Seguridad y horario).
    • [ ] Activar el horario de servicio (5:30 a. m. – 10:00 p. m.) en Seguridad y horario.
    • [ ] Preguntar al proveedor de internet si la oficina tiene IP fija; si sí, activar la red autorizada desde la oficina.
-   • [ ] Confirmar la hora del cambio de turno (hoy 2:00 p. m.; se cambia con HORA_CAMBIO_TURNO en Render).
 
    • [ ] Confirmar que llegó a Telegram "🛰️ Vigilante externo instalado", poner la clave pública en docs/config.js y activar GitHub Pages (sección 13.2).
    • [ ] Activar Google: claves en Google Cloud y en Render (sección 5.2); cada administrador vincula su correo en Mi cuenta.
@@ -684,13 +690,13 @@ vigilante.js	17	5 s	Vigilante externo (SQL de Supabase simulado)
 recuperacion.js	89	15 s	Acceso, Google, recuperación, sesiones
 ayuda.js	45	25 s	Pedir ayuda, categorías, migración de la base antigua
 glpi.js	28	20 s	Integración con GLPI simulado
-asesoras.js	68	25 s	Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja
+asesoras.js	86	25 s	Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja
 panel.js	58	15 s	Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada)
-acceso.js	29	40 s	Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario)
+acceso.js	34	40 s	Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario)
 estres.js	38	2 min	Pruebas tiranas: carga, fuzzing, ataques, apagón
 navegador.js	68	35 s	De punta a punta en un navegador real
 rendimiento.js	7	55 s	PC 6 veces más lento (todo en uno viejos)
-Total	767	≈ 9 min	0 fallidas
+Total	790	≈ 9 min	0 fallidas
 
 
 17.2 Qué se probó (casos de uso y ataques)

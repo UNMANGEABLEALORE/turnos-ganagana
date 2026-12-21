@@ -37,6 +37,17 @@ CREATE TABLE IF NOT EXISTS asesoras (
   );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_asesora_cedula ON asesoras (cedula_hash);
 ALTER TABLE asesoras ENABLE ROW LEVEL SECURITY;
+ALTER TABLE asesoras ADD COLUMN IF NOT EXISTS clave_solicitada TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS asesora_sesiones (
+  token_hash VARCHAR(64) PRIMARY KEY,
+  asesora_id INTEGER      NOT NULL,
+  creada_en  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  ultimo_uso TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  ip         VARCHAR(64)  NOT NULL DEFAULT '',
+  agente     VARCHAR(120) NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_asesora_sesiones_asesora ON asesora_sesiones (asesora_id);
+ALTER TABLE asesora_sesiones ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE IF NOT EXISTS contador (
 id             SMALLINT PRIMARY KEY CHECK (id = 1),
