@@ -10,7 +10,7 @@ con reportes, ayuda de las cajas (con ticket automático en GLPI) y alertas al c
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.18** (diciembre de 2026) |
+| Versión actual | **2.19** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -493,6 +493,8 @@ npm run test:navegador --prefix server   # navegador real (Edge o Chrome)
 ---
 
 ## 13. Solución de problemas, monitoreo y guía de emergencia
+**El despliegue falla en Render con "no open ports" o "El arranque falló":** en *Logs* busca la última línea `⏳ Arranque: …` sin su `✔`: ese es el paso que se trabó.
+Si dice *Supabase no respondió al arrancar*, entra a Supabase (puede estar pausado o en mantenimiento) y luego *Manual Deploy → Deploy latest commit*. La versión anterior sigue funcionando mientras tanto.
 
 ### 13.1 Cómo se vigila el turnero (3 capas)
 
@@ -581,6 +583,14 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 ## 14. Historial de cambios
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
+
+### 2.19 — diciembre de 2026 · Despliegues seguros en Render ("no open ports")
+- **Problema:** el despliegue de la 2.18 falló en Render con *"Port scan timeout reached, no open ports detected"*: el servidor cargaba todo (Supabase, tablas, asesoras…) **antes** de abrir el puerto y, si algo se demoraba, Render lo cancelaba.
+- **Ahora el puerto se abre al instante** y, mientras carga, todo responde 503 "iniciando" (Render no le pasa visitas hasta que `/api/salud` da 200; la versión anterior sigue atendiendo, nadie nota el despliegue).
+- **Cada paso del arranque queda en el log con su tiempo** (`⏳ Arranque: …` / `✔ … (0,2 s)`) y se corta si tarda más de 90 s: si vuelve a fallar, el log de Render dice exactamente cuál.
+- **Los cambios de tablas esperan como máximo 15 s un bloqueo** (`lock_timeout`): antes, si la versión anterior tenía una tabla ocupada, el arranque podía quedarse esperando para siempre.
+- **En Render, si Supabase no responde al arrancar, NO arranca con datos vacíos** (el contador volvería a A00 y nadie podría entrar): se cierra con un error claro y Render conserva la versión anterior o reintenta. En tu PC sigue arrancando con el archivo.
+- Probado con un Postgres real por red (mismo driver que Render): arranque en 1,7 s (primera vez) y 1,2 s (tablas ya creadas).
 
 ### 2.18 — diciembre de 2026 · Dos televisores sincronizados
 - Probado con **dos TV a la vez**: mismo turno, mismo orden y mismo "antes/después", con menos de 0,01 s de diferencia; también tras una ráfaga de turnos, al recargar una TV y al volverle el internet (se pone al día sola en menos de 1 s).
@@ -847,7 +857,7 @@ npm run test:rendimiento --prefix server
 |---|---|---|---|
 | `pruebas.js` | 106 | 30 s | Unitarias e integración (formato, voz, validaciones, rutas) |
 | `seguridad.js` | 66 | 10 s | Ataques y resiliencia |
-| `operacion.js` | 110 | 55 s | Casos de uso del día a día (con Postgres de laboratorio) |
+| `operacion.js` | 111 | 55 s | Casos de uso del día a día (con Postgres de laboratorio) |
 | `telegram.js` | 38 | 25 s | Integración con Telegram simulado (botones, recordatorio) |
 | `vigilante.js` | 17 | 5 s | Vigilante externo (SQL de Supabase simulado) |
 | `recuperacion.js` | 89 | 15 s | Acceso, Google, recuperación, sesiones |
@@ -860,7 +870,7 @@ npm run test:rendimiento --prefix server
 | `estres.js` | 38 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
 | `navegador.js` | 68 | 35 s | De punta a punta en un navegador real |
 | `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
-| **Total** | **870** | ≈ 9 min | **0 fallidas** |
+| **Total** | **871** | ≈ 9 min | **0 fallidas** |
 
 ### 17.2 Qué se probó (casos de uso y ataques)
 

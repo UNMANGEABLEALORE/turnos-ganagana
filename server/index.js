@@ -14,9 +14,18 @@ const actividad = require('./models/actividad.model');
 
 // HTTPS directo si hay certificados; si no, HTTP (Render ya aporta HTTPS)
 const usaHttps = fs.existsSync(CERT_KEY) && fs.existsSync(CERT_CRT);
+// El puerto se abre APENAS arranca (Render lo exige en pocos minutos) y, mientras se cargan los datos,
+// todo responde 503 "iniciando". Render espera a que /api/salud dé 200 antes de pasar el tráfico a esta versión,
+// así que la anterior sigue atendiendo y nadie nota el despliegue.
+let listo = false;
+const esperandoArranque = (req, res) => {
+  res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': '5', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify({ ok: false, iniciando: true, error: 'El turnero está iniciando. Intenta de nuevo en unos segundos.' }));
+};
+const manejador = (req, res) => (listo ? app(req, res) : esperandoArranque(req, res));
 const server = usaHttps
-  ? https.createServer({ key: fs.readFileSync(CERT_KEY), cert: fs.readFileSync(CERT_CRT) }, app)
-  : http.createServer(app);
+  ? https.createServer({ key: fs.readFileSync(CERT_KEY), cert: fs.readFileSync(CERT_CRT) }, manejador)
+  : http.createServer(manejador);
 
 /** Solo páginas de este mismo sitio pueden abrir el WebSocket (evita que un sitio malicioso use la sesión del admin). */
 function origenPermitido(req) {
@@ -45,6 +54,7 @@ const ipDe = req => {
 const io = new Server(server, {
   cors: process.env.CORS_ORIGIN ? { origin: process.env.CORS_ORIGIN.split(','), credentials: true } : false,
   allowRequest: (req, cb) => {
+    if (!listo) return cb('El turnero está iniciando', false);   // las cajas y la TV reintentan solas en segundos
     if (!origenPermitido(req)) return cb(null, false);
     if ((conexionesPorIp.get(ipDe(req)) || 0) >= MAX_CONEXIONES_IP) return cb('Demasiadas conexiones desde este equipo', false);
     cb(null, true);
@@ -107,13 +117,31 @@ server.on('error', e => {
 //   2) reinicio automático del contador a A00 al empezar cada jornada (por defecto 06:00, hora de Colombia)
 //   3) carga los administradores
 //   4) abre el servidor
+/** Un paso del arranque: lo anota en el log con su tiempo y lo corta si tarda más de 90 s (así el log dice cuál se trabó). */
+async function paso(nombre, fn, topeMs = 90_000) {
+  const t0 = Date.now();
+  console.log(`⏳ Arranque: ${nombre}…`);
+  let tope;
+  const r = await Promise.race([
+    Promise.resolve().then(fn),
+    new Promise((_, rej) => { tope = setTimeout(() => rej(new Error(`tardó más de ${topeMs / 1000} s`)), topeMs); })
+  ]).finally(() => clearTimeout(tope));
+  console.log(`✔ Arranque: ${nombre} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  return r;
+}
+server.listen(PUERTO, '0.0.0.0', () => console.log(`🔌 Puerto ${PUERTO} abierto: cargando datos (responde "iniciando" hasta terminar)…`));
 (async () => {
-  const dondeTurnos = await store.iniciar();
+  const dondeTurnos = await paso('turnos y contador', () => store.iniciar());
+  // En Render, sin base de datos no se sigue con un archivo vacío (el contador volvería a A00 y las asesoras no podrían entrar):
+  // el arranque falla, Render conserva la versión anterior (en un despliegue) o reintenta solo hasta que Supabase responda.
+  if (process.env.RENDER && require('./config/postgres').configurado() && dondeTurnos !== 'postgres') {
+    throw new Error('Supabase no respondió al arrancar. No se arranca con datos vacíos; Render volverá a intentarlo.');
+  }
   require('./services/jornada.service').iniciar();
-  await adminModel.iniciar();
-await require('./models/asesora.model').iniciar();   // cuentas de las asesoras (cédula + clave)
-  await require('./models/novedad.model').iniciar();  // novedades reportadas por las asesoras
-  await require('./models/telegram.model').iniciar(); // quién recibe alertas en Telegram
+  await paso('administradores', () => adminModel.iniciar());
+  await paso('asesoras y sus sesiones', () => require('./models/asesora.model').iniciar());   // cuentas de las asesoras (cédula + PIN)
+  await paso('ayudas de las cajas', () => require('./models/novedad.model').iniciar());      // ayudas que piden las asesoras
+  await paso('Telegram (destinatarios)', () => require('./models/telegram.model').iniciar()); // quién recibe alertas en Telegram
   require('./services/telegram.service').iniciar();   // bot de Telegram (solo si hay TELEGRAM_BOT_TOKEN)
   require('./services/ayuda.service').iniciarRecordatorios();
   require('./services/cierreSesiones.service').iniciar();   // cierre de sesiones al cambio de turno (si el administrador lo activó)   // recordatorios de ayudas sin tomar y reintentos de GLPI
@@ -121,12 +149,17 @@ await require('./models/asesora.model').iniciar();   // cuentas de las asesoras 
   require('./services/vigilanteExterno.service').instalar(); // instala/actualiza el vigilante de Supabase (no bloquea)
   actividad.depurar();                                // el reporte de actividad guarda 90 días
   setInterval(() => actividad.depurar(), 3_600_000).unref();
-  server.listen(PUERTO, '0.0.0.0', () => {
+  listo = true;
+  {
     const esq = usaHttps ? 'https' : 'http';
     console.log(`\n✅ Servidor corriendo en ${esq}://0.0.0.0:${PUERTO}`);
     console.log(`   Pantalla pública:  ${esq}://localhost:${PUERTO}/pantalla`);
     console.log(`   Panel admin:       ${esq}://localhost:${PUERTO}/admin`);
     console.log(`   Turnos:            ${dondeTurnos === 'postgres' ? 'base de datos Supabase (permanente)' : 'archivo local'}`);
     console.log(`   Administradores:   ${adminModel.dondeSeGuarda()}\n`);
-  });
-})();
+  }
+})().catch(e => {
+  // Si un paso falla, el proceso se cierra con el motivo: Render marca el despliegue como fallido y mantiene la versión anterior
+  console.error(`❌ El arranque falló: ${e.message}`);
+  setTimeout(() => process.exit(1), 300);
+});

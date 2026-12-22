@@ -446,9 +446,14 @@ async function main() {
     check('el contador NO se depura: sigue guardado', (await pg2.query('SELECT valor FROM contador WHERE id = 1')).rows[0].valor === 3);
     await pg2.close();
 
-    // La base de datos no responde: el turnero arranca igual y NO pierde el número al volver
+    // La base de datos no responde AL ARRANCAR en Render: no se arranca con datos vacíos (el contador volvería a A00 y nadie podría entrar).
+    // El proceso termina con un error claro y Render conserva la versión anterior (en un despliegue) o reintenta solo.
     srv = arrancar({ DATABASE_URL: 'postgresql://nadie:nada@127.0.0.1:1/nada', RENDER: '1' });
-    check('si la base de datos no responde, el turnero arranca igual (usa el archivo)', await esperar() && (await (await fetch(`${BASE}/api/salud`)).json()).turnos === 'archivo');
+    const salida = await new Promise(r => { const t = setTimeout(() => r(null), 60000); srv.on('exit', c => { clearTimeout(t); r(c); }); });
+    check('en Render, si Supabase no responde al arrancar, NO arranca con datos vacíos: se cierra con error (Render conserva la versión anterior)', salida === 1 && /No se arranca con datos vacíos/.test(srv.log || ''), 'código ' + salida + ' · ' + String(srv.log || '').slice(-200));
+    // Fuera de Render (tu PC) sigue arrancando con el archivo, como antes
+    srv = arrancar({ DATABASE_URL: 'postgresql://nadie:nada@127.0.0.1:1/nada', RENDER: '' });
+    check('en tu PC, si la base de datos no responde, el turnero arranca igual (usa el archivo)', await esperar() && (await (await fetch(`${BASE}/api/salud`)).json()).turnos === 'archivo');
     await parar(srv);
   } finally {
     await parar(srv);

@@ -173,7 +173,9 @@ async function conectar() {
     cliente = 'pg';
   }
 
-  for (const sql of ESQUEMA) await pool.query(sql);
+  // Cada cambio de tablas espera como máximo 15 s un bloqueo: antes, si la versión anterior (o el vigilante de Supabase) tenía la tabla
+  // ocupada, el ALTER esperaba para siempre, el servidor nunca abría el puerto y Render cancelaba el despliegue ("no open ports").
+  for (const sql of ESQUEMA) await pool.query(cliente === 'pg' ? `SET LOCAL lock_timeout = '15s'; ${sql}` : sql);
   return true;
 }
 
