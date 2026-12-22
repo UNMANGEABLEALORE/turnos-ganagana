@@ -542,6 +542,14 @@ Telegram: no llegan alertas	Enviarme una prueba; vuelve a vincular; revisa que e
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
 
+2.24 — diciembre de 2026 · Avisos de la TV ordenados
+----------------------------------------------------
+   • Los avisos de la pantalla pública (sin voz, solo voces de España, voz bloqueada) salían uno encima del otro. Ahora se apilan sin taparse.
+   • El aviso rojo ahora explica la causa: "El navegador bloqueó la voz. Para que hable sola, abre esta TV con herramientas/pantalla-tv.bat (o toca la pantalla una vez)". Con el .bat (Edge) no sale ningún aviso.
+   • El aviso de cookies ya no aparece en /pantalla (nadie lo va a tocar en la TV).
+   • Total: 934 pruebas, 0 fallidas.
+
+
 2.23 — diciembre de 2026 · Se entra siempre con el botón "Entrar"
 -----------------------------------------------------------------
    • Antes, con el PIN bueno se entraba sola al escribir el 4.º número, y con el PIN malo había que pulsar Entrar: el mismo formulario se comportaba distinto. Ahora siempre se pulsa Entrar (o la tecla Enter), con el PIN bueno o malo.

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import './CookieBanner.css';
 
 const COOKIE_CONSENT = 'gg_cookie_consent';
@@ -22,7 +23,9 @@ export default function CookieBanner() {
     setVisible(false);
   }
 
-  if (!visible) return null;
+  // La pantalla de la TV no usa la cookie de sesión y nadie la toca: ahí no se muestra el aviso (tapaba la parte de abajo)
+  const { pathname } = useLocation();
+  if (!visible || pathname.startsWith('/pantalla')) return null;
 
   return (
     <div className={`cookie-banner${expandido ? ' cookie-banner--abierto' : ''}`} role="dialog" aria-label="Aviso de cookies">

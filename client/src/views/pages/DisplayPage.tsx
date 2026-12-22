@@ -172,22 +172,24 @@ export default function DisplayPage() {
           <p>Atendemos de {horaDoce(config.servicio.inicio)} a {horaDoce(config.servicio.fin)}</p>
         </div>
       )}
+      {SOLO_PANTALLA && <div className="dp-solo-pantalla" title="Esta TV no habla: la voz sale por la otra TV (sin eco)">🔇 solo pantalla</div>}
+      <div className="dp-avisos">
       {sinVoz && !SOLO_PANTALLA && (
         <div className="dp-voz-bloqueada dp-sin-voz" role="status">
           🔈 El navegador de este televisor no tiene voz: los turnos se anunciarán solo con la campanilla y en pantalla.
         </div>
       )}
-      {SOLO_PANTALLA && <div className="dp-solo-pantalla" title="Esta TV no habla: la voz sale por la otra TV (sin eco)">🔇 solo pantalla</div>}
       {soloEspana && !sinVoz && !SOLO_PANTALLA && (
         <div className="dp-voz-bloqueada dp-sin-voz" role="status">
           🗣 Este equipo solo tiene voces de España. Para voz latina: usa <strong>Microsoft Edge</strong>, o instala en Windows la voz <strong>Español (México)</strong> (Configuración → Hora e idioma → Voz).
         </div>
       )}
       {vozBloqueada && !SOLO_PANTALLA && (
-        <button className="dp-voz-bloqueada" onClick={activar}>
-          🔇 Toca la pantalla o presiona cualquier tecla para activar la voz
+        <button className="dp-voz-bloqueada" onClick={activar} title="Una sola vez: o se abre la TV con herramientas/pantalla-tv.bat y no vuelve a salir">
+          🔇 El navegador bloqueó la voz. Para que hable sola, abre esta TV con <strong>herramientas/pantalla-tv.bat</strong> (o toca la pantalla una vez).
         </button>
       )}
+      </div>
       {/* Aviso visual para personas con dificultad auditiva: parpadea cada vez que se llama un turno */}
       {animKey > 0 && <div key={`flash-${animKey}`} className="dp-llamada-flash" aria-hidden="true" />}
       {/* Gran entrada a pantalla completa con cada turno nuevo (dura 2,6 s y desaparece sola) */}
