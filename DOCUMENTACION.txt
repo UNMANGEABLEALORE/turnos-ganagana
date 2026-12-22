@@ -543,6 +543,12 @@ Telegram: no llegan alertas	Enviarme una prueba; vuelve a vincular; revisa que e
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
 
+2.27 — diciembre de 2026 · El aviso de "voces de España" sale solo 30 s al día
+------------------------------------------------------------------------------
+   • En la TV, el aviso "Este equipo solo tiene voces de España…" se muestra como máximo 30 segundos al día. Recargar la TV no lo reinicia (se guarda en el navegador cuándo apareció hoy); al día siguiente vuelve a salir 30 s. Probado en Chrome.
+   • Total: 982 pruebas, 0 fallidas.
+
+
 2.26 — diciembre de 2026 · Hasta 20 cajas y una caja = una asesora
 ------------------------------------------------------------------
    • Hasta 20 cajas (antes 12). Probado con server/tests/masiva.js: 20 cajas llamando sin parar, 2 TV y el panel, sin turnos repetidos ni saltados; el turno aparece en la TV en ~10 ms.

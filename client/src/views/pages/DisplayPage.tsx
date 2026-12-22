@@ -119,6 +119,23 @@ export default function DisplayPage() {
     revisar(); alCambiarVoces(revisar);
     return () => { vivo = false; alCambiarVoces(null); };
   }, []);
+  // Ese aviso sale como máximo 30 s al día (recargar la TV no lo reinicia: se guarda cuándo apareció hoy)
+  const [avisoEspanaHoy, setAvisoEspanaHoy] = useState(false);
+  useEffect(() => {
+    if (!soloEspana) { setAvisoEspanaHoy(false); return; }
+    const CLAVE = 'gg_aviso_voces_espana', hoy = new Date().toLocaleDateString('sv'), ahora = Date.now();
+    let desde = ahora;
+    try {
+      const g = JSON.parse(localStorage.getItem(CLAVE) || 'null');
+      if (g?.dia === hoy && typeof g.desde === 'number') desde = g.desde;
+      else localStorage.setItem(CLAVE, JSON.stringify({ dia: hoy, desde }));
+    } catch { /* sin almacenamiento: se muestra 30 s desde que abrió la TV */ }
+    const resta = 30_000 - (ahora - desde);
+    if (resta <= 0) { setAvisoEspanaHoy(false); return; }
+    setAvisoEspanaHoy(true);
+    const t = setTimeout(() => setAvisoEspanaHoy(false), resta);
+    return () => clearTimeout(t);
+  }, [soloEspana]);
   useEffect(() => {
     if (!activado) return;
     // Smart TV: muchos navegadores de televisor no traen voces. Si a los 6 s no hay ninguna, se avisa en pantalla.
@@ -179,7 +196,7 @@ export default function DisplayPage() {
           🔈 El navegador de este televisor no tiene voz: los turnos se anunciarán solo con la campanilla y en pantalla.
         </div>
       )}
-      {soloEspana && !sinVoz && !SOLO_PANTALLA && (
+      {soloEspana && avisoEspanaHoy && !sinVoz && !SOLO_PANTALLA && (
         <div className="dp-voz-bloqueada dp-sin-voz" role="status">
           🗣 Este equipo solo tiene voces de España. Para voz latina: usa <strong>Microsoft Edge</strong>, o instala en Windows la voz <strong>Español (México)</strong> (Configuración → Hora e idioma → Voz).
         </div>
