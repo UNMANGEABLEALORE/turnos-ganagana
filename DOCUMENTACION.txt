@@ -47,7 +47,7 @@ Reportes	https://turnos-ganagana.onrender.com/admin/reportes	http://localhost:30
 Estado del sistema	https://turnos-ganagana.onrender.com/admin/estado	http://localhost:3001/admin/estado
 Estado externo (funciona aunque Render caiga)	https://unmangeablealore.github.io/turnos-ganagana/	—
 
-Desde otro equipo de la misma red local, cambia localhost por la IP del computador que tiene el servidor. Se pueden crear hasta 12 cajas (/caja/5 … /caja/12) desde el panel.
+Desde otro equipo de la misma red local, cambia localhost por la IP del computador que tiene el servidor. Se pueden crear hasta 20 cajas (/caja/5 … /caja/20) desde el panel.
 
 
 2. QUÉ HACE EL SISTEMA
@@ -75,7 +75,7 @@ Entrar
 
    1. Abre el enlace de tu caja (guárdalo en favoritos) y escribe tu cédula y tu PIN de 4 números, y pulsa Entrar (o la tecla Enter). Si abres la página de inicio, te lleva directo a tu caja. (Solo si el administrador activó "Exigir cédula y PIN"; si no, la caja abre directo.)
    2. La sesión se queda abierta (aunque cierres el navegador o apagues el equipo) hasta que pulses Salir (arriba a la derecha). Si compartes equipo con otra asesora, pulsa Salir al terminar tu turno: si no, la que llegue entra con tu nombre.
-   3. Cada asesora tiene SU caja: la primera que abres queda como la tuya y no puedes usar otra (ni saliendo y volviendo a entrar). Si abres el enlace de otra caja, el sistema te lleva a la tuya y, con tu sesión abierta, no aparece el botón ← Inicio. Para cambiarte de caja, pídeselo al administrador. Si otra asesora tiene tu caja abierta, verás "Caja X no disponible" con su nombre.
+   3. Cada asesora tiene SU caja: la primera que abres queda como la tuya y no puedes usar otra (ni saliendo y volviendo a entrar). Tampoco puedes abrir una caja que ya es de otra asesora, aunque esté libre: el administrador te asigna una. Si abres el enlace de otra caja, el sistema te lleva a la tuya y, con tu sesión abierta, no aparece el botón ← Inicio. Para cambiarte de caja, pídeselo al administrador. Si otra asesora tiene tu caja abierta, verás "Caja X no disponible" con su nombre.
    4. ¿Olvidaste el PIN? Pulsa ¿Olvidaste tu PIN?, escribe tu cédula y se avisa al administrador (panel y Telegram). Él confirma que eres tú y te da un PIN temporal; al entrar eliges uno nuevo.
    5. Fuera del horario de servicio la caja muestra "Turnero fuera de servicio" y se reactiva sola cuando abre.
 
@@ -153,7 +153,7 @@ Entrar: /admin → usuario y contraseña → autorizar el tratamiento de datos �
 
 Asesoras y seguridad (secciones nuevas del panel)
 
-   • Asesoras: aprobar o rechazar las solicitudes, asignar o cambiar su caja (lista Su caja; vacía = la primera que abra será la suya), desactivar, restablecer PIN (el temporal se muestra una sola vez) y ver en qué caja está cada una y sus turnos de hoy. La cédula no se guarda: solo se ven los 3 últimos dígitos.
+   • Asesoras: aprobar o rechazar las solicitudes, asignar o cambiar su caja (lista Su caja; vacía = la primera caja sin dueña que abra será la suya; si le das a una asesora la caja de otra, a la otra se le quita sola), desactivar, restablecer PIN (el temporal se muestra una sola vez) y ver en qué caja está cada una y sus turnos de hoy. La cédula no se guarda: solo se ven los 3 últimos dígitos.
    • Seguridad y horario:
       1. Exigir cédula y PIN para abrir una caja (pide al menos una asesora aprobada). Con la variable ASESORAS_OBLIGATORIO=si/no en Render queda fijo y no se puede cambiar desde el panel.
       2. Horario de servicio (hora de Colombia), por ejemplo 5:30 a. m. a 10:00 p. m. Fuera de horario no se llaman turnos ni se piden ayudas; la TV muestra Fuera de servicio. El panel siempre funciona.
@@ -169,7 +169,7 @@ Contador global	Turnos de hoy y próximo número.
 Ayudas de las cajas	Tabla con caja, turno, categoría, mensaje, estado, quién atiende y el ticket de GLPI. Gestionar → 🙋 Voy para allá, 🔒 Retener / 🔓 Soltar caja o ✅ RESOLVER (con cómo se resolvió). Filtro Historial completo.
 Categorías de ayuda	Debajo de las ayudas: las categorías que ve la asesora, cuáles detienen la caja y cuáles piden mensaje obligatorio. Máximo 8; las cajas ven los cambios al instante.
 Fijar número actual	Escribe el próximo turno (ej. C23) para que coincida con el rollo de papel. Solo letras A–E.
-Cajas	Agregar Caja N (hasta 12, con enlace para copiar) o quitar la última (si alguien la usa, se le cierra al instante).
+Cajas	Agregar Caja N (hasta 20, con enlace para copiar) o quitar la última (si alguien la usa, se le cierra al instante).
 Reiniciar contador	Vuelve a A00 (también con Ctrl+Shift+R). Úsalo solo si estás seguro.
 Configuración	Nombre del establecimiento, volumen, silencio y reinicio diario automático (apagado por defecto).
 Historial de turnos	Últimos turnos llamados.
@@ -427,6 +427,7 @@ ayuda.js	Pedir ayuda: base de datos antigua (migración), con y sin turno, categ
 glpi.js	GLPI simulado: ticket automático, texto escapado, seguimientos, reintentos sin duplicar, tokens malos, seguridad de la dirección	28
 recuperacion.js	Recuperar contraseña por Telegram, restablecer (principal), cierre de sesiones, solo Google (GitHub eliminado), límites, contraseñas publicadas, cookie copiada tras Salir	89
 estres.js	Pruebas tiranas (ver 17): carrera de 4 cajas, fuzzing, saltarse la interfaz, inundación, avalancha de conexiones, fuga de memoria, 1025 peticiones raras, carga y apagón brusco, ráfaga de "volver a llamar"	38
+masiva.js	Uso masivo: 24 asesoras (20 en caja + 4 de relevo) desde la misma IP: registro, inicio de jornada, 20 cajas llamando sin parar con 2 TV, PIN equivocados, cambio de turno y corte de red (npm run test:masiva --prefix server)	45
 navegador.js	F9/F8, TV (Antes/Actual/Después, logo), novedades, panel, reportes, página de estado, login (Google y recuperar contraseña), pantalla que se activa sola, reCAPTCHA, volver a llamar (F8), pedir ayuda (botón arriba a la derecha), consola sin errores	68
 rendimiento.js	Caja y TV en un PC 6 veces más lento: fluidez, congelamientos y tiempo en mostrar el turno (npm run test:rendimiento --prefix server)	7
 
@@ -540,6 +541,14 @@ Telegram: no llegan alertas	Enviarme una prueba; vuelve a vincular; revisa que e
 ========================
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
+
+
+2.26 — diciembre de 2026 · Hasta 20 cajas y una caja = una asesora
+------------------------------------------------------------------
+   • Hasta 20 cajas (antes 12). Probado con server/tests/masiva.js: 20 cajas llamando sin parar, 2 TV y el panel, sin turnos repetidos ni saltados; el turno aparece en la TV en ~10 ms.
+   • Una caja es de una sola asesora: antes, si la dueña de una caja salía, otra asesora sin caja podía abrirla y la caja quedaba asignada a las dos. Ahora no puede ("La Caja N es de otra asesora"): el administrador se la asigna en Asesoras → Su caja y a la anterior se le quita sola (si la tenía abierta, se le cierra con aviso).
+   • Los PIN equivocados ya no bloquean a toda la oficina: el límite por IP (todas las asesoras salen por la misma IP) sube de 20 a 60 fallos por minuto. Quien intenta adivinar el PIN de una asesora lo sigue frenando el bloqueo por cédula (5 fallos → 5 min, y se alarga). El límite de registros por IP sube de 20 a 40 cada 10 min.
+   • Prueba nueva masiva.js (45; total 982 pruebas, 0 fallidas): 24 asesoras (20 en caja + 4 de relevo), inicio de jornada, jornada intensa, PIN equivocados, cambio de turno y corte de red.
 
 
 2.25 — diciembre de 2026 · Revisión final para la entrega
@@ -861,16 +870,17 @@ vigilante.js	17	5 s	Vigilante externo (SQL de Supabase simulado)
 recuperacion.js	89	15 s	Acceso, Google, recuperación, sesiones
 ayuda.js	45	25 s	Pedir ayuda, categorías, migración de la base antigua
 glpi.js	33	20 s	Integración con GLPI simulado
-asesoras.js	112	25 s	Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja
+asesoras.js	115	25 s	Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja
 panel.js	90	15 s	Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada)
 acceso.js	49
 sonidos.js	17	10 s	Sonidos de aviso medidos en navegador real (volumen, distorsión, duración, que sean distintos)
 mantenimiento.js	33	1 min	Modo actualización: token/panel, bloqueo de turnos y ayudas, tope automático, comando parche y pantalla azul en navegador real
 dos-pantallas.js	15	2 min	Dos TV a la vez en navegadores reales: sincronía, sin eco, recarga, sin internet y aviso si falta una	40 s	Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario)
 estres.js	38	2 min	Pruebas tiranas: carga, fuzzing, ataques, apagón
+masiva.js	45	2,5 min	Uso masivo: 20 cajas y 24 asesoras a la vez
 navegador.js	68	35 s	De punta a punta en un navegador real
 rendimiento.js	7	55 s	PC 6 veces más lento (todo en uno viejos)
-Total	934	≈ 9 min	0 fallidas
+Total	982	≈ 12 min	0 fallidas
 
 
 17.2 Qué se probó (casos de uso y ataques)

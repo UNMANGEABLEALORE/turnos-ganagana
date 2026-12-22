@@ -117,7 +117,7 @@ function setCajaEstado(caja, estado) {
 }
 
 // ── Cantidad de cajas (el administrador puede agregar o quitar desde el panel) ──
-const MAX_CAJAS = 12;
+const MAX_CAJAS = 20;   // probado con 20 asesoras a la vez (server/tests/masiva.js)
 function getNumCajas() { return Number(store.datos.config.num_cajas) || 4; }
 
 function setNumCajas(n) {

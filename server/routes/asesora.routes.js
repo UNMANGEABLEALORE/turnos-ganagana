@@ -15,8 +15,10 @@ const w = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e 
   if (!res.headersSent) res.status(500).json({ ok: false, error: 'No se pudo completar la operación. Intenta de nuevo.' });
 });
 // Toda la oficina comparte una IP: los límites por IP son holgados; el freno fuerte es por cédula (5 fallos = 5 min).
-const limiteEntrar   = limitador({ max: 20, ventanaMs: 60_000, bloqueoMs: 60_000, grupo: 'asesora-entrar' });
-const limiteRegistro = limitador({ max: 20, ventanaMs: 10 * 60_000, bloqueoMs: 10 * 60_000, grupo: 'asesora-registro' });
+// Por IP solo frena a quien prueba MUCHAS cédulas: toda la oficina sale por la misma IP, así que el tope es alto.
+// Quien intenta adivinar el PIN de una asesora lo frena el bloqueo POR CÉDULA (5 fallos → 5 min, y se alarga).
+const limiteEntrar   = limitador({ max: 60, ventanaMs: 60_000, bloqueoMs: 60_000, grupo: 'asesora-entrar' });
+const limiteRegistro = limitador({ max: 40, ventanaMs: 10 * 60_000, bloqueoMs: 10 * 60_000, grupo: 'asesora-registro' });   // 20 cajas: toda la planta puede registrarse el primer día desde la oficina
 const limiteOlvide   = limitador({ max: 15, ventanaMs: 10 * 60_000, bloqueoMs: 10 * 60_000, grupo: 'asesora-olvide' });
 const limiteClave    = limitador({ max: 5, ventanaMs: 60_000, bloqueoMs: 5 * 60_000, grupo: 'asesora-clave' });
 // Públicas

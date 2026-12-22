@@ -1,5 +1,5 @@
 /** models/cajas.ts — Cuántas cajas puede haber y cómo se colorean (los colores se repiten cada 4). */
-export const MAX_CAJAS = 12;
+export const MAX_CAJAS = 20;   // igual que en el servidor (configuracion.model.js)
 
 /** [1, 2, …, n] */
 export const listaCajas = (n: number): number[] => Array.from({ length: Math.max(0, n) }, (_, i) => i + 1);

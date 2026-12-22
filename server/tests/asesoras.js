@@ -203,7 +203,13 @@ function arrancar(extra = {}) {
     check('Ana no puede abrir una segunda caja a la vez', r.ok === false && /Caja 1/.test(r.error), JSON.stringify(r));
     r = await emitir(sAna, 'liberar_caja', {});
     r = await emitir(sBea, 'identificar', { tipo: 'caja', caja: 1, clientId: 'pc-bea' });
-    check('Cuando Ana sale, Beatriz entra a esa caja al instante', r.ok === true, JSON.stringify(r));
+    check('Cuando Ana sale, Beatriz NO puede quedarse con la caja de Ana (es de Ana)', r.ok === false && /es de otra asesora/.test(r.error), JSON.stringify(r));
+    r = await admin('POST', `/api/asesoras/${xb.id}/caja`, { caja: 1 });
+    check('El administrador le asigna la Caja 1 a Beatriz', r.status === 200);
+    r = await admin('GET', '/api/asesoras');
+    check('A Ana se le quitó la Caja 1 sola (una caja = una asesora)', r.json.asesoras.find(x => x.id === xa.id)?.cajaAsignada === null, JSON.stringify(r.json.asesoras.find(x => x.id === xa.id)));
+    r = await emitir(sBea, 'identificar', { tipo: 'caja', caja: 1, clientId: 'pc-bea' });
+    check('Con la caja asignada, Beatriz entra a la Caja 1 al instante', r.ok === true, JSON.stringify(r));
     const aviso = esperarEvento(sBea, 'sesion_asesora_vencida');
     await admin('POST', `/api/asesoras/${xb.id}/estado`, { estado: 'inactiva' });
     const av = await aviso;

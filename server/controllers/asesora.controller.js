@@ -105,6 +105,14 @@ async function asignarCaja(req, res) {
   const v = req.body?.caja;
   const total = configModel.getNumCajas();
   if (v !== null && !(Number.isInteger(v) && v >= 1 && v <= total)) return res.status(400).json({ ok: false, error: `La caja debe ser un número de 1 a ${total}, o vacío para quitarla.` });
+  // Una caja es de UNA sola asesora: si otra la tenía, se le quita (y si la tiene abierta, se le cierra con aviso)
+  if (v !== null) {
+    for (const otra of asesoraModel.listar().filter(o => o.id !== a.id && o.cajaAsignada === v)) {
+      await asesoraModel.actualizar(otra.id, { cajaAsignada: null });
+      if (require('../services/tiempoReal.service').cajaDeAsesora(otra.id, '') === v) require('../services/tiempoReal.service').cerrarSesionesDeAsesora(otra.id, `El administrador le asignó la Caja ${v} a otra asesora. Pídele que te asigne una caja.`);
+      await actividad.registrar(req.admin, 'Cambió la caja de una asesora', `${otra.nombre} (···${otra.cedulaFin}): sin caja (la Caja ${v} pasó a ${a.nombre})`, req.ip);
+    }
+  }
   await asesoraModel.actualizar(a.id, { cajaAsignada: v });
   const abierta = require('../services/tiempoReal.service').cajaDeAsesora(a.id, '');
   if (abierta && abierta !== v) require('../services/tiempoReal.service').cerrarSesionesDeAsesora(a.id, 'El administrador cambió tu caja. Entra de nuevo con tu cédula y PIN.');

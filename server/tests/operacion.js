@@ -205,10 +205,10 @@ async function main() {
     check('la asesora de una caja eliminada ya no puede llamar turnos', llx.ok === false, JSON.stringify(llx));
     s5.close(); await dormir(300);
     let ultimo = 0;
-    for (let i = 0; i < 9; i++) ultimo = (await postD('/api/cajas', { accion: 'agregar' })).status;
-    check('el máximo es 12 cajas: la 13 se rechaza (409)', ultimo === 409 && (await (await fetch(`${BASE}/api/config`)).json()).numCajas === 12);
-    check('con 12 cajas el servidor sigue entregando estado y presencia', Object.keys((await estado()).cajas).length === 12 && Object.keys((await getD('/api/presencia')).cajas).length === 12);
-    for (let i = 0; i < 8; i++) await postD('/api/cajas', { accion: 'quitar' });
+    for (let i = 0; i < 17; i++) ultimo = (await postD('/api/cajas', { accion: 'agregar' })).status;
+    check('el máximo es 20 cajas: la 21 se rechaza (409)', ultimo === 409 && (await (await fetch(`${BASE}/api/config`)).json()).numCajas === 20);
+    check('con 20 cajas el servidor sigue entregando estado y presencia', Object.keys((await estado()).cajas).length === 20 && Object.keys((await getD('/api/presencia')).cajas).length === 20);
+    for (let i = 0; i < 16; i++) await postD('/api/cajas', { accion: 'quitar' });
 
     // Registros de actividad
     await postD('/api/config', { volumen: 0.5 });

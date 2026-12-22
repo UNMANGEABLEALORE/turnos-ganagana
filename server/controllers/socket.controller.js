@@ -76,6 +76,10 @@ function registrar(io) {
           // Cada asesora tiene SU caja (la primera que abre, o la que le asigna el administrador): no puede usar otra, ni saliendo y volviendo a entrar
           const suCaja = sesionAs.asesora.cajaAsignada;
           if (suCaja && suCaja !== caja) return responder({ ok: false, cajaAsignada: suCaja, error: `Tu caja es la Caja ${suCaja}. No puedes usar otra: si necesitas cambiar de caja, pídeselo al administrador.` });
+          // Sin caja todavía: no puede quedarse con la caja de OTRA asesora activa (aunque esté libre); así nunca hay dos asesoras con la misma caja
+          // (si la caja está ocupada, más abajo intentarOcupar responde con el nombre de quién la usa)
+          const duena = !suCaja && !ocupacion[caja] && asesoraModel.listar().find(o => o.id !== sesionAs.asesora.id && o.estado === 'activa' && o.cajaAsignada === caja);
+          if (duena) return responder({ ok: false, error: `La Caja ${caja} es de otra asesora. Pídele al administrador que te asigne una caja (Asesoras → Su caja).` });
           const otra = tiempoReal.cajaDeAsesora(sesionAs.asesora.id, socket.id);
           if (otra && otra !== caja) return responder({ ok: false, error: `Ya tienes abierta la Caja ${otra}. Ciérrala (Salir) antes de abrir otra.` });
         }
