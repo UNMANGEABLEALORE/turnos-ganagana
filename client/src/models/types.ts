@@ -55,6 +55,7 @@ export interface ConfigSistema {
   servicio?: { activo: boolean; inicio: string; fin: string; abierto: boolean };   // horario de servicio
   mantenimiento?: { activo: boolean; estimadoMin?: number; mensaje?: string; transcurridoMs?: number; unidadMs?: number };   // modo actualización ("parche")
   establecimiento: string;
+  sonido?: string;     // sonido de aviso al llamar un turno (ver controllers/sonidos.ts)
   volumen: number;     // 0..1
   silencio: boolean;
   numCajas?: number;          // cuántas cajas hay (el administrador puede agregar)

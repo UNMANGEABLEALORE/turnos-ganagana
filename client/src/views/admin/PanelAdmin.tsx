@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../controllers/api';
 import { useSocket } from '../../controllers/useSocket';
@@ -8,6 +8,7 @@ import type {
 Administrador,RegistroHistorial
 } from '../../models/types';
 import { validarEstablecimiento, validarVolumen, primerError } from '../../models/validaciones';
+import { SONIDOS, tocarSonido } from '../../controllers/sonidos';
 import BienvenidaModal from './BienvenidaModal';
 import TarjetaEstado from './TarjetaEstado';
 import MiCuenta from './MiCuenta';
@@ -44,6 +45,8 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
   const [nombre,       setNombre]       = useState('');
   const [volumen,      setVolumen]      = useState(1);
   const [silencio,     setSilencio]     = useState(false);
+  const [sonido,       setSonido]       = useState('dingdong');
+  const audioPrueba = useRef<AudioContext | null>(null);
   const [reinicioDiario, setReinicioDiario] = useState(false);
   const [horaReinicio,   setHoraReinicio]   = useState('06:00');
   const [msgGuardar,   setMsgGuardar]   = useState('');
@@ -76,6 +79,7 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
     setNombre(config.establecimiento || '');
     setVolumen(config.volumen ?? 1);
     setSilencio(config.silencio ?? false);
+    setSonido(config.sonido || 'dingdong');
     setReinicioDiario(config.reinicioDiario ?? false);
     setHoraReinicio(config.horaReinicio || '06:00');
   }, [config]);
@@ -96,7 +100,7 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
     const err = primerError(validarEstablecimiento(nombre), validarVolumen(volumen));
     if (err) { setMsgGuardar(`⚠️ ${err}`); return; }
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(horaReinicio)) { setMsgGuardar('⚠️ La hora de reinicio no es válida.'); return; }
-    const res = await api('/api/config', { method: 'POST', body: { establecimiento: nombre, volumen, silencio, reinicioDiario, horaReinicio } });
+    const res = await api('/api/config', { method: 'POST', body: { establecimiento: nombre, volumen, silencio, sonido, reinicioDiario, horaReinicio } });
     if (res.status === 401) return onLogout();
     if (res.ok) { setMsgGuardar('✅ Guardado con éxito'); setTimeout(() => setMsgGuardar(''), 3000); }
     else setMsgGuardar(`⚠️ ${res.data.error || 'No se pudo guardar.'}`);
@@ -115,9 +119,19 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
     await api(`/api/caja/${caja}/liberar`, { method: 'POST' });
   }
 
+  /** Toca el sonido elegido en ESTE computador (para escucharlo antes de guardarlo). Devuelve cuánto dura. */
+  function escucharSonido(id = sonido): number {
+    try {
+      if (!audioPrueba.current) audioPrueba.current = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      if (audioPrueba.current.state === 'suspended') audioPrueba.current.resume();
+      return tocarSonido(audioPrueba.current, id, volumen);
+    } catch { setMsgGuardar('⚠ Este navegador no puede reproducir sonido'); return 0; }
+  }
+  /** Llamado completo de prueba: el sonido y después la voz, igual que en la TV. */
   function probarVoz() {
-    if (!vozDisponible()) { setMsgGuardar('⚠️ Este navegador no tiene voz en español'); return; }
-    hablarTurno(22, 2, { volumen, repeticiones: 1 });
+    if (!vozDisponible()) { setMsgGuardar('⚠ Este navegador no tiene voz en español'); return; }
+    const ms = silencio ? 0 : escucharSonido();
+    setTimeout(() => hablarTurno(22, 2, { volumen, repeticiones: 1 }), ms ? ms + 150 : 0);
   }
 
   async function toggleCaja(caja: number) {
@@ -315,6 +329,16 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
               <span className="volumen-val">{Math.round(volumen * 100)}%</span>
             </div>
           </div>
+          <div className="form-group">
+            <label htmlFor="cfg-sonido">Sonido al llamar un turno</label>
+            <div className="volumen-row">
+              <select id="cfg-sonido" value={sonido} onChange={e => { setSonido(e.target.value); escucharSonido(e.target.value); }}>
+                {SONIDOS.map(s => <option key={s.id} value={s.id}>{s.nombre} — {s.detalle}</option>)}
+              </select>
+              <button type="button" className="btn btn-sky" onClick={() => escucharSonido()} disabled={sonido === 'ninguno'}>▶ Escuchar</button>
+            </div>
+            <small className="admin-warn-txt">Al elegir uno, suena en este computador. Pulsa <strong>Guardar cambios</strong> para que la TV lo use.</small>
+          </div>
           <div className="form-group check-row">
             <label>
               <input type="checkbox" checked={silencio}
@@ -333,7 +357,7 @@ export default function PanelAdmin({ admin, onLogout, onActualizar, recienIngres
             </label>
           </div>
           <button className="btn-gg-primary" onClick={guardarConfig}>💾 Guardar cambios</button>
-          &nbsp;<button className="btn btn-sky" onClick={probarVoz}>🔊 Probar voz (A22, caja 2)</button>
+          &nbsp;<button className="btn btn-sky" onClick={probarVoz}>🔊 Probar llamado completo (sonido + voz, A22 caja 2)</button>
           {msgGuardar && <p className="admin-msg">{msgGuardar}</p>}
         </section>
 

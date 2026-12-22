@@ -89,6 +89,9 @@ function mantenimientoPublico() {
 const MENSAJE_MANTENIMIENTO = 'El turnero se está actualizando. Espera unos minutos: vuelve solo y no se pierde ningún turno.';
 function getIps() { const v = store.datos.config.ip_permitidas; return { activa: !!(v && v.activa), lista: Array.isArray(v?.lista) ? v.lista : [] }; }
 function setIps(v) { store.datos.config.ip_permitidas = { activa: !!v.activa, lista: v.lista }; store.guardar(); }
+/** Sonidos de aviso disponibles (los mismos de client/src/controllers/sonidos.ts). */
+const SONIDOS = ['dingdong', 'tres-tonos', 'campana', 'marimba', 'clasico', 'ninguno'];
+const getSonido = () => (SONIDOS.includes(getConfig('sonido')) ? getConfig('sonido') : 'dingdong');
 function getConfigPublica() {
   return {
     asesorasObligatorio: asesorasObligatorio(),
@@ -97,6 +100,7 @@ function getConfigPublica() {
     establecimiento: getConfig('establecimiento'),
     volumen:         parseFloat(getConfig('volumen')),
     silencio:        getConfig('silencio') === true || getConfig('silencio') === 'true',
+    sonido:          getSonido(),                                     // sonido de aviso al llamar un turno
     numCajas:        getNumCajas(),
     reinicioDiario:  getConfig('reinicio_diario') === true,           // por defecto: NO (los turnos son de papel y siguen al otro día)
     horaReinicio:    getConfig('hora_reinicio') || '06:00',
@@ -143,4 +147,4 @@ function getSessionSecret() {
 /** 'postgres' si turnos y contador tienen copia permanente en Supabase; 'archivo' si solo están en disco. */
 const dondeSeGuardanTurnos = () => store.dondeGuarda();
 
-module.exports = { getMantenimiento, setMantenimiento, MENSAJE_MANTENIMIENTO, getPantallasEsperadas, setPantallasEsperadas, getCierreSesiones, setCierreSesiones, diaBogota, asesorasObligatorio, asesorasObligatorioForzado, setAsesorasObligatorio, getHorario, setHorario, servicioAbierto, mensajeFueraDeServicio, minutosBogota, getIps, setIps, getConfig, setConfig, getConfigPublica, getCategoriasAyuda, setCategoriasAyuda, CATEGORIAS_AYUDA_INICIALES, MAX_CATEGORIAS_AYUDA, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };
+module.exports = { SONIDOS, getMantenimiento, setMantenimiento, MENSAJE_MANTENIMIENTO, getPantallasEsperadas, setPantallasEsperadas, getCierreSesiones, setCierreSesiones, diaBogota, asesorasObligatorio, asesorasObligatorioForzado, setAsesorasObligatorio, getHorario, setHorario, servicioAbierto, mensajeFueraDeServicio, minutosBogota, getIps, setIps, getConfig, setConfig, getConfigPublica, getCategoriasAyuda, setCategoriasAyuda, CATEGORIAS_AYUDA_INICIALES, MAX_CATEGORIAS_AYUDA, getCajasEstado, setCajaEstado, getSessionSecret, dondeSeGuardanTurnos, getNumCajas, setNumCajas, MAX_CAJAS };

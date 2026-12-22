@@ -10,7 +10,7 @@ con reportes, ayuda de las cajas (con ticket automático en GLPI) y alertas al c
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.20** (diciembre de 2026) |
+| Versión actual | **2.21** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -120,6 +120,18 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
 - **TV 1 (principal):** `/pantalla` → se ve y **habla**. **TV 2:** `/pantalla?voz=no` → se ve igual, **sin voz ni campanilla** (si las dos hablan, las voces se desfasan y se oye **eco**). La TV 2 muestra abajo a la izquierda "🔇 solo pantalla".
 - Con `herramientas/instalar-inicio-tv.bat` eliges en cada equipo si es la **TV 1**, la **TV 2**, o si **un mismo computador tiene las dos** (dos monitores: la 2 se abre en el segundo monitor). A mano: `pantalla-tv.bat`, `pantalla-tv.bat 2` o `pantalla-tv.bat 2 monitor`.
 - En el panel → *Seguridad y horario* → **4. Pantallas de la sala** pon **2**. Así el estado del sistema y Telegram avisan si se apaga una ("Falta 1 pantalla"), si ninguna tiene voz o si las dos hablan (eco).
+
+**Sonido de aviso** (suena antes de la voz cada vez que se llama un turno): se elige en el panel → *Configuración general* → **Sonido al llamar un turno**.
+Al elegir uno suena en ese computador; con **▶ Escuchar** se repite y con **Probar llamado completo** suena igual que en la TV (sonido + voz). Pulsa **Guardar cambios** para que la TV lo use.
+| Opción | Cómo suena |
+|---|---|
+| **Ding-dong** (por defecto) | Dos notas, como en bancos y aeropuertos (~2 s) |
+| **Aviso de tres tonos** | Tres notas que suben, como un anuncio por altavoz (~2 s) |
+| **Campana suave** | Una campanada larga y tranquila (~2,3 s) |
+| **Marimba** | Dos notas cortas y alegres (~0,8 s) |
+| **Campanilla anterior** | El sonido que tenía antes el turnero (~1,1 s) |
+| **Sin sonido** | Solo la voz |
+La voz espera a que termine el sonido (no se pisan). Los sonidos se generan en el navegador (no hay archivos que descargar) y pasan por un compresor: suenan fuerte sin distorsionar.
 
 **Voz en cada navegador** (probado en este proyecto con Edge, Chrome y Opera GX, con ventana, llamando un turno real):
 | Navegador | Voz que usa | Cómo suena |
@@ -595,6 +607,11 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.21 — diciembre de 2026 · Nuevos sonidos de aviso
+- **6 opciones** de sonido al llamar un turno (ding-dong, tres tonos, campana suave, marimba, la campanilla anterior o sin sonido), elegibles en el panel con botón para escucharlas; por defecto **ding-dong**.
+- La voz ahora espera exactamente lo que dura el sonido (antes 1 s fijo, y con sonidos más largos se pisaban).
+- Probado en Edge, Chrome y Opera GX: suena el aviso y la voz entra ~2,3 s después, completa. Prueba nueva `sonidos.js` (17): mide en un navegador real, sin parlantes, que cada sonido suene fuerte sin distorsionar, dure menos de 3 s y sea distinto de los demás. Total: ** pruebas, 0 fallidas**.
+
 ### 2.20 — diciembre de 2026 · Modo actualización ("parche")
 - Pantalla azul estilo Windows **"Trabajando en las actualizaciones N%"** en cajas, TV e inicio mientras se hacen cambios; el servidor rechaza turnos, ayudas, registros e inicios de sesión de asesoras (nada se corrompe a mitad de un cambio).
 - Se activa desde el panel (*Seguridad y horario → 5*) o con `node herramientas/parche.js on|off|estado` (token `MANTENIMIENTO_TOKEN`); se guarda en Supabase (sobrevive al despliegue), se apaga solo al llegar al tope y al terminar las pantallas se recargan con la versión nueva.
@@ -613,7 +630,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 - Probado con **dos TV a la vez**: mismo turno, mismo orden y mismo "antes/después", con menos de 0,01 s de diferencia; también tras una ráfaga de turnos, al recargar una TV y al volverle el internet (se pone al día sola en menos de 1 s).
 - **`/pantalla?voz=no`**: segunda TV sin voz ni campanilla (con las dos hablando se medía un desfase de ~80 ms que crecía con la fila: eco).
 - El panel **cuenta las TV** conectadas y cuántas tienen voz; en *Seguridad y horario* se indica cuántas hay en la sala y se avisa (estado del sistema y Telegram) si falta una, si ninguna habla o si hablan dos.
-- `pantalla-tv.bat 2` (y `2 monitor`) e `instalar-inicio-tv.bat` que pregunta qué TV es el equipo. Nueva prueba `dos-pantallas.js` (15, dos navegadores reales). Total: **870 pruebas, 0 fallidas**.
+- `pantalla-tv.bat 2` (y `2 monitor`) e `instalar-inicio-tv.bat` que pregunta qué TV es el equipo. Nueva prueba `dos-pantallas.js` (15, dos navegadores reales). Total: **926 pruebas, 0 fallidas**.
 
 ### 2.17 — diciembre de 2026 · Voz probada en Edge, Chrome y Opera GX
 - Se probó la voz llamando un turno real en los tres navegadores (con ventana, como la TV). **Edge**: Salomé de Colombia (natural). **Chrome y Opera GX**: solo tenían las voces de Windows, que en este equipo eran **de España**.
@@ -882,14 +899,15 @@ npm run test:rendimiento --prefix server
 | `ayuda.js` | 45 | 25 s | Pedir ayuda, categorías, migración de la base antigua |
 | `glpi.js` | 33 | 20 s | Integración con GLPI simulado |
 | `asesoras.js` | 112 | 25 s | Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja |
-| `panel.js` | 85 | 15 s | Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada) |
+| `panel.js` | 90 | 15 s | Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada) |
 | `acceso.js` | 41 |
+| `sonidos.js` | 17 | 10 s | Sonidos de aviso medidos en navegador real (volumen, distorsión, duración, que sean distintos) |
 | `mantenimiento.js` | 33 | 1 min | Modo actualización: token/panel, bloqueo de turnos y ayudas, tope automático, comando parche y pantalla azul en navegador real |
 | `dos-pantallas.js` | 15 | 2 min | Dos TV a la vez en navegadores reales: sincronía, sin eco, recarga, sin internet y aviso si falta una | 40 s | Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario) |
 | `estres.js` | 38 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
 | `navegador.js` | 68 | 35 s | De punta a punta en un navegador real |
 | `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
-| **Total** | **904** | ≈ 9 min | **0 fallidas** |
+| **Total** | **926** | ≈ 9 min | **0 fallidas** |
 
 ### 17.2 Qué se probó (casos de uso y ataques)
 

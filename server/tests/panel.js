@@ -212,6 +212,18 @@ function arrancar() {
     check('Solo una vez al día', toca(Date.UTC(2026, 0, 5, 20, 0), { ...cfgC, ultimoDia: '2026-01-05' }) === false);
     check('Al día siguiente vuelve a tocar', toca(Date.UTC(2026, 0, 6, 19, 0), { ...cfgC, ultimoDia: '2026-01-05' }) === true);
     check('Apagado, nunca cierra', toca(Date.UTC(2026, 0, 5, 19, 0), { ...cfgC, activo: false }) === false);
+    seccion('Sonido de aviso');
+    r = await anon('GET', '/api/config');
+    check('Por defecto el sonido es "ding-dong"', r.json.sonido === 'dingdong', r.json.sonido);
+    r = await admin('POST', '/api/config', { sonido: 'tres-tonos' });
+    check('El administrador elige "tres tonos"', r.status === 200 && r.json.config?.sonido === 'tres-tonos', JSON.stringify(r.json).slice(0, 150));
+    r = await anon('GET', '/api/config');
+    check('La TV recibe el sonido elegido', r.json.sonido === 'tres-tonos');
+    r = await admin('POST', '/api/config', { sonido: '<script>' });
+    check('Un sonido que no existe → 400', r.status === 400);
+    r = await anon('POST', '/api/config', { sonido: 'campana' });
+    check('Sin sesión no se cambia el sonido → 401', r.status === 401);
+    await admin('POST', '/api/config', { sonido: 'dingdong' });
     seccion('Pantallas de la sala');
     for (const malo of [0, 5, '2', 1.5]) { r = await admin('POST', '/api/seguridad', { pantallasEsperadas: malo }); check(`Número de pantallas inválido (${JSON.stringify(malo)}) → 400`, r.status === 400); }
     r = await admin('POST', '/api/seguridad', { pantallasEsperadas: 2 });

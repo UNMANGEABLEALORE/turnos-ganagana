@@ -4,6 +4,7 @@ import { formatTurno, formatoHora12 } from '../../models/formato';
 import { encolarLlamado, cancelarLlamado, alIniciarSerie, avisarSiSeBloquea, esperarVoces, hayVozLatina, alCambiarVoces } from '../../controllers/voz';
 import type { TurnoLlamado } from '../../models/types';
 import { hexCajaVivo, textoCajaVivo } from '../../models/cajas';
+import { tocarSonido } from '../../controllers/sonidos';
 import { letras } from '../../controllers/efectos';
 import './DisplayPage.css';
 import '../styles/tema-vivo.css'; // tema vivo GanaGana (solo cajas y pantalla pública)
@@ -47,6 +48,7 @@ export default function DisplayPage() {
   const silencioRef = useRef(false);
   const [silencio, setSilencio] = useState(false);
   const volumenRef = useRef(1);
+  const sonidoRef = useRef('dingdong');   // el que eligió el administrador
 
   // Animación
   const [animKey, setAnimKey] = useState(0);
@@ -67,6 +69,7 @@ export default function DisplayPage() {
     volumenRef.current = config.volumen ?? 1;
     setSilencio(config.silencio ?? false);
     silencioRef.current = (config.silencio ?? false) || SOLO_PANTALLA;
+    sonidoRef.current = config.sonido || 'dingdong';
   }, [config]);
 
   useEffect(() => { avisarSiSeBloquea(() => setVozBloqueada(true)); return () => avisarSiSeBloquea(null); }, []);
@@ -95,8 +98,8 @@ export default function DisplayPage() {
   useEffect(() => {
     alIniciarSerie(() => {
       if (silencioRef.current) return;
-      playDing();
-      return new Promise<void>(r => setTimeout(r, 1000));
+      const ms = playDing();
+      return new Promise<void>(r => setTimeout(r, ms ? ms + 150 : 0));   // la voz empieza cuando el sonido termina
     });
     return () => alIniciarSerie(null);
   }, []);
@@ -152,38 +155,12 @@ export default function DisplayPage() {
     setVozBloqueada(bloqueada);
   }
 
-  // Campanilla fuerte: 3 notas repetidas 2 veces, onda triangular (más presencia que
-  // la senoidal), ganancia amplificada y compresor para subir volumen sin distorsionar.
-  function playDing() {
-    if (!audioCtx.current || silencioRef.current) return;
-    const vol = Math.max(0, Math.min(1, volumenRef.current));
+  /** Sonido de aviso elegido en el panel (ding-dong, tres tonos, campana…). Devuelve cuánto dura (ms). */
+  function playDing(): number {
+    if (!audioCtx.current || silencioRef.current) return 0;
     const ctx = audioCtx.current;
     if (ctx.state === 'suspended') ctx.resume();
-    const t0 = ctx.currentTime;
-
-    const master = ctx.createGain();
-    master.gain.value = vol * 3.2;               // hasta 3.2× al 100 %
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 6;
-    comp.attack.value = 0.003;  comp.release.value = 0.2;
-    master.connect(comp); comp.connect(ctx.destination);
-
-    const notas = [880, 1100, 1320];
-    [0].forEach(repeticion => {
-      notas.forEach((freq, i) => {
-        const ini = t0 + repeticion + i * 0.22;
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, ini);
-        g.gain.exponentialRampToValueAtTime(0.9, ini + 0.015);
-        g.gain.exponentialRampToValueAtTime(0.001, ini + 0.7);
-        g.connect(master);
-        ([['triangle', freq], ['sine', freq * 2]] as [OscillatorType, number][]).forEach(([tipo, f]) => {
-          const o = ctx.createOscillator();
-          o.type = tipo; o.frequency.value = f;
-          o.connect(g); o.start(ini); o.stop(ini + 0.75);
-        });
-      });
-    });
+    return tocarSonido(ctx, sonidoRef.current, Math.max(0, Math.min(1, volumenRef.current)));
   }
 
   return (

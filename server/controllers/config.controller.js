@@ -8,7 +8,10 @@ function obtener(_req, res) { res.json(configModel.getConfigPublica()); }
 
 /** POST /api/config (admin) — valida todo antes de guardar. */
 async function actualizar(req, res) {
-  const { establecimiento, volumen, silencio, reinicioDiario, horaReinicio } = req.body || {};
+  const { establecimiento, volumen, silencio, sonido, reinicioDiario, horaReinicio } = req.body || {};
+  if (sonido !== undefined && !configModel.SONIDOS.includes(sonido)) {
+    return res.status(400).json({ ok: false, error: 'Ese sonido no existe.' });
+  }
 
   if (reinicioDiario !== undefined && typeof reinicioDiario !== 'boolean') {
     return res.status(400).json({ ok: false, error: 'El reinicio diario debe ser verdadero o falso.' });
@@ -32,12 +35,14 @@ async function actualizar(req, res) {
   if (establecimiento !== undefined) configModel.setConfig('establecimiento', establecimiento);
   if (volumen         !== undefined) configModel.setConfig('volumen', volumen);
   if (silencio        !== undefined) configModel.setConfig('silencio', silencio);
+  if (sonido          !== undefined) configModel.setConfig('sonido', sonido);
   if (reinicioDiario  !== undefined) configModel.setConfig('reinicio_diario', reinicioDiario);
   if (horaReinicio    !== undefined) configModel.setConfig('hora_reinicio', horaReinicio);
 
   const cambios = [];
   if (establecimiento !== undefined && establecimiento !== antes.establecimiento) cambios.push(`nombre: "${establecimiento}"`);
   if (volumen !== undefined && volumen !== antes.volumen) cambios.push(`volumen: ${Math.round(volumen * 100)}%`);
+  if (sonido !== undefined && sonido !== antes.sonido) cambios.push(`sonido: ${sonido}`);
   if (silencio !== undefined && silencio !== antes.silencio) cambios.push(`silencio: ${silencio ? 'sí' : 'no'}`);
   if (reinicioDiario !== undefined && reinicioDiario !== antes.reinicioDiario) cambios.push(`reinicio diario: ${reinicioDiario ? 'activado' : 'desactivado'}`);
   if (horaReinicio !== undefined && horaReinicio !== antes.horaReinicio) cambios.push(`hora de reinicio: ${horaReinicio}`);
