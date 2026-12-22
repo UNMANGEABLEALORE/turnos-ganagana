@@ -53,6 +53,7 @@ export interface CategoriaAyuda { id: string; nombre: string; bloquea: boolean; 
 export interface ConfigSistema {
   asesorasObligatorio?: boolean;   // las cajas piden cédula y clave
   servicio?: { activo: boolean; inicio: string; fin: string; abierto: boolean };   // horario de servicio
+  mantenimiento?: { activo: boolean; estimadoMin?: number; mensaje?: string; transcurridoMs?: number; unidadMs?: number };   // modo actualización ("parche")
   establecimiento: string;
   volumen: number;     // 0..1
   silencio: boolean;
@@ -120,7 +121,7 @@ export interface AckSocket { ok: boolean; error?: string; turno?: number; caja?:
 /** Asesora tal como la ve el administrador. */
 export interface AsesoraAdmin { id: number; nombre: string; cedulaFin: string; estado: 'pendiente' | 'activa' | 'inactiva'; debeCambiar: boolean; claveSolicitada: string | null; cajaAsignada: number | null; aprobadaPor: string; ultimoIngreso: string | null; creadoEn: string | null; turnosHoy: number; caja: number | null; }
 /** Estado del panel "Seguridad y horario". */
-export interface SeguridadEstado { ok: boolean; asesorasObligatorio: boolean; forzadoPorEntorno: boolean; asesorasActivas: number; horario: { activo: boolean; inicio: string; fin: string; abierto: boolean }; ip: { activa: boolean; lista: string[] }; cierreSesiones: { activo: boolean; hora: string }; pantallasEsperadas: number; tuIp: string; diagnostico?: { forwardedFor: string; cfConnectingIp: string }; error?: string; }
+export interface SeguridadEstado { ok: boolean; asesorasObligatorio: boolean; forzadoPorEntorno: boolean; asesorasActivas: number; horario: { activo: boolean; inicio: string; fin: string; abierto: boolean }; ip: { activa: boolean; lista: string[] }; cierreSesiones: { activo: boolean; hora: string }; pantallasEsperadas: number; mantenimiento?: { activo: boolean; estimadoMin?: number; hasta?: number; por?: string }; tokenParche?: boolean; tuIp: string; diagnostico?: { forwardedFor: string; cfConnectingIp: string }; error?: string; }
 export interface AsesoraSesion { id: number; nombre: string; cedulaFin: string; estado: string; debeCambiar: boolean; cajaAsignada: number | null; }
 
 export interface FilaActividad { id: number; cuando: string; adminId: number | null; usuario: string; nombre: string; accion: string; detalle: string; ip: string; }

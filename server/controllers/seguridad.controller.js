@@ -21,6 +21,8 @@ function estado(req) {
     ip: configModel.getIps(),
     cierreSesiones: (({ activo, hora }) => ({ activo, hora }))(configModel.getCierreSesiones()),
     pantallasEsperadas: configModel.getPantallasEsperadas(),
+    mantenimiento: configModel.getMantenimiento(),
+    tokenParche: String(process.env.MANTENIMIENTO_TOKEN || '').trim().length >= 24,   // ¿el comando "parche" puede activarlo desde fuera?
     tuIp: ipDeReq(req),
     // Para comprobar que el servidor ve bien tu IP detrás del proxy de Render
     diagnostico: { forwardedFor: String(req.headers['x-forwarded-for'] || ''), cfConnectingIp: String(req.headers['cf-connecting-ip'] || '') }

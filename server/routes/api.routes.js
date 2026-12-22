@@ -22,6 +22,7 @@ router.get('/config', config.obtener);
 router.get('/cajas/estado', redAutorizada, cajas.estados);
 router.get ('/seguridad', requireAdmin, seguridad.obtener);
 router.post('/seguridad', requireAdmin, seguridad.guardar);
+router.post('/mantenimiento', limitadorRespaldo({ max: 10, ventanaMs: 60_000, bloqueoMs: 5 * 60_000, grupo: 'mantenimiento' }), require('../controllers/mantenimiento.controller').cambiar);
 router.post('/seguridad/cerrar-sesiones', requireAdmin, seguridad.cerrarSesiones);
 router.get ('/respaldo', requireAdmin, limitadorRespaldo({ max: 3, ventanaMs: 60_000, bloqueoMs: 60_000, grupo: 'respaldo' }), respaldo.descargar);
 router.get('/salud', sistema.salud);

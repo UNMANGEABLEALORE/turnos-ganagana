@@ -62,6 +62,18 @@ export default function Seguridad({ onSesionVencida }: { onSesionVencida: () => 
     } catch { setError('No se pudo descargar el respaldo. Revisa tu conexión.'); }
     setGuardando(false);
   }
+  const [minParche, setMinParche] = useState(10);
+  async function cambiarParche(activo: boolean) {
+    if (guardando) return;
+    if (activo && !window.confirm('¿Activar el modo actualización?\nLas cajas y las TV mostrarán "Trabajando en las actualizaciones" y no se podrán llamar turnos hasta que lo apagues.')) return;
+    setGuardando(true); setMsg(''); setError('');
+    const r = await api<{ ok: boolean }>('/api/mantenimiento', { method: 'POST', body: { activo, minutos: minParche, tope: Math.max(60, minParche) } });
+    setGuardando(false);
+    if (r.status === 401) return onSesionVencida();
+    if (!r.ok) { setError(r.data.error || 'No se pudo cambiar el modo actualización.'); return; }
+    setMsg(activo ? 'Modo actualización activado: cajas y TV muestran la pantalla azul.' : 'Modo actualización apagado: el turnero volvió a funcionar.');
+    cargar();
+  }
   const agregar = (v: string) => { const x = v.trim(); if (x && !ips.includes(x)) setIps([...ips, x]); setNueva(''); };
   if (!s) return <section className="card admin-section"><h2>Seguridad y horario</h2><p>{error || 'Cargando…'}</p></section>;
   return (
@@ -120,7 +132,19 @@ export default function Seguridad({ onSesionVencida }: { onSesionVencida: () => 
         </div>
       </div>
       <div className="seg-bloque">
-        <h3>5. Respaldo de los datos</h3>
+        <h3>5. Modo actualización ("parche")</h3>
+        <p className="admin-warn-txt">Mientras haces cambios, las cajas y las TV muestran <strong>"Trabajando en las actualizaciones"</strong> y el servidor no acepta turnos ni ayudas (nada se corrompe). Se apaga solo al llegar al tope, por si se olvida.</p>
+        <p className="seg-nota">Ahora mismo: <strong>{s.mantenimiento?.activo ? `🔧 ACTIVO${s.mantenimiento.por ? ' (' + s.mantenimiento.por + ')' : ''}` : '🟢 funcionando normal'}</strong>
+          {!s.tokenParche && ' · El comando "parche" desde el computador necesita la variable MANTENIMIENTO_TOKEN en Render.'}</p>
+        <div className="seg-fila">
+          {!s.mantenimiento?.activo ? <>
+            <label>Minutos estimados <input type="number" min={1} max={120} value={minParche} onChange={e => setMinParche(Math.max(1, Math.min(120, Number(e.target.value) || 1)))} style={{ width: '5rem' }} /></label>
+            <button className="btn btn-sky" disabled={guardando} onClick={() => cambiarParche(true)}>🔧 Activar modo actualización</button>
+          </> : <button className="btn-gg-primary" disabled={guardando} onClick={() => cambiarParche(false)}>✅ Terminar actualización</button>}
+        </div>
+      </div>
+      <div className="seg-bloque">
+        <h3>6. Respaldo de los datos</h3>
         <p className="admin-warn-txt">El plan gratis de Supabase <strong>no guarda copias de seguridad</strong>. Descarga un respaldo <strong>una vez por semana</strong> (turnos, ayudas, actividad y lista de asesoras) y guárdalo fuera de este computador.
           No incluye claves ni cédulas.</p>
         <button className="btn-gg-primary" disabled={guardando} onClick={descargarRespaldo}>⬇ Descargar respaldo</button>

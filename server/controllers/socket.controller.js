@@ -117,6 +117,7 @@ function registrar(io) {
 
     socket.on('llamar_turno', (payload, callback) => {
       const responder = typeof callback === 'function' ? callback : () => {};
+      if (configModel.getMantenimiento().activo) return responder({ ok: false, mantenimiento: true, error: configModel.MENSAJE_MANTENIMIENTO });   // modo actualización
       if (!configModel.servicioAbierto()) return responder({ ok: false, fuera: true, error: configModel.mensajeFueraDeServicio() });
       try {
         const caja = parseInt(payload?.caja);
@@ -149,6 +150,7 @@ function registrar(io) {
     let ultimaRepeticion = 0;
     socket.on('repetir_turno', (payload, callback) => {
       const responder = typeof callback === 'function' ? callback : () => {};
+      if (configModel.getMantenimiento().activo) return responder({ ok: false, mantenimiento: true, error: configModel.MENSAJE_MANTENIMIENTO });   // modo actualización
       if (!configModel.servicioAbierto()) return responder({ ok: false, fuera: true, error: configModel.mensajeFueraDeServicio() });
       try {
         const caja = parseInt(payload?.caja);
@@ -176,6 +178,7 @@ function registrar(io) {
     // La asesora deshace su último turno (el cliente ya pidió confirmación)
     socket.on('devolver_turno', (payload, callback) => {
       const responder = typeof callback === 'function' ? callback : () => {};
+      if (configModel.getMantenimiento().activo) return responder({ ok: false, mantenimiento: true, error: configModel.MENSAJE_MANTENIMIENTO });   // modo actualización
       if (!configModel.servicioAbierto()) return responder({ ok: false, fuera: true, error: configModel.mensajeFueraDeServicio() });
       if (!DEVOLVER_HABILITADO) return responder({ ok: false, error: 'La opción de devolver turno está deshabilitada.' });
       try {
@@ -207,6 +210,7 @@ function registrar(io) {
     let ultimaAyuda = 0;
     socket.on('pedir_ayuda', async (payload, callback) => {
       const responder = typeof callback === 'function' ? callback : () => {};
+      if (configModel.getMantenimiento().activo) return responder({ ok: false, mantenimiento: true, error: configModel.MENSAJE_MANTENIMIENTO });   // modo actualización
       if (!configModel.servicioAbierto()) return responder({ ok: false, fuera: true, error: configModel.mensajeFueraDeServicio() });
       try {
         const caja = parseInt(payload?.caja);

@@ -6,6 +6,7 @@ import CajaPage from './views/pages/CajaPage';
 import AdminPage from './views/pages/AdminPage';
 import DisplayPage from './views/pages/DisplayPage';
 import CookieBanner from './views/components/CookieBanner';
+import PantallaActualizacion from './views/components/PantallaActualizacion';
 import './views/styles/global.css';
 import './views/styles/animaciones-pro.css';
 import { instalarEfectos } from './controllers/efectos';
@@ -88,6 +89,7 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
       </Routes>
       </TransicionRuta>
       <CookieBanner />
+      <PantallaActualizacion />
     </BrowserRouter>
   </React.StrictMode>
 );

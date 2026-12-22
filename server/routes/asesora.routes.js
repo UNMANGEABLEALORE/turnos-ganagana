@@ -6,6 +6,9 @@ const { requireAsesora } = require('../middlewares/sesionAsesora');
 const { limitador } = require('../middlewares/seguridad');
 const { redAutorizada } = require('../middlewares/redAutorizada');
 const router = Router();
+// Modo actualización: no se registran ni entran asesoras mientras dura (la pantalla de la caja ya lo muestra)
+const enMantenimiento = (req, res, next) => (require('../models/configuracion.model').getMantenimiento().activo
+  ? res.status(503).json({ ok: false, mantenimiento: true, error: require('../models/configuracion.model').MENSAJE_MANTENIMIENTO }) : next());
 // Express 4 no captura los errores de funciones async: se envuelven para responder 500 sin traza y sin tumbar nada.
 const w = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => {
   console.error('Error en asesoras:', e.message);
@@ -17,9 +20,9 @@ const limiteRegistro = limitador({ max: 20, ventanaMs: 10 * 60_000, bloqueoMs: 1
 const limiteOlvide   = limitador({ max: 15, ventanaMs: 10 * 60_000, bloqueoMs: 10 * 60_000, grupo: 'asesora-olvide' });
 const limiteClave    = limitador({ max: 5, ventanaMs: 60_000, bloqueoMs: 5 * 60_000, grupo: 'asesora-clave' });
 // Públicas
-router.post('/registro', redAutorizada, limiteRegistro, w(c.registrar));
-router.post('/entrar',   redAutorizada, limiteEntrar,   w(c.entrar));
-router.post('/olvide',   redAutorizada, limiteOlvide, w(c.olvide));
+router.post('/registro', enMantenimiento, redAutorizada, limiteRegistro, w(c.registrar));
+router.post('/entrar',   enMantenimiento, redAutorizada, limiteEntrar,   w(c.entrar));
+router.post('/olvide',   enMantenimiento, redAutorizada, limiteOlvide, w(c.olvide));
 router.post('/salir',    w(c.salir));
 router.get ('/yo',       c.yo);
 router.post('/clave',    limiteClave, requireAsesora, w(c.cambiarClave));

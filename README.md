@@ -10,7 +10,7 @@ con reportes, ayuda de las cajas (con ticket automático en GLPI) y alertas al c
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.19** (diciembre de 2026) |
+| Versión actual | **2.20** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -413,6 +413,7 @@ con el archivo local y sube los turnos cuando vuelve la conexión; el contador n
 | `ASESORAS_OBLIGATORIO` | `si`/`no`: fija "Exigir cédula y PIN" desde Render (si no existe, se activa desde el panel) | No |
 | `PIN_SECRET`, `CEDULA_SECRET` | Claves propias para cifrar los PIN y las huellas de cédula (si no existen se usa `SESSION_SECRET`; **si cambian, todos los PIN se restablecen**) | No |
 | `HORARIO_DESDE`, `HORARIO_HASTA` | Horario en que la vigilancia espera ver la TV y las cajas (06:00–23:00 por defecto; si el panel tiene horario de servicio activo, manda ese) | No |
+| `MANTENIMIENTO_TOKEN` | Token largo (24+ caracteres) para activar el modo actualización con `herramientas/parche.js` (mismo valor aquí y en `credenciales/.env`) | No (sin él, solo desde el panel) |
 | `CORS_ORIGIN` | Orígenes extra permitidos (separados por coma); por defecto CORS está cerrado | No |
 | `LIMITE_API_MINUTO`, `MAX_CONEXIONES_IP` | Peticiones por minuto (600) y conexiones en vivo por IP (60) antes de frenar | No |
 | `TZ_TURNERO` | Zona horaria del reinicio diario (`America/Bogota`) | No |
@@ -493,6 +494,16 @@ npm run test:navegador --prefix server   # navegador real (Edge o Chrome)
 ---
 
 ## 13. Solución de problemas, monitoreo y guía de emergencia
+**Hacer un cambio sin que nada se corrompa ("parche" / modo actualización):**
+1. `node herramientas/parche.js on 10 "Mejoras en la pantalla"` (o en el panel → *Seguridad y horario* → **5. Modo actualización** → *Activar*).
+   Las cajas, las TV y el inicio muestran la pantalla azul **"Trabajando en las actualizaciones N%"** (el % es aproximado: tiempo transcurrido ÷ minutos estimados, nunca pasa de 97 %).
+   El servidor **no acepta turnos, "volver a llamar", ayudas, registros ni inicios de sesión de asesoras**; el panel de administración sigue funcionando.
+2. Haz el cambio, prueba y sube (`git push`). El modo se guarda en Supabase: sigue activo después del reinicio del despliegue.
+3. Cuando Render publique la versión nueva: `node herramientas/parche.js off` (o *Terminar actualización* en el panel). Las pantallas **se recargan solas** con la versión nueva.
+- Si se olvida apagarlo, **se apaga solo** al llegar al tope (60 min por defecto). Telegram avisa al activarlo y al apagarlo, y queda en *Actividad*.
+- El comando necesita `MANTENIMIENTO_TOKEN` con el **mismo valor** en `credenciales/.env` y en Render (Environment Group). Sin él, usa el botón del panel.
+- `node herramientas/parche.js estado` dice si está activo.
+
 **El despliegue falla en Render con "no open ports" o "El arranque falló":** en *Logs* busca la última línea `⏳ Arranque: …` sin su `✔`: ese es el paso que se trabó.
 Si dice *Supabase no respondió al arrancar*, entra a Supabase (puede estar pausado o en mantenimiento) y luego *Manual Deploy → Deploy latest commit*. La versión anterior sigue funcionando mientras tanto.
 
@@ -583,6 +594,12 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 ## 14. Historial de cambios
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
+
+### 2.20 — diciembre de 2026 · Modo actualización ("parche")
+- Pantalla azul estilo Windows **"Trabajando en las actualizaciones N%"** en cajas, TV e inicio mientras se hacen cambios; el servidor rechaza turnos, ayudas, registros e inicios de sesión de asesoras (nada se corrompe a mitad de un cambio).
+- Se activa desde el panel (*Seguridad y horario → 5*) o con `node herramientas/parche.js on|off|estado` (token `MANTENIMIENTO_TOKEN`); se guarda en Supabase (sobrevive al despliegue), se apaga solo al llegar al tope y al terminar las pantallas se recargan con la versión nueva.
+- Durante el reinicio de un despliegue (503 "iniciando") las pantallas también muestran "Instalando la actualización…".
+- Prueba nueva `mantenimiento.js` (33, con navegador real). Corregido: el apagado automático no se avisaba si el tope vencía entre dos revisiones del servidor. Total: ** pruebas, 0 fallidas**.
 
 ### 2.19 — diciembre de 2026 · Despliegues seguros en Render ("no open ports")
 - **Problema:** el despliegue de la 2.18 falló en Render con *"Port scan timeout reached, no open ports detected"*: el servidor cargaba todo (Supabase, tablas, asesoras…) **antes** de abrir el puerto y, si algo se demoraba, Render lo cancelaba.
@@ -791,6 +808,7 @@ Formato: versión — fecha — qué cambió. El más reciente arriba.
 
 ## 15. Pendientes
 - [ ] **Antes del primer día:** que cada asesora se registre con su **PIN de 4 números** (enlace `…/caja/1?acceso=1`) y aprobarlas y **después** marcar *Exigir cédula y PIN*.
+- [ ] **Comando "parche":** copia el valor de `MANTENIMIENTO_TOKEN` de `credenciales/.env` a Render → Environment Group (mismo nombre y valor). Sin eso, el modo actualización solo se activa desde el panel.
 - [ ] **Dos TV:** en el equipo de cada TV ejecutar `herramientas/instalar-inicio-tv.bat` (TV 1 / TV 2 / las dos) y poner **2** en *Seguridad y horario* → *Pantallas de la sala*.
 - [ ] **Cada semana:** descargar el respaldo (*Seguridad y horario* → 4) y guardarlo fuera del computador.
 - [ ] **Comprobar el vigilante externo** (que Render no se duerma): en Supabase → SQL Editor → `select jobname, schedule, active from cron.job;` debe mostrar el trabajo activo, y `select status_code, created from net._http_response order by created desc limit 5;` debe mostrar códigos 200 recientes.
@@ -866,11 +884,12 @@ npm run test:rendimiento --prefix server
 | `asesoras.js` | 112 | 25 s | Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja |
 | `panel.js` | 85 | 15 s | Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada) |
 | `acceso.js` | 41 |
+| `mantenimiento.js` | 33 | 1 min | Modo actualización: token/panel, bloqueo de turnos y ayudas, tope automático, comando parche y pantalla azul en navegador real |
 | `dos-pantallas.js` | 15 | 2 min | Dos TV a la vez en navegadores reales: sincronía, sin eco, recarga, sin internet y aviso si falta una | 40 s | Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario) |
 | `estres.js` | 38 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
 | `navegador.js` | 68 | 35 s | De punta a punta en un navegador real |
 | `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
-| **Total** | **871** | ≈ 9 min | **0 fallidas** |
+| **Total** | **904** | ≈ 9 min | **0 fallidas** |
 
 ### 17.2 Qué se probó (casos de uso y ataques)
 

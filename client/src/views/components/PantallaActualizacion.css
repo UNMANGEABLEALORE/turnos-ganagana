@@ -1,0 +1,12 @@
+/* Pantalla de actualización estilo Windows: azul, puntos girando y porcentaje */
+.pa-pantalla { position: fixed; inset: 0; z-index: 2147483000; background: #0078D7; color: #fff; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; padding: 2rem; font-family: 'Segoe UI', system-ui, sans-serif; cursor: wait; }
+.pa-puntos { position: relative; width: 4.5rem; height: 4.5rem; margin-bottom: 3rem; }
+.pa-puntos span { position: absolute; inset: 0; animation: pa-girar 3.2s cubic-bezier(.5, .15, .5, .85) infinite; }
+.pa-puntos span::before { content: ''; position: absolute; top: 0; left: 50%; width: .5rem; height: .5rem; margin-left: -.25rem; border-radius: 50%; background: #fff; }
+@keyframes pa-girar { 0% { transform: rotate(0); opacity: 1; } 70% { transform: rotate(540deg); opacity: 1; } 85%, 100% { transform: rotate(720deg); opacity: 0; } }
+.pa-titulo { font-size: clamp(1.4rem, 3vw, 2.4rem); font-weight: 400; margin: 0 0 .6rem; }
+.pa-texto { font-size: clamp(1.1rem, 2.2vw, 1.8rem); font-weight: 300; margin: 0 0 .4rem; }
+.pa-pie { font-size: clamp(1rem, 2vw, 1.6rem); font-weight: 300; margin: 4rem 0 0; opacity: .95; }
+.sin-animaciones .pa-puntos span { animation-duration: 6s; }
+html:has(.pa-pantalla), body:has(.pa-pantalla) { overflow: hidden; }   /* sin barra de desplazamiento detrás */

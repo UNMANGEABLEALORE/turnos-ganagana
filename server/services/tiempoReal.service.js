@@ -15,7 +15,11 @@ let io = null;
 
 function setIo(instancia) { io = instancia; }
 
-function emitir(evento, datos) { if (io) io.emit(evento, datos); }
+function emitir(evento, datos) {
+  // Se recuerda el último estado del modo actualización que se avisó: así su apagado automático (al llegar al tope) siempre se avisa
+  if (evento === 'config_actualizada' && datos && datos.mantenimiento) estabaMant = !!datos.mantenimiento.activo;
+  if (io) io.emit(evento, datos);
+}
 
 /** Solo a los paneles de administración conectados (sala "admins"). */
 function emitirAdmins(evento, datos) { if (io) io.to('admins').emit(evento, datos); }
@@ -110,9 +114,11 @@ function expulsarTodasLasAsesoras(motivo) {
 const cerrarSesionesDeAsesora = (asesoraId, motivo = 'Tu sesión terminó. Vuelve a entrar con tu cédula.') => expulsarAsesora(asesoraId, motivo);
 // Horario de servicio: al abrir o cerrar, todos los equipos reciben la configuración nueva (revisa cada 20 s)
 let estabaAbierto = configModel.servicioAbierto();
+let estabaMant = configModel.getMantenimiento().activo;   // el modo actualización también se apaga solo al llegar al tope
 setInterval(() => {
   const ahora = configModel.servicioAbierto();
-  if (ahora !== estabaAbierto) { estabaAbierto = ahora; emitir('config_actualizada', configModel.getConfigPublica()); }
+  const mant = configModel.getMantenimiento().activo;
+  if (ahora !== estabaAbierto || mant !== estabaMant) { estabaAbierto = ahora; estabaMant = mant; emitir('config_actualizada', configModel.getConfigPublica()); }
 }, 20_000).unref();
 
 /** Marca como "recién liberadas" las cajas de un socket que se desconectó. */
