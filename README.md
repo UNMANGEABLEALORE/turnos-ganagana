@@ -607,6 +607,13 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.25 — diciembre de 2026 · Revisión final para la entrega
+- **Arreglo:** una TV o una caja se marcaba como *falla* (y mandaba alerta) si un solo latido llegaba tarde: el latido sale cada 10 s y el límite era 15 s. Ahora es 35 s (3 latidos perdidos seguidos), así que una pestaña en segundo plano o un corte corto de red ya no da falsa alarma. Una caída real se sigue detectando en menos de un minuto.
+- **Revisión de seguridad:** no hay claves ni datos personales en el código ni en el historial de git (`credenciales/.env` y `administradores.json` nunca se subieron); las únicas claves escritas son las de prueba públicas de Google, solo para desarrollo. En Render no se exponen archivos internos, mapas de código ni rutas privadas sin sesión, y están activas las cabeceras de seguridad (CSP, HSTS, nosniff, X-Frame-Options).
+- **Calidad:** TypeScript estricto sin errores, 0 vulnerabilidades en dependencias, sin `eval`, HTML inyectado, `catch` vacíos, `any` ni SQL armado con texto.
+- `render.yaml` menciona `MANTENIMIENTO_TOKEN` entre las variables opcionales.
+- Total: **934 pruebas, 0 fallidas**.
+
 ### 2.24 — diciembre de 2026 · Avisos de la TV ordenados
 - Los avisos de la pantalla pública (sin voz, solo voces de España, voz bloqueada) salían uno encima del otro. Ahora se **apilan** sin taparse.
 - El aviso rojo ahora explica la causa: *"El navegador bloqueó la voz. Para que hable sola, abre esta TV con herramientas/pantalla-tv.bat (o toca la pantalla una vez)"*. Con el .bat (Edge) no sale ningún aviso.

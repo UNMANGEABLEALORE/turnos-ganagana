@@ -35,5 +35,5 @@ services:
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       # Opcionales (se ponen en el Environment Group, no aquí): GLPI_URL, GLPI_APP_TOKEN, GLPI_USER_TOKEN, ASESORAS_OBLIGATORIO,
-      # PIN_SECRET, CEDULA_SECRET. Ver README sección 10. No uses generateValue con PIN_SECRET: si cambia, todos los PIN se pierden.
+      # PIN_SECRET, CEDULA_SECRET, MANTENIMIENTO_TOKEN (modo actualización por consola). Ver README sección 10. No uses generateValue con PIN_SECRET: si cambia, todos los PIN se pierden.
     healthCheckPath: /api/salud

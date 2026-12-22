@@ -2,7 +2,7 @@
  * models/presencia.model.js — Qué equipos están conectados y qué equipo ocupa cada caja.
  * Es estado en memoria (se reconstruye cuando los equipos se reconectan).
  */
-const TIMEOUT_HB = 15000;   // 15 s sin heartbeat → falla
+const TIMEOUT_HB = 35000;   // 35 s sin heartbeat → falla (el latido sale cada 10 s: 3 perdidos seguidos; con 15 s un solo retraso daba falsa alarma)
 
 // presencia[socketId] = { tipo: 'caja'|'pantalla'|'admin', caja: number|null, lastHB: number }
 const presencia = {};
