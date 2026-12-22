@@ -66,7 +66,7 @@ async function main() {
     t = await esperarTexto(/Solicitud enviada/);
     chk('registro enviado: avisa que un administrador debe aprobarla', /Solicitud enviada/.test(t), t.slice(0, 200));
     console.log('\n▶ Entrar estando pendiente');
-    await escribir('#acc-ced', '1098765432'); await escribirPin('#acc-pin', '4827');   // al escribir el 4.º número se envía solo
+    await escribir('#acc-ced', '1098765432'); await escribirPin('#acc-pin', '4827'); await clic('Entrar');
     t = await esperarTexto(/pendiente de aprobación/);
     chk('le dice que está pendiente de aprobación', /pendiente de aprobación/.test(t), t.slice(0, 200));
     chk('sigue sin ver la caja', !/Llamar siguiente/.test(t));
@@ -83,7 +83,7 @@ async function main() {
     chk('el administrador ve la solicitud', !!ana && ana.estado === 'pendiente', JSON.stringify(lista));
     await fetch(`${BASE}/api/asesoras/${ana.id}/aprobar`, { method: 'POST', headers: { Cookie: cookie } });
     await escribir('#acc-ced', '1098765432');   // la pantalla se recargó para ver el aviso de pendiente: la cédula está vacía
-    await escribirPin('#acc-pin', '4827');   // tras el aviso de "pendiente" las casillas se vacían (más seguro); al escribir el 4.º se envía solo
+    await escribirPin('#acc-pin', '4827'); await clic('Entrar');
     t = await esperarTexto(/CAJA 1/);
     chk('entra a la Caja 1 y se ve su nombre', /CAJA 1/.test(t) && /Ana Torres/.test(t), t.slice(0, 200));
     t = await esperarTexto(/Conectada/);
@@ -148,6 +148,20 @@ async function main() {
     const tipos = await evl(`[...document.querySelectorAll('.acceso-tarjeta input')].map(i => i.id + ':' + i.type + ':' + (i.autocomplete || '')).join(' ')`);
     chk('la pantalla de acceso no tiene campos de tipo contraseña (Edge/Chrome no guardan ni rellenan el PIN)', !/:password:/.test(tipos), tipos);
     chk('la cédula no se ofrece como "usuario" al administrador de contraseñas', !/acc-ced:[^ ]*:username/.test(tipos), tipos);
+    // Con el PIN bueno tampoco entra sola: hay que pulsar "Entrar" (igual que cuando está malo)
+    await escribir('#acc-ced', '1098765432'); await escribirPin('#acc-pin', '4827');
+    await dormir(2000); t = await texto();
+    chk('con el PIN BUENO escrito, NO entra sola: espera a que pulse "Entrar" (igual que con el malo)', /Entra con tu cédula/.test(t) && !/Llamar siguiente/i.test(t) && !/incorrectos/.test(t), t.slice(0, 160));
+    await clic('Entrar'); t = await esperarTexto(/CAJA 1/);
+    chk('al pulsar "Entrar" con el PIN bueno, entra', /CAJA 1/.test(t), t.slice(0, 120));
+    await clic('Salir'); await esperarTexto(/Entra con tu cédula/); await dormir(600);
+    await escribir('#acc-ced', '1098765432'); await escribirPin('#acc-pin', '1357'); await clic('Entrar');
+    t = await esperarTexto(/incorrectos/);
+    chk('con el PIN MALO y "Entrar" sale el error y el botón sigue ahí', /Cédula o PIN incorrectos/.test(t) && /Entrar/.test(t), t.slice(0, 160));
+    await escribirPin('#acc-pin', '4827'); await clic('Entrar');
+    t = await esperarTexto(/CAJA 1/);
+    chk('después del error, escribe el PIN bueno, pulsa "Entrar" y entra (mismo camino)', /CAJA 1/.test(t), t.slice(0, 120));
+    await clic('Salir'); await esperarTexto(/Entra con tu cédula/); await dormir(600);
     // Simula lo que hace el autocompletado: escribe la cédula y TODO el PIN guardado de golpe en la primera casilla
     await escribir('#acc-ced', '1098765432'); await escribir('#acc-pin-0', '4827');
     await dormir(2500);
@@ -159,7 +173,7 @@ async function main() {
     await clic('Salir'); await esperarTexto(/Entra con tu cédula/); await dormir(600);
     console.log('\n▶ Clave restablecida: obliga a cambiarla');
     const rs = await (await fetch(`${BASE}/api/asesoras/${ana.id}/restablecer`, { method: 'POST', headers: { Cookie: cookie } })).json();
-    await escribir('#acc-ced', '1098765432'); await escribirPin('#acc-pin', rs.temporal);
+    await escribir('#acc-ced', '1098765432'); await escribirPin('#acc-pin', rs.temporal); await clic('Entrar');
     t = await esperarTexto(/Cambia tu PIN/);
     chk('pide elegir una clave nueva antes de entrar', /Cambia tu PIN/.test(t) && !/Llamar siguiente/.test(t), t.slice(0, 160));
     await escribirPin('#cam-pin', '6153');
@@ -205,7 +219,7 @@ async function main() {
     }
     await cdp('Page.navigate', { url: `${BASE}/caja/1` });
     await esperarTexto(/Entra con tu cédula/, 6000);
-    await escribir('#acc-ced', '1055555555'); await escribirPin('#acc-pin', '4827');
+    await escribir('#acc-ced', '1055555555'); await escribirPin('#acc-pin', '4827'); await clic('Entrar');
     t = await esperarTexto(/fuera de servicio/i, 8000);
     chk('la caja avisa que el turnero está fuera de servicio', /fuera de servicio/i.test(t) && /Atendemos de/.test(t), t.slice(0, 200));
     await fetch(`${BASE}/api/seguridad`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ horario: { activo: false, inicio: '05:30', fin: '22:00' } }) });

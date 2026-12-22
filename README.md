@@ -10,7 +10,7 @@ con reportes, ayuda de las cajas (con ticket automático en GLPI) y alertas al c
 
 | Dato | Valor |
 |---|---|
-| Versión actual | **2.22** (diciembre de 2026) |
+| Versión actual | **2.23** (diciembre de 2026) |
 | Autor y responsable | J.D.P. — analista y desarrollador de software (pasantía GanaGana) |
 | En producción | https://turnos-ganagana.onrender.com |
 | Repositorio | https://github.com/UNMANGEABLEALORE/turnos-ganagana |
@@ -79,7 +79,7 @@ Se pueden crear hasta 12 cajas (`/caja/5` … `/caja/12`) desde el panel.
    Autoriza el tratamiento de datos y pulsa **Enviar solicitud**. Un administrador debe **aprobarte** antes de que puedas entrar.
 
 **Entrar**
-1. Abre el enlace de **tu** caja (guárdalo en favoritos) y escribe tu **cédula y tu PIN de 4 números**: al escribir el 4.º número **entra sola** (no hace falta pulsar nada). Si abres la página de inicio, te lleva directo a tu caja.
+1. Abre el enlace de **tu** caja (guárdalo en favoritos) y escribe tu **cédula y tu PIN de 4 números**, y pulsa **Entrar** (o la tecla Enter). Si abres la página de inicio, te lleva directo a tu caja.
    *(Solo si el administrador activó "Exigir cédula y PIN"; si no, la caja abre directo.)*
 2. La sesión **se queda abierta** (aunque cierres el navegador o apagues el equipo) hasta que pulses **Salir** (arriba a la derecha). Si compartes equipo con otra asesora, **pulsa Salir al terminar tu turno**: si no, la que llegue entra con tu nombre.
 3. **Cada asesora tiene SU caja:** la primera que abres queda como la tuya y **no puedes usar otra** (ni saliendo y volviendo a entrar). Si abres el enlace de otra caja, el sistema te lleva a la tuya y, con tu sesión abierta, no aparece el botón *← Inicio*. Para cambiarte de caja, pídeselo al administrador.
@@ -607,6 +607,11 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.23 — diciembre de 2026 · Se entra siempre con el botón "Entrar"
+- Antes, con el PIN bueno se entraba sola al escribir el 4.º número, y con el PIN malo había que pulsar *Entrar*: el mismo formulario se comportaba distinto. Ahora **siempre** se pulsa **Entrar** (o la tecla Enter), con el PIN bueno o malo.
+- Esto también elimina del todo el riesgo de entrar sin querer si el navegador rellena el PIN.
+- Pruebas: `acceso.js` 49 (PIN bueno sin entrar sola, PIN malo, error y luego PIN bueno). Total: **934 pruebas, 0 fallidas**.
+
 ### 2.22 — diciembre de 2026 · Arreglo: después de Salir, el navegador volvía a meter a la asesora
 - **Causa:** las casillas del PIN eran campos de *contraseña*; Edge/Chrome guardaban la cédula y el PIN y, al volver a la pantalla de acceso tras **Salir**, los rellenaban solos. Como el PIN se envía al completar 4 números, la asesora entraba sin querer.
 - **Arreglo:** las casillas ya no son de tipo contraseña (los puntos se dibujan con CSS) y la cédula no se ofrece como "usuario": el navegador ya no guarda ni rellena el PIN.
@@ -907,14 +912,14 @@ npm run test:rendimiento --prefix server
 | `glpi.js` | 33 | 20 s | Integración con GLPI simulado |
 | `asesoras.js` | 112 | 25 s | Cuentas de asesoras: registro, aprobación, cédula cifrada, bloqueos, una asesora = una caja |
 | `panel.js` | 90 | 15 s | Seguridad y horario: exigir sesión, horario, red autorizada (con IP falsificada) |
-| `acceso.js` | 45 |
+| `acceso.js` | 49 |
 | `sonidos.js` | 17 | 10 s | Sonidos de aviso medidos en navegador real (volumen, distorsión, duración, que sean distintos) |
 | `mantenimiento.js` | 33 | 1 min | Modo actualización: token/panel, bloqueo de turnos y ayudas, tope automático, comando parche y pantalla azul en navegador real |
 | `dos-pantallas.js` | 15 | 2 min | Dos TV a la vez en navegadores reales: sincronía, sin eco, recarga, sin internet y aviso si falta una | 40 s | Acceso de asesoras y panel en un navegador real (registro, aprobar, Salir, fuera de horario) |
 | `estres.js` | 38 | 2 min | **Pruebas tiranas**: carga, fuzzing, ataques, apagón |
 | `navegador.js` | 68 | 35 s | De punta a punta en un navegador real |
 | `rendimiento.js` | 7 | 55 s | PC 6 veces más lento (todo en uno viejos) |
-| **Total** | **930** | ≈ 9 min | **0 fallidas** |
+| **Total** | **934** | ≈ 9 min | **0 fallidas** |
 
 ### 17.2 Qué se probó (casos de uso y ataques)
 

@@ -104,8 +104,7 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
               onChange={e => alEscribirCedula(e.target.value, 'acc-pin-0')} onKeyDown={e => alEnterCedula(e, 'acc-pin-0')} placeholder="Solo números" />
             <label>PIN de 4 números</label>
             <PinInput id="acc-pin" etiqueta="PIN" value={pin} masked={!ver} disabled={enviando}
-              onChange={v => { setPin(v); setError(''); }}
-              onCompletar={v => { if (cedula.length >= 6) intentarEntrar(v); }} />   {/* al TECLEAR el 4.º número se envía solo (si el navegador lo rellena, no) */}
+              onChange={v => { setPin(v); setError(''); }} />
             <button className="acceso-link acceso-link--chico" type="button" onClick={() => setVer(!ver)}>{ver ? '🙈 Ocultar PIN' : '👁 Ver PIN'}</button>
             {error && <p className="acceso-error" role="alert">{error}</p>}
             <button className="acceso-btn" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
