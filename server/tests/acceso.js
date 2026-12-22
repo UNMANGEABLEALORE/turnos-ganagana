@@ -144,6 +144,19 @@ async function main() {
     chk('le responde que se avisó al administrador (sin revelar si la cédula existe)', /ya se avisó al administrador/i.test(t) && /Entra con tu cédula/i.test(t), t.slice(0, 200));
     const listaOlv = (await (await fetch(`${BASE}/api/asesoras`, { headers: { Cookie: cookie } })).json()).asesoras;
     chk('el panel recibe la marca "pidió restablecer su clave"', !!listaOlv.find(x => x.nombre === 'Ana Torres')?.claveSolicitada);
+    console.log('\n▶ Después de Salir, el autocompletado del navegador NO la vuelve a meter');
+    const tipos = await evl(`[...document.querySelectorAll('.acceso-tarjeta input')].map(i => i.id + ':' + i.type + ':' + (i.autocomplete || '')).join(' ')`);
+    chk('la pantalla de acceso no tiene campos de tipo contraseña (Edge/Chrome no guardan ni rellenan el PIN)', !/:password:/.test(tipos), tipos);
+    chk('la cédula no se ofrece como "usuario" al administrador de contraseñas', !/acc-ced:[^ ]*:username/.test(tipos), tipos);
+    // Simula lo que hace el autocompletado: escribe la cédula y TODO el PIN guardado de golpe en la primera casilla
+    await escribir('#acc-ced', '1098765432'); await escribir('#acc-pin-0', '4827');
+    await dormir(2500);
+    t = await texto();
+    chk('si el navegador rellena el PIN solo, NO entra sin que ella lo decida (sigue en la pantalla de acceso)', /Entra con tu cédula/.test(t) && !/Llamar siguiente/i.test(t), t.slice(0, 160));
+    await clic('Entrar');
+    t = await esperarTexto(/CAJA 1/);
+    chk('y si ella pulsa Entrar, sí entra', /CAJA 1/.test(t), t.slice(0, 120));
+    await clic('Salir'); await esperarTexto(/Entra con tu cédula/); await dormir(600);
     console.log('\n▶ Clave restablecida: obliga a cambiarla');
     const rs = await (await fetch(`${BASE}/api/asesoras/${ana.id}/restablecer`, { method: 'POST', headers: { Cookie: cookie } })).json();
     await escribir('#acc-ced', '1098765432'); await escribirPin('#acc-pin', rs.temporal);

@@ -100,11 +100,12 @@ export default function AccesoAsesora({ caja, establecimiento, motivo, onEntrar 
         {modo === 'entrar' && (
           <form onSubmit={entrar} noValidate>
             <label htmlFor="acc-ced">Cédula</label>
-            <input id="acc-ced" inputMode="numeric" autoComplete="username" value={cedula} disabled={enviando} autoFocus
+            <input id="acc-ced" inputMode="numeric" autoComplete="off" data-lpignore="true" value={cedula} disabled={enviando} autoFocus
               onChange={e => alEscribirCedula(e.target.value, 'acc-pin-0')} onKeyDown={e => alEnterCedula(e, 'acc-pin-0')} placeholder="Solo números" />
             <label>PIN de 4 números</label>
             <PinInput id="acc-pin" etiqueta="PIN" value={pin} masked={!ver} disabled={enviando}
-              onChange={v => { setPin(v); setError(''); if (v.length === 4 && cedula.length >= 6) intentarEntrar(v); }} />   {/* al escribir el 4.º número se envía solo */}
+              onChange={v => { setPin(v); setError(''); }}
+              onCompletar={v => { if (cedula.length >= 6) intentarEntrar(v); }} />   {/* al TECLEAR el 4.º número se envía solo (si el navegador lo rellena, no) */}
             <button className="acceso-link acceso-link--chico" type="button" onClick={() => setVer(!ver)}>{ver ? '🙈 Ocultar PIN' : '👁 Ver PIN'}</button>
             {error && <p className="acceso-error" role="alert">{error}</p>}
             <button className="acceso-btn" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
