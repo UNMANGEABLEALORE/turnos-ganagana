@@ -20,14 +20,8 @@
 
 .dp-header-logo { font-size: 1.8rem; }
 
-.dp-header-name {
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: var(--text-main);
-  flex: 1;
-}
-
 .dp-header-right {
+  margin-left: auto;   /* el reloj va a la derecha (antes lo empujaba el nombre) */
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -203,7 +197,6 @@
 .dp-screen { height: 100vh; height: 100dvh; }
 .dp-header { padding: 1.6vh 3vw; gap: 2vw; }
 .dp-header-logo { font-size: clamp(1.6rem, 3.4vw, 4rem); }
-.dp-header-name { font-size: clamp(1.3rem, 2.8vw, 3.4rem); }
 .dp-clock { font-size: clamp(1.1rem, 2.4vw, 3rem); }
 .dp-conn { font-size: clamp(.75rem, 1.2vw, 1.4rem); }
 
@@ -251,7 +244,6 @@
   .dp-next-num { font-size: min(13vw, 8vh); }
   .dp-next-num--small { font-size: min(11vw, 7vh); }
   .dp-next-label, .dp-next-caja { font-size: clamp(.7rem, 3vw, 1.2rem); }
-  .dp-header-name { font-size: clamp(1.1rem, 5vw, 2rem); }
   .dp-clock { font-size: clamp(1rem, 4vw, 1.6rem); }
 }
 

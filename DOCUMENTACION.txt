@@ -543,6 +543,12 @@ Telegram: no llegan alertas	Enviarme una prueba; vuelve a vincular; revisa que e
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
 
+2.30 — diciembre de 2026 · Encabezado de la TV más limpio
+---------------------------------------------------------
+   • Se quitó el texto blanco "GanaGana" que estaba al lado del logo en el encabezado de la TV (/pantalla). Quedan el logo a la izquierda y el reloj con "En línea" a la derecha.
+   • Total: 982 pruebas, 0 fallidas.
+
+
 2.29 — diciembre de 2026 · Pantalla de actualización más animada
 ----------------------------------------------------------------
    • Se quitó el mensaje de pie "¡Ya casi! El turnero vuelve solo en unos minutos…". Ahora abajo rotan cada 4 s cinco frases amables (tus turnos están a salvo, un cafecito, gracias por la paciencia…).

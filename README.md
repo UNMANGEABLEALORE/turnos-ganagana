@@ -608,6 +608,10 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.30 — diciembre de 2026 · Encabezado de la TV más limpio
+- Se quitó el texto blanco "GanaGana" que estaba al lado del logo en el encabezado de la TV (`/pantalla`). Quedan el logo a la izquierda y el reloj con "En línea" a la derecha.
+- Total: **982 pruebas, 0 fallidas**.
+
 ### 2.29 — diciembre de 2026 · Pantalla de actualización más animada
 - Se quitó el mensaje de pie *"¡Ya casi! El turnero vuelve solo en unos minutos…"*. Ahora abajo rotan cada 4 s cinco frases amables (tus turnos están a salvo, un cafecito, gracias por la paciencia…).
 - Animaciones nuevas: el logo entra con rebote, balotas translúcidas suben flotando por el fondo, las balotas del centro rebotan con sombra, el porcentaje late y a la barra le cruza un destello. Solo usan `transform` y `opacity` (livianas para TV viejas) y se apagan con `?animaciones=no` o si el equipo pide movimiento reducido.

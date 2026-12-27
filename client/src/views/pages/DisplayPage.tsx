@@ -226,7 +226,6 @@ export default function DisplayPage() {
       {/* ── Header ─────────────────────────────────────────────────── */}
       <header className="dp-header">
         <img className="dp-header-logo dp-logo-gg" src="/logo-ganagana.png" alt="GanaGana" width="1024" height="410" />
-        <div className="dp-header-name">{config?.establecimiento || 'GanaGana'}</div>
         <div className="dp-header-right">
           <Reloj />
           <span className={`dp-conn ${connected ? 'dp-conn--on' : 'dp-conn--off'}`}>
