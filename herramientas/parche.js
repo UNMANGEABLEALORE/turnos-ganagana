@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * herramientas/parche.js — Modo actualización del turnero desde el computador.
- *   node herramientas/parche.js on [minutos] ["mensaje"]   → cajas y TV muestran "Trabajando en las actualizaciones"
+ *   node herramientas/parche.js on [minutos] ["mensaje"]   → cajas y TV muestran la pantalla amarilla "Estamos actualizando tu turnero"
  *   node herramientas/parche.js off                        → el turnero vuelve a funcionar (las pantallas se recargan solas)
  *   node herramientas/parche.js estado
  * Necesita MANTENIMIENTO_TOKEN (en credenciales/.env de este equipo y en Render → Environment, el MISMO valor).

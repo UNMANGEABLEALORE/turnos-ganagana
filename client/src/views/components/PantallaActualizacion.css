@@ -1,12 +1,40 @@
-/* Pantalla de actualización estilo Windows: azul, puntos girando y porcentaje */
-.pa-pantalla { position: fixed; inset: 0; z-index: 2147483000; background: #0078D7; color: #fff; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; text-align: center; padding: 2rem; font-family: 'Segoe UI', system-ui, sans-serif; cursor: wait; }
-.pa-puntos { position: relative; width: 4.5rem; height: 4.5rem; margin-bottom: 3rem; }
-.pa-puntos span { position: absolute; inset: 0; animation: pa-girar 3.2s cubic-bezier(.5, .15, .5, .85) infinite; }
-.pa-puntos span::before { content: ''; position: absolute; top: 0; left: 50%; width: .5rem; height: .5rem; margin-left: -.25rem; border-radius: 50%; background: #fff; }
-@keyframes pa-girar { 0% { transform: rotate(0); opacity: 1; } 70% { transform: rotate(540deg); opacity: 1; } 85%, 100% { transform: rotate(720deg); opacity: 0; } }
-.pa-titulo { font-size: clamp(1.4rem, 3vw, 2.4rem); font-weight: 400; margin: 0 0 .6rem; }
-.pa-texto { font-size: clamp(1.1rem, 2.2vw, 1.8rem); font-weight: 300; margin: 0 0 .4rem; }
-.pa-pie { font-size: clamp(1rem, 2vw, 1.6rem); font-weight: 300; margin: 4rem 0 0; opacity: .95; }
-.sin-animaciones .pa-puntos span { animation-duration: 6s; }
+/* Pantalla de actualización con la imagen de GanaGana: amarillo pollito del logo, verde de sus letras y balotas saltando */
+.pa-pantalla {
+  --pa-amarillo: #FFE600; --pa-amarillo-claro: #FFF27A; --pa-verde: #3A6B4E; --pa-verde-osc: #2A5139;
+  position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 2rem; cursor: wait; font-family: inherit; color: var(--pa-verde-osc);
+  background: radial-gradient(ellipse at 50% 35%, var(--pa-amarillo-claro) 0%, var(--pa-amarillo) 55%, #FFD800 100%);
+}
+.pa-logo { width: min(34rem, 72vw); height: auto; margin-bottom: 2.2rem; animation: pa-respira 3s ease-in-out infinite;
+  filter: drop-shadow(0 .5rem 1rem rgba(42, 81, 57, .25)); }
+@keyframes pa-respira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+
+/* Balotas (como las del chance y la lotería) que saltan una detrás de otra */
+.pa-balotas { display: flex; gap: clamp(.6rem, 1.5vw, 1.1rem); margin-bottom: 2rem; height: 5.2rem; align-items: flex-end; }
+.pa-balotas span { width: clamp(2.6rem, 4.5vw, 3.4rem); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 900; font-size: clamp(1.1rem, 2vw, 1.5rem); color: var(--pa-verde-osc);
+  background: radial-gradient(circle at 35% 30%, #fff 0%, #fff 45%, #E9F2EC 100%); border: .22rem solid var(--pa-verde);
+  box-shadow: 0 .35rem 0 var(--pa-verde-osc); animation: pa-saltar 1.2s ease-in-out infinite; }
+.pa-balotas span:nth-child(even) { background: radial-gradient(circle at 35% 30%, #6FA084 0%, var(--pa-verde) 70%); color: #fff; border-color: var(--pa-verde-osc); }
+@keyframes pa-saltar { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-1.8rem) rotate(-12deg); } }
+
+.pa-titulo { font-size: clamp(1.6rem, 3.4vw, 2.8rem); font-weight: 900; margin: 0 0 1rem; color: var(--pa-verde-osc); }
+.pa-titulo b { color: #fff; background: var(--pa-verde); padding: 0 .5em; border-radius: 999px; margin-left: .2em; }
+
+/* Barra de progreso verde redondeada (sin fin mientras el servidor reinicia) */
+.pa-barra { width: min(32rem, 80vw); height: 1.1rem; border-radius: 999px; background: rgba(255, 255, 255, .7); border: .2rem solid var(--pa-verde);
+  overflow: hidden; margin-bottom: 1.6rem; }
+.pa-barra i { display: block; height: 100%; border-radius: 999px; transition: width 1s linear;
+  background: repeating-linear-gradient(45deg, var(--pa-verde) 0 .8rem, #4C8563 .8rem 1.6rem); background-size: 2.26rem 100%;
+  animation: pa-rayas 1s linear infinite; }
+.pa-barra--sin-fin i { width: 35%; animation: pa-rayas 1s linear infinite, pa-ir-venir 1.6s ease-in-out infinite alternate; }
+@keyframes pa-rayas { to { background-position: 2.26rem 0; } }
+@keyframes pa-ir-venir { from { transform: translateX(-10%); } to { transform: translateX(200%); } }
+
+.pa-texto { font-size: clamp(1.1rem, 2.2vw, 1.7rem); font-weight: 700; margin: 0 0 .4rem; }
+.pa-mensaje { background: rgba(255, 255, 255, .75); border-radius: 1rem; padding: .4rem 1.2rem; margin-top: .4rem; }
+.pa-pie { font-size: clamp(1rem, 1.9vw, 1.5rem); font-weight: 700; margin: 2.6rem 0 0; color: var(--pa-verde); }
+
+.sin-animaciones .pa-logo, .sin-animaciones .pa-balotas span { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pa-logo, .pa-balotas span, .pa-barra i { animation: none; } }
 html:has(.pa-pantalla), body:has(.pa-pantalla) { overflow: hidden; }   /* sin barra de desplazamiento detrás */

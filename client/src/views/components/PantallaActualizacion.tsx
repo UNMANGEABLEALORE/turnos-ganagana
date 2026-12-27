@@ -5,7 +5,7 @@ import type { ConfigSistema } from '../../models/types';
 import './PantallaActualizacion.css';
 type Mant = NonNullable<ConfigSistema['mantenimiento']>;
 /**
- * Pantalla de actualización (estilo Windows) para cajas, TV e inicio. Sale cuando:
+ * Pantalla de actualización con la imagen de GanaGana (amarillo, logo y balotas) para cajas, TV e inicio. Sale cuando:
  *  · el administrador activa el modo actualización ("parche"), o
  *  · el servidor está reiniciando por un despliegue (responde 503 "iniciando").
  * Cubre todo (no se puede tocar nada) y, al terminar el modo actualización, recarga la página para estrenar la versión nueva.
@@ -57,11 +57,14 @@ export default function PantallaActualizacion() {
   if (!mant && !iniciando) return null;
   return (
     <div className="pa-pantalla" role="alertdialog" aria-live="assertive" aria-label="El turnero se está actualizando">
-      <div className="pa-puntos" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <span key={i} style={{ animationDelay: `-${i * 0.14}s` }} />)}</div>
-      <p className="pa-titulo">{mant ? <>Trabajando en las actualizaciones {pct}%</> : <>Instalando la actualización…</>}</p>
+      {/* Si el servidor está reiniciando, el logo puede no cargar: se oculta y queda el texto */}
+      <img className="pa-logo" src="/logo-ganagana.png" alt="GanaGana" width="1024" height="410" onError={e => { e.currentTarget.style.display = 'none'; }} />
+      <div className="pa-balotas" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <span key={i} style={{ animationDelay: `${(i - 1) * 0.15}s` }}>{i}</span>)}</div>
+      <p className="pa-titulo">{mant ? <>Estamos actualizando tu turnero <b>{pct}%</b></> : <>Preparando la versión nueva…</>}</p>
+      <div className={`pa-barra ${mant ? '' : 'pa-barra--sin-fin'}`} aria-hidden="true"><i style={mant ? { width: `${pct}%` } : undefined} /></div>
       <p className="pa-texto">No apagues ni cierres esta pantalla.</p>
-      {mant?.mensaje && <p className="pa-texto">{mant.mensaje}</p>}
-      <p className="pa-pie">El turnero volverá solo en unos minutos. No se pierde ningún turno.</p>
+      {mant?.mensaje && <p className="pa-texto pa-mensaje">{mant.mensaje}</p>}
+      <p className="pa-pie">¡Ya casi! El turnero vuelve solo en unos minutos y no se pierde ningún turno.</p>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * mantenimiento.js — Modo actualización ("parche"): quién puede activarlo (panel o token), que el servidor no acepte turnos
  * ni ayudas mientras dura, que se apague solo al llegar al tope, el comando herramientas/parche.js, y lo que ven la caja
- * y la TV en un navegador real (pantalla azul "Trabajando en las actualizaciones" y vuelta sola al terminar).
+ * y la TV en un navegador real (pantalla amarilla de GanaGana "Estamos actualizando tu turnero" y vuelta sola al terminar).
  * Uso: node server/tests/mantenimiento.js
  */
 const { spawn, spawnSync } = require('child_process');
@@ -81,23 +81,23 @@ const EDGE = ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe
       await cdp('Page.enable'); await cdp('Runtime.enable');
       for (const ruta of ['/caja/1', '/pantalla']) {
         await cdp('Page.navigate', { url: BASE + ruta });
-        const t = await esperar(/Trabajando en las actualizaciones \d+%/);
-        check(`${ruta}: muestra "Trabajando en las actualizaciones N%" y el mensaje`, /Trabajando en las actualizaciones \d+%/.test(t) && /No apagues ni cierres/.test(t) && /Mejoras en la pantalla/.test(t), t.slice(0, 160));
+        const t = await esperar(/Estamos actualizando tu turnero \d+%/);
+        check(`${ruta}: muestra "Estamos actualizando tu turnero N%" y el mensaje`, /Estamos actualizando tu turnero \d+%/.test(t) && /No apagues ni cierres/.test(t) && /Mejoras en la pantalla/.test(t), t.slice(0, 160));
         if (ruta === '/caja/1') {
           const r2 = await cdp('Page.captureScreenshot', { format: 'png' }); if (r2.result?.data) fs.writeFileSync(path.join(os.tmpdir(), 'mantenimiento-caja.png'), Buffer.from(r2.result.data, 'base64'));
           const tapa = (await cdp('Runtime.evaluate', { expression: `(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight - 40); return !!(e && e.closest('.pa-pantalla')); })()`, returnByValue: true })).result?.result?.value;
-          check('/caja/1: la pantalla azul tapa todo (no se puede tocar el botón de llamar)', tapa === true);
+          check('/caja/1: la pantalla de actualización tapa todo (no se puede tocar el botón de llamar)', tapa === true);
         }
       }
       await cdp('Page.navigate', { url: BASE + '/admin' }); await dormir(2500);
-      check('/admin NO se tapa (desde ahí se apaga)', !/Trabajando en las actualizaciones/.test(await texto()));
-      await cdp('Page.navigate', { url: BASE + '/caja/1' }); await esperar(/Trabajando en las actualizaciones/);
+      check('/admin NO se tapa (desde ahí se apaga)', !/Estamos actualizando tu turnero/.test(await texto()));
+      await cdp('Page.navigate', { url: BASE + '/caja/1' }); await esperar(/Estamos actualizando tu turnero/);
       seccion('Apagado con el comando "parche off"');
       const off = spawnSync(process.execPath, [path.join(__dirname, '..', '..', 'herramientas', 'parche.js'), 'off'], { env: { ...process.env, TURNERO_URL: BASE, MANTENIMIENTO_TOKEN: TOKEN }, encoding: 'utf8' });
       check('El comando "parche off" lo apaga', /APAGADO/.test(off.stdout), off.stdout + off.stderr);
       check('El comando nunca imprime el token', !(off.stdout + off.stderr).includes(TOKEN));
       const t = await esperar(/Llamar siguiente/i, 12000);
-      check('La caja vuelve sola (se recarga y queda lista para llamar)', /Llamar siguiente/i.test(t) && !/Trabajando en las actualizaciones/.test(t), t.slice(0, 120));
+      check('La caja vuelve sola (se recarga y queda lista para llamar)', /Llamar siguiente/i.test(t) && !/Estamos actualizando tu turnero/.test(t), t.slice(0, 120));
     }
     r = await emitir(caja, 'llamar_turno', { caja: 1 });
     check('Ya se puede llamar turnos otra vez', r.ok === true, JSON.stringify(r));

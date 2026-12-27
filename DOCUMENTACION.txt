@@ -444,7 +444,7 @@ Despliegue en Render
 
 Hacer un cambio sin que nada se corrompa ("parche" / modo actualización):
 
-   1. node herramientas/parche.js on 10 "Mejoras en la pantalla" (o en el panel → Seguridad y horario → 5. Modo actualización → Activar). Las cajas, las TV y el inicio muestran la pantalla azul "Trabajando en las actualizaciones N%" (el % es aproximado: tiempo transcurrido ÷ minutos estimados, nunca pasa de 97 %). El servidor no acepta turnos, "volver a llamar", ayudas, registros ni inicios de sesión de asesoras; el panel de administración sigue funcionando.
+   1. node herramientas/parche.js on 10 "Mejoras en la pantalla" (o en el panel → Seguridad y horario → 5. Modo actualización → Activar). Las cajas, las TV y el inicio muestran la pantalla amarilla de GanaGana "Estamos actualizando tu turnero N%" (el % es aproximado: tiempo transcurrido ÷ minutos estimados, nunca pasa de 97 %). El servidor no acepta turnos, "volver a llamar", ayudas, registros ni inicios de sesión de asesoras; el panel de administración sigue funcionando.
    2. Haz el cambio, prueba y sube (git push). El modo se guarda en Supabase: sigue activo después del reinicio del despliegue.
    3. Cuando Render publique la versión nueva: node herramientas/parche.js off (o Terminar actualización en el panel). Las pantallas se recargan solas con la versión nueva.
    • Si se olvida apagarlo, se apaga solo al llegar al tope (60 min por defecto). Telegram avisa al activarlo y al apagarlo, y queda en Actividad.
@@ -541,6 +541,13 @@ Telegram: no llegan alertas	Enviarme una prueba; vuelve a vincular; revisa que e
 ========================
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
+
+
+2.28 — diciembre de 2026 · Pantalla de actualización con la imagen de GanaGana
+------------------------------------------------------------------------------
+   • La pantalla del modo actualización ("parche") ya no es azul estilo Windows (para evitar problemas de marca). Ahora usa el amarillo del logo de GanaGana, el logo oficial, el verde de sus letras, balotas numeradas que saltan y una barra de progreso verde. Texto: "Estamos actualizando tu turnero N%".
+   • Se ve bien en TV, caja y celular. Los textos del panel (Seguridad y horario → 5) y de herramientas/parche.js se actualizaron; el panel no cambió de colores ni estilos.
+   • Total: 982 pruebas, 0 fallidas.
 
 
 2.27 — diciembre de 2026 · El aviso de "voces de España" sale solo 30 s al día

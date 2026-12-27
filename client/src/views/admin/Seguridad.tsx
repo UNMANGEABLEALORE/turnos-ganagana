@@ -65,13 +65,13 @@ export default function Seguridad({ onSesionVencida }: { onSesionVencida: () => 
   const [minParche, setMinParche] = useState(10);
   async function cambiarParche(activo: boolean) {
     if (guardando) return;
-    if (activo && !window.confirm('¿Activar el modo actualización?\nLas cajas y las TV mostrarán "Trabajando en las actualizaciones" y no se podrán llamar turnos hasta que lo apagues.')) return;
+    if (activo && !window.confirm('¿Activar el modo actualización?\nLas cajas y las TV mostrarán "Estamos actualizando tu turnero" y no se podrán llamar turnos hasta que lo apagues.')) return;
     setGuardando(true); setMsg(''); setError('');
     const r = await api<{ ok: boolean }>('/api/mantenimiento', { method: 'POST', body: { activo, minutos: minParche, tope: Math.max(60, minParche) } });
     setGuardando(false);
     if (r.status === 401) return onSesionVencida();
     if (!r.ok) { setError(r.data.error || 'No se pudo cambiar el modo actualización.'); return; }
-    setMsg(activo ? 'Modo actualización activado: cajas y TV muestran la pantalla azul.' : 'Modo actualización apagado: el turnero volvió a funcionar.');
+    setMsg(activo ? 'Modo actualización activado: cajas y TV muestran la pantalla de actualización de GanaGana.' : 'Modo actualización apagado: el turnero volvió a funcionar.');
     cargar();
   }
   const agregar = (v: string) => { const x = v.trim(); if (x && !ips.includes(x)) setIps([...ips, x]); setNueva(''); };
@@ -133,7 +133,7 @@ export default function Seguridad({ onSesionVencida }: { onSesionVencida: () => 
       </div>
       <div className="seg-bloque">
         <h3>5. Modo actualización ("parche")</h3>
-        <p className="admin-warn-txt">Mientras haces cambios, las cajas y las TV muestran <strong>"Trabajando en las actualizaciones"</strong> y el servidor no acepta turnos ni ayudas (nada se corrompe). Se apaga solo al llegar al tope, por si se olvida.</p>
+        <p className="admin-warn-txt">Mientras haces cambios, las cajas y las TV muestran <strong>"Estamos actualizando tu turnero"</strong> y el servidor no acepta turnos ni ayudas (nada se corrompe). Se apaga solo al llegar al tope, por si se olvida.</p>
         <p className="seg-nota">Ahora mismo: <strong>{s.mantenimiento?.activo ? `🔧 ACTIVO${s.mantenimiento.por ? ' (' + s.mantenimiento.por + ')' : ''}` : '🟢 funcionando normal'}</strong>
           {!s.tokenParche && ' · El comando "parche" desde el computador necesita la variable MANTENIMIENTO_TOKEN en Render.'}</p>
         <div className="seg-fila">

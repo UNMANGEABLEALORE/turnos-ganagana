@@ -509,7 +509,7 @@ npm run test:navegador --prefix server   # navegador real (Edge o Chrome)
 ## 13. Solución de problemas, monitoreo y guía de emergencia
 **Hacer un cambio sin que nada se corrompa ("parche" / modo actualización):**
 1. `node herramientas/parche.js on 10 "Mejoras en la pantalla"` (o en el panel → *Seguridad y horario* → **5. Modo actualización** → *Activar*).
-   Las cajas, las TV y el inicio muestran la pantalla azul **"Trabajando en las actualizaciones N%"** (el % es aproximado: tiempo transcurrido ÷ minutos estimados, nunca pasa de 97 %).
+   Las cajas, las TV y el inicio muestran la pantalla amarilla de GanaGana **"Estamos actualizando tu turnero N%"** (el % es aproximado: tiempo transcurrido ÷ minutos estimados, nunca pasa de 97 %).
    El servidor **no acepta turnos, "volver a llamar", ayudas, registros ni inicios de sesión de asesoras**; el panel de administración sigue funcionando.
 2. Haz el cambio, prueba y sube (`git push`). El modo se guarda en Supabase: sigue activo después del reinicio del despliegue.
 3. Cuando Render publique la versión nueva: `node herramientas/parche.js off` (o *Terminar actualización* en el panel). Las pantallas **se recargan solas** con la versión nueva.
@@ -607,6 +607,11 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 ## 14. Historial de cambios
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
+
+### 2.28 — diciembre de 2026 · Pantalla de actualización con la imagen de GanaGana
+- La pantalla del modo actualización ("parche") ya no es azul estilo Windows (para evitar problemas de marca). Ahora usa el **amarillo del logo de GanaGana**, el logo oficial, el verde de sus letras, **balotas numeradas** que saltan y una barra de progreso verde. Texto: *"Estamos actualizando tu turnero N%"*.
+- Se ve bien en TV, caja y celular. Los textos del panel (*Seguridad y horario → 5*) y de `herramientas/parche.js` se actualizaron; el panel no cambió de colores ni estilos.
+- Total: **982 pruebas, 0 fallidas**.
 
 ### 2.27 — diciembre de 2026 · El aviso de "voces de España" sale solo 30 s al día
 - En la TV, el aviso *"Este equipo solo tiene voces de España…"* se muestra como máximo **30 segundos al día**. Recargar la TV no lo reinicia (se guarda en el navegador cuándo apareció hoy); al día siguiente vuelve a salir 30 s. Probado en Chrome.
