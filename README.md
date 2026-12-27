@@ -608,6 +608,11 @@ en el SQL Editor, `select * from cron.job;` debe mostrar `vigilante-turnero`. Si
 
 Formato: versión — fecha — qué cambió. El más reciente arriba.
 
+### 2.29 — diciembre de 2026 · Pantalla de actualización más animada
+- Se quitó el mensaje de pie *"¡Ya casi! El turnero vuelve solo en unos minutos…"*. Ahora abajo rotan cada 4 s cinco frases amables (tus turnos están a salvo, un cafecito, gracias por la paciencia…).
+- Animaciones nuevas: el logo entra con rebote, balotas translúcidas suben flotando por el fondo, las balotas del centro rebotan con sombra, el porcentaje late y a la barra le cruza un destello. Solo usan `transform` y `opacity` (livianas para TV viejas) y se apagan con `?animaciones=no` o si el equipo pide movimiento reducido.
+- Total: **982 pruebas, 0 fallidas**.
+
 ### 2.28 — diciembre de 2026 · Pantalla de actualización con la imagen de GanaGana
 - La pantalla del modo actualización ("parche") ya no es azul estilo Windows (para evitar problemas de marca). Ahora usa el **amarillo del logo de GanaGana**, el logo oficial, el verde de sus letras, **balotas numeradas** que saltan y una barra de progreso verde. Texto: *"Estamos actualizando tu turnero N%"*.
 - Se ve bien en TV, caja y celular. Los textos del panel (*Seguridad y horario → 5*) y de `herramientas/parche.js` se actualizaron; el panel no cambió de colores ni estilos.

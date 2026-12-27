@@ -38,3 +38,43 @@
 .sin-animaciones .pa-logo, .sin-animaciones .pa-balotas span { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pa-logo, .pa-balotas span, .pa-barra i { animation: none; } }
 html:has(.pa-pantalla), body:has(.pa-pantalla) { overflow: hidden; }   /* sin barra de desplazamiento detrás */
+
+/* ── Animación extra: fondo vivo, brillo en el logo, entrada suave y frases que rotan ───────────── */
+.pa-pantalla { overflow: hidden; animation: pa-entra .6s ease-out both; }
+@keyframes pa-entra { from { opacity: 0; } to { opacity: 1; } }
+.pa-pantalla > *:not(.pa-fondo) { position: relative; z-index: 1; }
+
+/* Balotas que suben flotando por todo el fondo */
+.pa-fondo { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.pa-fondo span { position: absolute; bottom: -6rem; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 900; font-size: 1.1rem; color: rgba(58, 107, 78, .55); background: rgba(255, 255, 255, .38);
+  border: .18rem solid rgba(58, 107, 78, .35); animation: pa-subir linear infinite; will-change: transform; }
+.pa-fondo span:nth-child(3n) { background: rgba(58, 107, 78, .22); }
+@keyframes pa-subir { 0% { transform: translateY(0) rotate(0); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; }
+  100% { transform: translateY(-115vh) rotate(360deg); opacity: 0; } }
+
+/* Logo: aparece con rebote y le cruza un brillo cada pocos segundos */
+.pa-logo { animation: pa-logo-entra .9s cubic-bezier(.34, 1.56, .64, 1) both, pa-respira 3s ease-in-out .9s infinite; }
+@keyframes pa-logo-entra { from { opacity: 0; transform: translateY(-2rem) scale(.8); } to { opacity: 1; transform: none; } }
+
+/* Balotas del centro: entran una por una y rebotan con sombra que se achica al subir */
+.pa-balotas span { animation: pa-saltar 1.2s cubic-bezier(.3, .7, .4, 1) infinite; }
+@keyframes pa-saltar { 0%, 55%, 100% { transform: translateY(0) scale(1, 1); box-shadow: 0 .35rem 0 var(--pa-verde-osc); }
+  8% { transform: translateY(0) scale(1.12, .88); }
+  30% { transform: translateY(-2rem) rotate(-14deg) scale(.96, 1.05); box-shadow: 0 1.6rem .6rem -.9rem rgba(42, 81, 57, .35); } }
+
+/* Porcentaje que late y destello que recorre la barra */
+.pa-titulo b { display: inline-block; animation: pa-late 1.6s ease-in-out infinite; }
+@keyframes pa-late { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+.pa-barra { position: relative; }
+.pa-barra::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .75) 50%, transparent 70%);
+  transform: translateX(-100%); animation: pa-destello 2.2s ease-in-out infinite; }
+@keyframes pa-destello { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
+
+/* Frase de abajo: cada una entra desde abajo y sale suave antes de la siguiente */
+.pa-pie { min-height: 2.4em; animation: pa-frase 4s ease-in-out both; }
+@keyframes pa-frase { 0% { opacity: 0; transform: translateY(.8rem); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-.5rem); } }
+
+.sin-animaciones .pa-fondo span, .sin-animaciones .pa-barra::after, .sin-animaciones .pa-titulo b { animation: none; }
+.sin-animaciones .pa-pie { animation: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .pa-fondo span, .pa-barra::after, .pa-titulo b { animation: none; } .pa-pie { animation: none; opacity: 1; } }
